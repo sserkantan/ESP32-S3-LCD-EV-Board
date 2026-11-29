@@ -4,6 +4,33 @@ ESP32-S3-LCD-EV-Board için üç modlu bir amatör telsiz ve havacılık ekranı
 
 [English](README.en.md) · [Sürüm geçmişi](CHANGELOG.md)
 
+## Ekran görüntüleri
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/img/radar.png" width="250" alt="Radar"><br>Radar</td>
+    <td align="center"><img src="docs/img/aircraft-detail.png" width="250" alt="Uçak ayrıntısı"><br>Uçak ayrıntısı</td>
+    <td align="center"><img src="docs/img/aircraft-list.png" width="250" alt="Uçak listesi"><br>Uçak listesi</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/aprs-station-list.png" width="250" alt="APRS istasyon listesi"><br>APRS istasyon listesi</td>
+    <td align="center"><img src="docs/img/aprs-weather-station.png" width="250" alt="Hava istasyonu"><br>Hava istasyonu</td>
+    <td align="center"><img src="docs/img/aprs-messages.png" width="250" alt="APRS mesajları"><br>APRS mesajları</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/dmr-monitor.png" width="250" alt="DMR izleme"><br>DMR izleme</td>
+    <td align="center"><img src="docs/img/aprs-beacon.png" width="250" alt="Konum bildirme ayarları"><br>Konum bildirme ayarları</td>
+    <td align="center"><img src="docs/img/mode-page.png" width="250" alt="Mod seçimi"><br>Mod seçimi</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/radar-settings.png" width="250" alt="Radar ayarları"><br>Radar ayarları</td>
+    <td align="center"><img src="docs/img/aprs-settings.png" width="250" alt="APRS ayarları"><br>APRS ayarları</td>
+    <td align="center"><img src="docs/img/wifi-keyboard.png" width="250" alt="Ekran klavyesi"><br>Ekran klavyesi</td>
+  </tr>
+</table>
+
+Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunun aynısı, örnek verilerle çalıştırıldı. Görünen çağrı işaretleri ve mesajlar deneme verisidir. APRS harita ekranının görüntüsü burada yok, çünkü simülasyonda gerçek harita karoları kullanılmıyor.
+
 ## Ne yapar
 
 **Uçak radarı**

@@ -4,6 +4,33 @@ A three-mode ham radio and aviation display for the ESP32-S3-LCD-EV-Board: live 
 
 [Türkçe](README.md) · [Changelog](CHANGELOG.md)
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/img/radar.png" width="250" alt="Radar"><br>Radar</td>
+    <td align="center"><img src="docs/img/aircraft-detail.png" width="250" alt="Aircraft details"><br>Aircraft details</td>
+    <td align="center"><img src="docs/img/aircraft-list.png" width="250" alt="Aircraft list"><br>Aircraft list</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/aprs-station-list.png" width="250" alt="APRS station list"><br>APRS station list</td>
+    <td align="center"><img src="docs/img/aprs-weather-station.png" width="250" alt="Weather station"><br>Weather station</td>
+    <td align="center"><img src="docs/img/aprs-messages.png" width="250" alt="APRS messages"><br>APRS messages</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/dmr-monitor.png" width="250" alt="DMR monitor"><br>DMR monitor</td>
+    <td align="center"><img src="docs/img/aprs-beacon.png" width="250" alt="Beacon settings"><br>Beacon settings</td>
+    <td align="center"><img src="docs/img/mode-page.png" width="250" alt="Mode selection"><br>Mode selection</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/radar-settings.png" width="250" alt="Radar settings"><br>Radar settings</td>
+    <td align="center"><img src="docs/img/aprs-settings.png" width="250" alt="APRS settings"><br>APRS settings</td>
+    <td align="center"><img src="docs/img/wifi-keyboard.png" width="250" alt="On-screen keyboard"><br>On-screen keyboard</td>
+  </tr>
+</table>
+
+These images come from the host simulation: the same drawing code as on the device, run with sample data. The callsigns and messages shown are test data. There is no image of the APRS map screen here, because the simulation does not use real map tiles.
+
 ## What it does
 
 **Aircraft radar**

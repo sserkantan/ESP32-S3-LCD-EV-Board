@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v3.7 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v4.3.1 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -48,6 +48,7 @@ Cihaz her açılışta HOME ekranıyla başlar. Bir satıra dokunmak o bölümü
 | APRS MAP | Harita üzerinde APRS istasyonları, mesajlar |
 | DMR MONITOR | BrandMeister'da kim, hangi grupta konuşuyor |
 | SATELLITES | Amatör uyduların geçişleri |
+| MESH (MESHTASTIC) | Meshtastic ağındaki mesajlar ve düğümler |
 | HAM RADIO | Saat, işaret istasyonları, bant planı, röleler, yayılım |
 | SETTINGS | Bütün modların ortak ayarları |
 
@@ -112,7 +113,7 @@ OpenStreetMap haritası üzerinde çevrenizdeki APRS istasyonlarını gösterir.
 | Zarf | Mesajlar; okunmamış mesaj varsa sarıya döner |
 
 - **İstasyona dokunmak:** ayrıntı (son duyulma, uzaklık, hız, yorum; hava istasyonlarında sıcaklık, rüzgâr, nem, basınç).
-- **Harita karoları** bir kez indirilir ve cihazda saklanır.
+- **Harita karoları** bir kez indirilir ve cihazda saklanır. Bellek dolunca cihaz, kendi konumunuzun ve o an baktığınız yerin dışındaki karoları silerek yer açar.
 
 <table><tr>
 <td align="center"><img src="img/aprs-station-list.png" width="240" alt="İstasyon listesi"><br>İstasyon listesi</td>
@@ -230,6 +231,31 @@ MENU > SATELLITE SETTINGS.
 | LOWEST PASS SHOWN | En yüksek noktası bu açının altında kalan geçişler listelenmez (5, 10, 20, 30°) |
 | ALARM | Uyarının doğuştan kaç dakika önce çalacağı (1, 2, 5) |
 | SATELLITES | İzlenecek uydular. RS-44 ve FO-29 için SSB/CW telsiz gerekir; FM el telsizi kullanıyorsanız kapatabilirsiniz |
+
+## 8b. MESH (Meshtastic)
+
+Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve aynı yoldan mesaj gönderir; ek donanım gerekmez. Varsayılan sunucu TA Mesh topluluk sunucusudur (mqtt.tamesh.org).
+
+**Kurulum:** MENU > MESH SETTINGS altında USER NAME ve PASSWORD satırlarına ağın üyelik sayfasından aldığınız bilgileri girin. SERVER, ROOT TOPIC ve CHANNEL hazır gelir.
+
+<table><tr>
+<td align="center"><img src="img/manual/mesh-messages.png" width="240" alt="Mesh mesajları"><br>Mesajlar</td>
+<td align="center"><img src="img/manual/mesh-nodes.png" width="240" alt="Düğümler"><br>NODES</td>
+<td align="center"><img src="img/manual/mesh-node.png" width="240" alt="Düğüm ayrıntısı"><br>Düğüm ayrıntısı</td>
+</tr><tr>
+<td align="center"><img src="img/manual/mesh-map.png" width="240" alt="Düğüm haritası"><br>MAP (yakın görünüm)</td>
+<td align="center"><img src="img/manual/mesh-settings.png" width="240" alt="Mesh ayarları"><br>MESH SETTINGS</td>
+</tr></table>
+
+- **Ana ekran:** kanal mesajları, yeniden eskiye. Satırın başında gönderenin ve alıcının kısa adı yazar (ALL: herkese). Mesaja dokununca metnin tamamı açılır.
+- **NODES:** duyulan düğümler, en son duyulandan başlayarak. Dokununca ayrıntı: konum, size uzaklığı, locator, pil, sıcaklık, geçitteki sinyal değeri.
+- **Üstteki durum satırı:** bağlantı durumu, paket ve düğüm sayısı. "login refused" görürseniz kullanıcı adını ve şifreyi kontrol edin.
+- **MAP:** konum bildiren düğümler Türkiye haritasında. Haritaya dokununca o bölge büyür; düğüme dokununca ayrıntısı açılır, kenara dokunmak haritayı kaydırır.
+- **WRITE TO CHANNEL:** kanala mesaj yazar (en çok 64 karakter). Mesaj sayfasındaki **REPLY (DIRECT)** yalnızca o düğüme yazar. Kendi mesajlarınız listede "ME" olarak görünür.
+- **SHARE POSITION (konum paylaşımı):** MESH SETTINGS altındadır, varsayılan **OFF**. Satıra dokundukça OFF > APPROX. 3 km > EXACT sırasıyla değişir. Açıkken, MESH modunda bağlandıktan 30 sn sonra ve ardından 15 dakikada bir, ortak LOCATION ayarındaki konum ağa yayınlanır. APPROX. seçeneğinde konum yaklaşık 3 km'lik bir ızgara noktasına yuvarlanır. Yayınlanan konum ağdaki herkese ve MQTT'yi dinleyen harita sitelerine açıktır; ev adresinizi göstermek istemiyorsanız APPROX. kullanın.
+- **Ağdaki davranış:** cihaz, size doğrudan yazılan mesajlara alındı onayı gönderir, adınızı ya da konumunuzu soran düğümlere yanıt verir (konum yalnızca paylaşım açıksa). Konum paylaşımı açıkken ağ haritaları için harita raporu da yayınlanır; haritada duyarlık en çok yaklaşık 700 m'dir.
+- **Gönderme nasıl çalışır:** cihaz ağda çağrı işaretinizle sanal bir düğüm olarak görünür. Mesaj MQTT sunucusuna gider; radyoya çıkması, bir geçit düğümünün onu aktarmasına bağlıdır. Göndermek için kanal adı (MESH SETTINGS > CHANNEL) ağdakiyle aynı olmalıdır.
+- Yalnızca MQTT'ye aktarılan trafik görünür; şifreli kanalların içeriği okunamaz. Mesajlar ve düğümler cihaz kapanınca silinir.
 
 ## 9. HAM RADIO
 

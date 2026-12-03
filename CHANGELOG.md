@@ -2,6 +2,38 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 4.3.1
+- MESH: emojiler artık "????" olarak görünmüyor. Sık kullanılanlar kısa karşılıkla ((wave), (+1), :) ...), diğerleri `*` ile gösterilir. Mesajlarda ve düğüm adlarında geçerli.
+
+## 4.3
+Meshtastic'in resmi protobuf tanımları ve cihaz yazılımının MQTT koduyla karşılaştırma sonrası:
+- Düğüm bilgisi artık ağın "lisanslı" kipine uyar (is_licensed). Cihaz yazılımı, bu değeri kendisininkinden farklı olan düğüm bilgisini yok sayar; ad bu yüzden görünmüyor olabilir.
+- Doğrudan bize yazılan mesajlara alındı onayı (ROUTING ack), ad ve konum sorularına yanıt gönderilir.
+- Konum paylaşımı açıkken gerçek cihazlar gibi harita raporu da yayınlanır (`<kök>/2/map/`, en çok 15 bit duyarlık).
+- Gönderilen bütün paket türleri resmi tanımlarla çözülerek doğrulandı.
+
+## 4.2
+- MESH: konum paylaşımı. MENU > MESH SETTINGS > SHARE POSITION: OFF (varsayılan) / APPROX. 3 km / EXACT.
+- Açıkken MESH modunda bağlandıktan 30 sn sonra, ardından 15 dakikada bir LOCATION ayarındaki konum yayınlanır.
+- APPROX. seçeneğinde konum yaklaşık 3 km'lik ızgaraya yuvarlanır (precision 13 bit); gerçek koordinat gönderilmez.
+
+## 4.1
+- MESH: düğümler Türkiye çizgi haritasında (MAP); dokununca yakınlaşır, düğüme dokununca ayrıntısı açılır.
+- MESH: mesaj gönderme. WRITE TO CHANNEL kanala yazar; mesaj sayfasındaki REPLY (DIRECT) yalnızca o düğüme yazar. Cihaz ağda çağrı işaretinizle sanal bir düğüm olarak görünür.
+- MESH ayarlarına kanal adı eklendi; boş sayfada açıklama.
+
+## 4.0
+- Beşinci mod: MESH. Meshtastic ağını MQTT üzerinden izler (varsayılan sunucu: TA Mesh, mqtt.tamesh.org): kanal mesajları, düğüm listesi, düğüm ayrıntısı (konum, uzaklık, pil, sıcaklık, sinyal). Yalnızca dinler.
+- MESH ayarları: sunucu, kullanıcı adı, şifre, kök konu.
+- HOME yedi satır oldu.
+
+## 3.8.1
+- Uzun süren bellek işlemlerinde (harita belleğinde yer açma, haritaları temizleme, röle listesini saklama) ekran boş kalmak yerine açıklama gösteriyor.
+- Harita karosu saklanırken yer açma uzun sürerse cihaz artık beklemeyi erken bırakmıyor.
+
+## 3.8
+- Harita belleği dolunca artık hepsi silinmiyor: önce ne kendi konumunuzun ne de o an bakılan haritanın çevresinde olan karolar silinir, yeterince yer açılınca durur. Röle listesi korunur.
+
 ## 3.7
 - Uydu geçiş hesabı hızlandı: uydu ufkun çok altındayken daha büyük adımlarla aranıyor (ISS için hesap sayısı 2609'dan 1466'ya indi).
 - Röle ayrıntısında ON MAP: APRS haritası o röleyi ortalayarak açılır.

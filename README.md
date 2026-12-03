@@ -73,6 +73,10 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 - Geçişten önce hoparlörden sesli uyarı (isteğe bağlı).
 - Yörünge hesabı (SGP4) cihazda yapılır; yörünge verisi 12 saatte bir yenilenir ve cihazda saklanır.
 
+**MESH (Meshtastic)**
+- Meshtastic ağını MQTT sunucusu üzerinden izler: kanal mesajları, düğümler (liste ve harita), konum, pil ve sinyal bilgisi. Aynı yoldan mesaj gönderir. Ek donanım gerektirmez.
+- Varsayılan sunucu TA Mesh topluluk sunucusudur; kullanıcı adı ve şifre ağın üyelik sayfasından alınır.
+
 **HAM RADIO**
 - İstasyon saati: UTC ve yerel saat, locator, gün doğumu ve batımı, gece-gündüz dünya haritası.
 - NCDXF/IARU işaret istasyonları: o an hangisinin hangi bantta yayında olduğu, uzaklık ve yön.
@@ -189,7 +193,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 ## Nasıl sınandı
 
-Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Uydu yörünge hesabı `sgp4` ve `skyfield` kütüphaneleriyle karşılaştırıldı. Radar, APRS ve DMR izleme özellikleri SUB2 ekranlı v1.5 kartta kullanılarak doğrulandı. Uydu modu ve 3.0 ile gelen HOME / ayar düzeni de kartta çalıştırıldı (geçiş saatleri başka bir kaynakla karşılaştırılmadı). 3.2-3.4 ile gelen HAM RADIO sayfaları henüz yalnızca simülasyonda sınandı; NOAA verisinin canlı biçimi görülemedi. SUB3 ekran kartta denenmedi.
+Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Uydu yörünge hesabı `sgp4` ve `skyfield` kütüphaneleriyle karşılaştırıldı. Radar, APRS ve DMR izleme özellikleri SUB2 ekranlı v1.5 kartta kullanılarak doğrulandı. Uydu modu ve 3.0 ile gelen HOME / ayar düzeni de kartta çalıştırıldı (geçiş saatleri başka bir kaynakla karşılaştırılmadı). HAM RADIO sayfaları da kartta çalıştırıldı. 4.0 ile gelen MESH modu henüz yalnızca simülasyonda sınandı; gerçek sunucuyla denenmedi. SUB3 ekran kartta denenmedi.
 
 ## Teşekkür
 

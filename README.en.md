@@ -73,6 +73,10 @@ These images come from the host simulation: the same drawing code as on the devi
 - Optional alarm on the speaker before a pass.
 - Orbit propagation (SGP4) runs on the device; orbit data is refreshed every 12 hours and stored on the device.
 
+**MESH (Meshtastic)**
+- Follows a Meshtastic network through its MQTT server: channel messages, nodes (list and map), position, battery and signal information. Sends messages the same way. No extra hardware needed.
+- The default server is the Turkish TA Mesh community server; user name and password come from the network's membership page.
+
 **HAM RADIO**
 - Station clock: UTC and local time, locator, sunrise and sunset, day/night world map.
 - NCDXF/IARU beacons: which one is on the air on which band right now, with distance and bearing.
@@ -189,7 +193,7 @@ This project uses data from the services below. Each has its own terms; followin
 
 ## How it was tested
 
-The code was tested with scripted scenarios in a host simulation that stands in for the board's hardware and the network services, and compiled with the ESP32-S3 toolchain. The APRS packet parser was compared with the open-source `aprslib` library. The satellite orbit code was compared with the `sgp4` and `skyfield` libraries. The radar, APRS and DMR monitor features were confirmed in use on a v1.5 board with the SUB2 display. The satellite mode and the HOME / settings layout introduced in 3.0 were also run on the board (pass times were not compared with another source). The HAM RADIO pages added in 3.2-3.4 have so far been tested in the simulation only; the live format of the NOAA data could not be inspected. The SUB3 display was not tested on hardware.
+The code was tested with scripted scenarios in a host simulation that stands in for the board's hardware and the network services, and compiled with the ESP32-S3 toolchain. The APRS packet parser was compared with the open-source `aprslib` library. The satellite orbit code was compared with the `sgp4` and `skyfield` libraries. The radar, APRS and DMR monitor features were confirmed in use on a v1.5 board with the SUB2 display. The satellite mode and the HOME / settings layout introduced in 3.0 were also run on the board (pass times were not compared with another source). The HAM RADIO pages were also run on the board. The MESH mode added in 4.0 has so far been tested in the simulation only, not against the real server. The SUB3 display was not tested on hardware.
 
 ## Acknowledgements
 

@@ -1,6 +1,6 @@
 # EVBoard AirRadar
 
-A three-mode ham radio and aviation display for the ESP32-S3-LCD-EV-Board: live aircraft radar, APRS map and BrandMeister DMR monitor. A single Arduino sketch; no PC or extra server needed.
+A four-mode ham radio and aviation display for the ESP32-S3-LCD-EV-Board: live aircraft radar, APRS map, BrandMeister DMR monitor and amateur satellite passes. A single Arduino sketch; no PC or extra server needed.
 
 [Türkçe](README.md) · [Changelog](CHANGELOG.md)
 
@@ -20,16 +20,26 @@ A three-mode ham radio and aviation display for the ESP32-S3-LCD-EV-Board: live 
   <tr>
     <td align="center"><img src="docs/img/dmr-monitor.png" width="250" alt="DMR monitor"><br>DMR monitor</td>
     <td align="center"><img src="docs/img/aprs-beacon.png" width="250" alt="Beacon settings"><br>Beacon settings</td>
-    <td align="center"><img src="docs/img/mode-page.png" width="250" alt="Mode selection"><br>Mode selection</td>
+    <td align="center"><img src="docs/img/home.png" width="250" alt="Home screen"><br>Home screen</td>
   </tr>
   <tr>
     <td align="center"><img src="docs/img/radar-settings.png" width="250" alt="Radar settings"><br>Radar settings</td>
     <td align="center"><img src="docs/img/aprs-settings.png" width="250" alt="APRS settings"><br>APRS settings</td>
     <td align="center"><img src="docs/img/wifi-keyboard.png" width="250" alt="On-screen keyboard"><br>On-screen keyboard</td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/img/sat-passes.png" width="250" alt="Satellite passes"><br>Satellite passes</td>
+    <td align="center"><img src="docs/img/sat-satellite.png" width="250" alt="Satellite page"><br>Satellite page</td>
+    <td align="center"><img src="docs/img/sat-pass.png" width="250" alt="Pass page"><br>Pass page</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/ham-clock.png" width="250" alt="Station clock"><br>Station clock</td>
+    <td align="center"><img src="docs/img/ham-beacons.png" width="250" alt="Beacons"><br>Beacons</td>
+    <td align="center"><img src="docs/img/ham-band-plan.png" width="250" alt="Band plan"><br>Band plan</td>
+  </tr>
 </table>
 
-These images come from the host simulation: the same drawing code as on the device, run with sample data. The callsigns and messages shown are test data. There is no image of the APRS map screen here, because the simulation does not use real map tiles.
+These images come from the host simulation: the same drawing code as on the device, run with sample data. The callsigns, messages and satellite pass times shown are test data. There is no image of the APRS map screen here, because the simulation does not use real map tiles.
 
 ## What it does
 
@@ -51,9 +61,22 @@ These images come from the host simulation: the same drawing code as on the devi
 - Shows who is talking right now, and who talked recently, on the BrandMeister talkgroups you choose.
 - No audio (see "Known limits").
 
+**Satellites**
+- Passes of eight amateur satellites (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) over your location for the next 48 hours, in one list ordered by time.
+- Satellite page: listen and transmit frequencies, tone, where the satellite is right now and its upcoming passes.
+- Pass page: track across the sky, rise / peak / set times and directions, frequencies corrected for Doppler.
+- Optional alarm on the speaker before a pass.
+- Orbit propagation (SGP4) runs on the device; orbit data is refreshed every 12 hours and stored on the device.
+
+**HAM RADIO**
+- Station clock: UTC and local time, locator, sunrise and sunset, day/night world map.
+- NCDXF/IARU beacons: which one is on the air on which band right now, with distance and bearing.
+- Turkey VHF and UHF band plan: segments, repeater and simplex channels, calling frequencies.
+
 **General**
-- Everything is set up on the touch screen: WiFi network and password, location, units, screen rotation.
-- Settings are stored on the device.
+- Starts on a HOME screen: four modes, HAM RADIO and the common settings.
+- Everything is set up on the touch screen: WiFi network and password, location, callsign, units, screen rotation.
+- Settings are stored on the device; HOME > SETTINGS > FACTORY RESET erases them all.
 
 ## Hardware
 
@@ -62,7 +85,7 @@ These images come from the host simulation: the same drawing code as on the devi
 | ESP32-S3-LCD-EV-Board, main board v1.4 or v1.5 | Required |
 | SUB2 display board (480×480, touch) | All features |
 | SUB3 display board (800×480) | Radar screen only; no touch features, not tested on hardware |
-| Speaker | Not needed |
+| Speaker | Optional; only used for the satellite pass alarm |
 
 Board revision and display type are detected at start-up.
 
@@ -105,16 +128,20 @@ Connect the board through its UART port and upload. On first start the screen li
 
 | Action | How |
 |---|---|
-| Change mode | MENU > CHANGE MODE |
-| Settings | MENU > SETTINGS (shows the settings of the current mode) |
-| Back to the main screen | Short press on BOOT |
+| Pick a mode | On the HOME screen at start-up |
+| Change mode | MENU > HOME, then the other mode |
+| Common settings (WiFi, location, callsign, units, rotation) | HOME > SETTINGS |
+| Settings of the current mode | MENU > ... SETTINGS |
+| Back to the mode's main screen | Short press on BOOT |
 | Touch test | Hold BOOT for 1.5 seconds |
 
-**Radar:** tap an aircraft for details, tap an empty spot for the list. Location, range, units, label persistence, trails and motion are under SETTINGS.
+**Radar:** tap an aircraft for details, tap an empty spot for the list. Range, label persistence, trails and motion are under MENU > RADAR SETTINGS.
 
-**APRS:** enter your callsign under SETTINGS > CALLSIGN; the device then connects to APRS-IS. Stations appear as they transmit, so the map starts empty. `-` and `+` change the zoom. At the bottom right, LIST opens the station list and the envelope opens the messages. The beacon is under SETTINGS > BEACON.
+**APRS:** enter your callsign under HOME > SETTINGS > CALLSIGN; the device then connects to APRS-IS. Stations appear as they transmit, so the map starts empty. `-` and `+` change the zoom. At the bottom right, LIST opens the station list and the envelope opens the messages. The beacon is under MENU > APRS SETTINGS > BEACON.
 
 **DMR:** use GROUPS to choose what to follow: talkgroups starting with 286 (Turkey) and up to five talkgroup numbers.
+
+**Satellites:** tap a row in the list for that satellite's page, then tap one of its passes for the pass page. Passes shown in yellow are high ones (above 40°). ALARM on the pass page arms an audible alarm for that pass. Which satellites to follow, the lowest pass to show and the alarm lead time are under MENU > SATELLITE SETTINGS.
 
 ## Data sources
 
@@ -128,6 +155,10 @@ This project uses data from the services below. Each has its own terms; followin
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Map tiles | © OpenStreetMap contributors. Tiles are downloaded once and cached on the device |
 | APRS-IS | APRS stations and messages | For licensed amateurs |
 | BrandMeister | DMR activity | Undocumented interface; this mode stops working if it changes |
+| [CelesTrak](https://celestrak.org) | Satellite orbit data | The same data must not be requested often; the device asks every 12 hours and waits 6 hours after an error |
+| [TA3UFS band plan](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) | Turkey VHF/UHF band plan | v2024.02.28, GPLv3; only the frequency information is typed into the code. The regulations in force are what counts |
+| [Natural Earth](https://www.naturalearthdata.com) | Land outlines of the world map | Public domain |
+| [AMSAT](https://www.amsat.org/fm-satellite-frequency-summary/) | Satellite frequencies | Typed into the code (November 2026); frequencies and operating schedules change |
 
 ## Security and privacy
 
@@ -141,19 +172,22 @@ This project uses data from the services below. Each has its own terms; followin
 - **Coverage depends on volunteer receivers.** An aircraft or station visible on commercial services may not appear here.
 - **Route information can be wrong.** Records that contradict the aircraft's position and heading are hidden, but a wrong record that looks plausible can still be shown.
 - **DMR audio is not played.** The LISTEN button on the DMR screen logs in to BrandMeister with the Open Terminal protocol, but the audio arrives in DMR's own codec (AMBE), which the device cannot decode. The button is left in as experimental.
-- **The APRS station list and messages are lost at power-off.**
+- **The APRS station list and messages are lost at power-off.** So are armed satellite alarms.
+- **The device does not know whether a satellite is switched on;** it only computes where it is in the sky. Some satellites work on a schedule or only in sunlight.
+- **The satellite list is fixed** (eight satellites); frequencies are written into the code.
 - **Message text** is limited to 64 characters, ASCII only.
 - **DMR mode downloads continuously** (roughly 25 MB per hour).
 
 ## How it was tested
 
-The code was tested with scripted scenarios in a host simulation that stands in for the board's hardware and the network services, and compiled with the ESP32-S3 toolchain. The APRS packet parser was compared with the open-source `aprslib` library. The radar, APRS and DMR monitor features were confirmed in use on a v1.5 board with the SUB2 display. The SUB3 display was not tested on hardware.
+The code was tested with scripted scenarios in a host simulation that stands in for the board's hardware and the network services, and compiled with the ESP32-S3 toolchain. The APRS packet parser was compared with the open-source `aprslib` library. The satellite orbit code was compared with the `sgp4` and `skyfield` libraries. The radar, APRS and DMR monitor features were confirmed in use on a v1.5 board with the SUB2 display. The satellite mode and the HOME / settings layout introduced in 3.0 were also run on the board (pass times were not compared with another source). The HAM RADIO pages added in 3.2 have so far been tested in the simulation only. The SUB3 display was not tested on hardware.
 
 ## Acknowledgements
 
 - [LovyanGFX](https://github.com/lovyan03/LovyanGFX) and [ArduinoJson](https://arduinojson.org)
 - Espressif: board support package and display and audio codec drivers (pin assignments and set-up sequences come from there)
 - The volunteers behind adsb.fi, adsb.lol, adsbdb and OpenStreetMap
+- CelesTrak (T.S. Kelso) and AMSAT; the SGP4 method as published by Vallado et al.
 - APRS-IS server operators
 - The BrandMeister team; the `callrec` and `pyspot_rx` projects (the Open Terminal protocol was learned from them)
 

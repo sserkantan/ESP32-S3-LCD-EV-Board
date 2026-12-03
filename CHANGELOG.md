@@ -2,6 +2,38 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 3.2
+- HOME'da yeni satır: HAM RADIO.
+- STATION CLOCK: UTC ve yerel saat, locator, gün doğumu ve batımı, gece-gündüz dünya haritası.
+- BEACONS: NCDXF/IARU işaret istasyonlarından o an hangisinin hangi bantta yayında olduğu, uzaklık ve yön.
+- BAND PLAN: Türkiye VHF (144-146) ve UHF (430-440) bant planı; bölümler, kanallar, çağrı frekansları (kaynak: TA3UFS).
+- Uydu geçiş listesi saatte bir yerine altı saatte bir yeniden hesaplanıyor (kartta hesap yaklaşık 25 saniye sürüyor).
+
+## 3.1.1
+- Uydu modunda cihazın yeniden başlaması giderildi: geçiş hesabı arka planda işlemciyi bırakmadan çalıştığı için bekçi zamanlayıcı devreye giriyordu.
+- Yörünge verisi indirilir indirilmez saklanıyor; geçişler ayrı adımda hesaplanıyor.
+- Cihaz art arda yeniden başlasa bile CelesTrak'a 30 dakikada birden sık istek gitmiyor.
+
+## 3.1
+- Uydular yeniden tasarlandı: sekiz amatör uydunun (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) 48 saatlik geçişleri zamana göre tek, sayfalı listede.
+- Uydu sayfası: frekanslar, ton, şu anki yön ve o uydunun sıradaki geçişleri.
+- Geçiş sayfası: gökyüzündeki yol, doğuş / en yüksek / batış saatleri ve yönleri, Doppler'e göre ayarlanacak frekanslar, zaman çubuğu.
+- Geçiş için sesli uyarı (ALARM); cihaz kapanınca silinir.
+- Uydu ayarları: gösterilecek en alçak geçiş, uyarı süresi, izlenecek uydular.
+- Yörünge verisi CelesTrak'ın amatör grubundan tek istekte alınıyor.
+
+## 3.0
+- Açılışta HOME ekranı: dört mod ve SETTINGS, satırlarda simgeler. Modlar arası geçiş HOME üzerinden.
+- Ortak ayarlar HOME > SETTINGS altında toplandı: WiFi, konum, çağrı işareti, birimler, ekran yönü, dokunmatik testi.
+- Her modun menüsünde yalnızca HOME'a dönüş ve o modun ayarları var.
+- Fabrika ayarlarına dönüş (FACTORY RESET).
+- Cihaz artık son modu hatırlamıyor; her açılışta HOME gelir.
+
+## 2.13
+- Dördüncü mod: uydular. ISS'in konumunuzdan görülen sıradaki geçişleri, geri sayım ve geçiş sırasında anlık yön.
+- Yörünge verisi CelesTrak'tan alınıp cihazda saklanıyor; hesap (SGP4) cihazda yapılıyor.
+- Mod sayfasında dört seçenek.
+
 ## 2.12
 - DMR sesli dinleme: hangi grupların istendiği ekranda yazıyor.
 - Grup istekleri sunucunun ayar onayından sonra gönderiliyor; onaylanmayan istek yeniden deneniyor.

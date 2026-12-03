@@ -1,6 +1,6 @@
 # EVBoard AirRadar
 
-ESP32-S3-LCD-EV-Board için üç modlu bir amatör telsiz ve havacılık ekranı: canlı uçak radarı, APRS haritası ve BrandMeister DMR izleme. Tek bir Arduino dosyası; bilgisayar ya da ek sunucu gerektirmez.
+ESP32-S3-LCD-EV-Board için dört modlu bir amatör telsiz ve havacılık ekranı: canlı uçak radarı, APRS haritası, BrandMeister DMR izleme ve amatör uydu geçişleri. Tek bir Arduino dosyası; bilgisayar ya da ek sunucu gerektirmez.
 
 [English](README.en.md) · [Sürüm geçmişi](CHANGELOG.md)
 
@@ -20,16 +20,26 @@ ESP32-S3-LCD-EV-Board için üç modlu bir amatör telsiz ve havacılık ekranı
   <tr>
     <td align="center"><img src="docs/img/dmr-monitor.png" width="250" alt="DMR izleme"><br>DMR izleme</td>
     <td align="center"><img src="docs/img/aprs-beacon.png" width="250" alt="Konum bildirme ayarları"><br>Konum bildirme ayarları</td>
-    <td align="center"><img src="docs/img/mode-page.png" width="250" alt="Mod seçimi"><br>Mod seçimi</td>
+    <td align="center"><img src="docs/img/home.png" width="250" alt="Açılış ekranı"><br>Açılış ekranı (HOME)</td>
   </tr>
   <tr>
     <td align="center"><img src="docs/img/radar-settings.png" width="250" alt="Radar ayarları"><br>Radar ayarları</td>
     <td align="center"><img src="docs/img/aprs-settings.png" width="250" alt="APRS ayarları"><br>APRS ayarları</td>
     <td align="center"><img src="docs/img/wifi-keyboard.png" width="250" alt="Ekran klavyesi"><br>Ekran klavyesi</td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/img/sat-passes.png" width="250" alt="Uydu geçişleri"><br>Uydu geçişleri</td>
+    <td align="center"><img src="docs/img/sat-satellite.png" width="250" alt="Uydu sayfası"><br>Uydu sayfası</td>
+    <td align="center"><img src="docs/img/sat-pass.png" width="250" alt="Geçiş sayfası"><br>Geçiş sayfası</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/ham-clock.png" width="250" alt="İstasyon saati"><br>İstasyon saati</td>
+    <td align="center"><img src="docs/img/ham-beacons.png" width="250" alt="İşaret istasyonları"><br>İşaret istasyonları</td>
+    <td align="center"><img src="docs/img/ham-band-plan.png" width="250" alt="Bant planı"><br>Bant planı</td>
+  </tr>
 </table>
 
-Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunun aynısı, örnek verilerle çalıştırıldı. Görünen çağrı işaretleri ve mesajlar deneme verisidir. APRS harita ekranının görüntüsü burada yok, çünkü simülasyonda gerçek harita karoları kullanılmıyor.
+Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunun aynısı, örnek verilerle çalıştırıldı. Görünen çağrı işaretleri, mesajlar ve uydu geçiş saatleri deneme verisidir. APRS harita ekranının görüntüsü burada yok, çünkü simülasyonda gerçek harita karoları kullanılmıyor.
 
 ## Ne yapar
 
@@ -51,9 +61,22 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 - BrandMeister ağında, seçtiğiniz konuşma gruplarında o an kimin konuştuğunu ve son konuşanları gösterir.
 - Ses çalmaz (aşağıda "Bilinen sınırlar" bölümüne bakın).
 
+**Uydular**
+- Sekiz amatör uydunun (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) konumunuzdan görülen 48 saatlik geçişleri, zamana göre tek listede.
+- Uydu sayfası: dinleme ve gönderme frekansı, ton, uydunun şu anki yönü ve sıradaki geçişleri.
+- Geçiş sayfası: gökyüzündeki yol, doğuş / en yüksek nokta / batış saatleri ve yönleri, Doppler'e göre ayarlanacak frekanslar.
+- Geçişten önce hoparlörden sesli uyarı (isteğe bağlı).
+- Yörünge hesabı (SGP4) cihazda yapılır; yörünge verisi 12 saatte bir yenilenir ve cihazda saklanır.
+
+**HAM RADIO**
+- İstasyon saati: UTC ve yerel saat, locator, gün doğumu ve batımı, gece-gündüz dünya haritası.
+- NCDXF/IARU işaret istasyonları: o an hangisinin hangi bantta yayında olduğu, uzaklık ve yön.
+- Türkiye VHF ve UHF bant planı: bölümler, röle ve simplex kanalları, çağrı frekansları.
+
 **Genel**
-- Kurulum tamamen dokunmatik ekrandan: WiFi ağı ve şifresi, konum, birimler, ekran yönü.
-- Ayarlar cihazın belleğinde saklanır.
+- Açılışta HOME ekranı: dört mod, HAM RADIO ve ortak ayarlar.
+- Kurulum tamamen dokunmatik ekrandan: WiFi ağı ve şifresi, konum, çağrı işareti, birimler, ekran yönü.
+- Ayarlar cihazın belleğinde saklanır; HOME > SETTINGS > FACTORY RESET hepsini siler.
 
 ## Donanım
 
@@ -62,7 +85,7 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 | ESP32-S3-LCD-EV-Board, ana kart v1.4 ya da v1.5 | Gerekli |
 | SUB2 ekran kartı (480×480, dokunmatik) | Bütün özellikler |
 | SUB3 ekran kartı (800×480) | Yalnızca radar ekranı; dokunmatik özellikler yok, kartta denenmedi |
-| Hoparlör | Gerekmez |
+| Hoparlör | İsteğe bağlı; yalnızca uydu geçiş uyarısı için |
 
 Kart sürümü ve ekran türü açılışta kendiliğinden algılanır.
 
@@ -105,16 +128,20 @@ Kartı UART portundan bağlayıp yükleyin. İlk açılışta ekranda WiFi ağ l
 
 | İşlem | Nasıl |
 |---|---|
-| Mod değiştirme | MENU > CHANGE MODE |
-| Ayarlar | MENU > SETTINGS (hangi moddaysanız onun ayarları açılır) |
-| Ana ekrana dönme | BOOT tuşuna kısa basış |
+| Mod seçme | Açılıştaki HOME ekranından |
+| Mod değiştirme | MENU > HOME, sonra öbür mod |
+| Ortak ayarlar (WiFi, konum, çağrı işareti, birimler, ekran yönü) | HOME > SETTINGS |
+| Modun kendi ayarları | MENU > ... SETTINGS |
+| Modun ana ekranına dönme | BOOT tuşuna kısa basış |
 | Dokunmatik testi | BOOT tuşunu 1,5 saniye basılı tutma |
 
-**Radar:** uçağa dokunmak ayrıntıyı, boş yere dokunmak listeyi açar. Konum, menzil, birimler, etiket süresi, izler ve hareket ayarları SETTINGS'tedir.
+**Radar:** uçağa dokunmak ayrıntıyı, boş yere dokunmak listeyi açar. Menzil, etiket süresi, izler ve hareket ayarları MENU > RADAR SETTINGS'tedir.
 
-**APRS:** SETTINGS > CALLSIGN ile çağrı işaretinizi girin; cihaz APRS-IS'e bağlanır. İstasyonlar yayın yaptıkça belirir, yani harita başta boştur. `-` ve `+` yakınlığı değiştirir. Sağ alttaki LIST istasyon listesini, zarf simgesi mesajları açar. Konum bildirme SETTINGS > BEACON altındadır.
+**APRS:** HOME > SETTINGS > CALLSIGN ile çağrı işaretinizi girin; cihaz APRS-IS'e bağlanır. İstasyonlar yayın yaptıkça belirir, yani harita başta boştur. `-` ve `+` yakınlığı değiştirir. Sağ alttaki LIST istasyon listesini, zarf simgesi mesajları açar. Konum bildirme MENU > APRS SETTINGS > BEACON altındadır.
 
 **DMR:** GROUPS ile izlenecek grupları seçin: 286 ile başlayanlar (Türkiye) ve beş grup numarası.
+
+**Uydular:** listede bir satıra dokunmak o uydunun sayfasını, oradaki bir geçişe dokunmak geçiş sayfasını açar. Sarı yazılan geçişler yüksek (40° üstü) geçişlerdir. Geçiş sayfasındaki ALARM o geçiş için sesli uyarı kurar. İzlenecek uydular, gösterilecek en alçak geçiş ve uyarı süresi MENU > SATELLITE SETTINGS'tedir.
 
 ## Veri kaynakları
 
@@ -128,6 +155,10 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Harita karoları | © OpenStreetMap katkıcıları. Karolar bir kez indirilip cihazda saklanır |
 | APRS-IS | APRS istasyonları ve mesajlar | Lisanslı amatörler içindir |
 | BrandMeister | DMR etkinliği | Belgelenmemiş bir arayüz; değişirse bu mod çalışmaz |
+| [CelesTrak](https://celestrak.org) | Uydu yörünge verisi | Aynı veri sık sık istenmemeli; cihaz 12 saatte bir ister, hata alırsa 6 saat bekler |
+| [TA3UFS bant planı](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) | Türkiye VHF/UHF bant planı | v2024.02.28, GPLv3; yalnızca frekans bilgisi koda yazıldı. Bağlayıcı olan yürürlükteki mevzuattır |
+| [Natural Earth](https://www.naturalearthdata.com) | Dünya haritasının kara sınırları | Kamu malı |
+| [AMSAT](https://www.amsat.org/fm-satellite-frequency-summary/) | Uydu frekansları | Koda elle yazıldı (Kasım 2026); frekanslar ve çalışma düzenleri değişebilir |
 
 ## Güvenlik ve gizlilik
 
@@ -141,19 +172,22 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 - **Kapsama gönüllü alıcılara bağlıdır.** Ticari servislerde görünen bir uçak ya da istasyon burada görünmeyebilir.
 - **Güzergâh bilgisi yanlış olabilir.** Uçağın konumu ve yönüyle bağdaşmayan kayıtlar gösterilmez, ama akla yatkın görünen yanlış bir kayıt yine çıkabilir.
 - **DMR sesi çalınmaz.** DMR ekranındaki LISTEN düğmesi BrandMeister'a Open Terminal protokolüyle giriş yapar, ancak ses DMR'ın kendi kodeğiyle (AMBE) gelir ve cihaz bunu çözemez. Düğme deneysel olarak bırakılmıştır.
-- **APRS istasyon listesi ve mesajlar cihaz kapanınca silinir.**
+- **APRS istasyon listesi ve mesajlar cihaz kapanınca silinir.** Kurulan uydu uyarıları da.
+- **Cihaz bir uydunun o an açık olup olmadığını bilmez;** yalnızca gökyüzündeki yerini hesaplar. Bazı uydular programla ya da yalnızca güneş ışığında çalışır.
+- **Uydu listesi sabittir** (sekiz uydu); frekanslar koda yazılıdır.
 - **Mesaj metni** en çok 64 karakter ve yalnızca ASCII'dir.
 - **DMR modu sürekli veri çeker** (yaklaşık saatte 25 MB).
 
 ## Nasıl sınandı
 
-Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Radar, APRS ve DMR izleme özellikleri SUB2 ekranlı v1.5 kartta kullanılarak doğrulandı. SUB3 ekran kartta denenmedi.
+Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Uydu yörünge hesabı `sgp4` ve `skyfield` kütüphaneleriyle karşılaştırıldı. Radar, APRS ve DMR izleme özellikleri SUB2 ekranlı v1.5 kartta kullanılarak doğrulandı. Uydu modu ve 3.0 ile gelen HOME / ayar düzeni de kartta çalıştırıldı (geçiş saatleri başka bir kaynakla karşılaştırılmadı). 3.2 ile gelen HAM RADIO sayfaları henüz yalnızca simülasyonda sınandı. SUB3 ekran kartta denenmedi.
 
 ## Teşekkür
 
 - [LovyanGFX](https://github.com/lovyan03/LovyanGFX) ve [ArduinoJson](https://arduinojson.org)
 - Espressif: kart destek paketi ve ekran ile ses çipi sürücüleri (uçlar ve ayar dizileri buradan alındı)
 - adsb.fi, adsb.lol, adsbdb ve OpenStreetMap gönüllüleri
+- CelesTrak (T.S. Kelso) ve AMSAT; SGP4 için Vallado ve arkadaşlarının yayımladığı yöntem
 - APRS-IS sunucu işletmecileri
 - BrandMeister ekibi; `callrec` ve `pyspot_rx` projeleri (Open Terminal protokolü bunlardan öğrenildi)
 

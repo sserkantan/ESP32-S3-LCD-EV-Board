@@ -7,7 +7,7 @@ A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](http
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Available in Turkey: e-komponent</a></sub>
 </p>
 
-[Türkçe](README.md) · [User manual (Turkish)](docs/KULLANIM.md) · [Changelog](CHANGELOG.md)
+[Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
 
 ## Screenshots
 
@@ -81,6 +81,8 @@ These images come from the host simulation: the same drawing code as on the devi
 **MESH (Meshtastic)**
 - Follows a Meshtastic network through its MQTT server: channel messages, nodes (list and map), position, battery and signal information. Sends messages the same way. No extra hardware needed.
 - The default server is the Turkish TA Mesh community server; user name and password come from the network's membership page.
+- Optional position sharing (approximate or exact), a packet log; messages and nodes are stored on the device.
+- With STAY CONNECTED, APRS and MESH remain connected in other modes and new messages are announced on screen (optionally with a beep).
 
 **HAM RADIO**
 - Station clock: UTC and local time, locator, sunrise and sunset, day/night world map.
@@ -190,7 +192,7 @@ This project uses data from the services below. Each has its own terms; followin
 - **Coverage depends on volunteer receivers.** An aircraft or station visible on commercial services may not appear here.
 - **Route information can be wrong.** Records that contradict the aircraft's position and heading are hidden, but a wrong record that looks plausible can still be shown.
 - **DMR audio is not played.** The LISTEN button on the DMR screen logs in to BrandMeister with the Open Terminal protocol, but the audio arrives in DMR's own codec (AMBE), which the device cannot decode. The button is left in as experimental.
-- **The APRS station list and armed satellite alarms are lost at power-off.** Messages are kept (the last 35).
+- **The APRS station list and armed satellite alarms are lost at power-off.** APRS messages (the last 35) and MESH messages (the last 40) are kept.
 - **The device does not know whether a satellite is switched on;** it only computes where it is in the sky. Some satellites work on a schedule or only in sunlight.
 - **The satellite list is fixed** (eight satellites); frequencies are written into the code.
 - **Message text** is limited to 64 characters, ASCII only.
@@ -206,8 +208,6 @@ Software comes first; extra hardware is left for last. The order may change; thi
 
 **Software**
 - Completing the repeater list (remaining TRAC records) and reviewing flagged rows.
-- English user manual.
-- Packet activity view on the MESH main page.
 - Faster satellite pass calculation.
 
 **Extra hardware**

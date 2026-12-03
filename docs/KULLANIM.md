@@ -1,8 +1,8 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v4.4 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v4.5 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
-[Ana sayfa](../README.md) · [Sürüm geçmişi](../CHANGELOG.md)
+[Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
 > Ekran görüntüleri bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunun aynısı, örnek verilerle çalıştırıldı. Görünen çağrı işaretleri, mesajlar, konuşmalar ve uydu saatleri deneme verisidir. APRS harita ekranının görüntüsü yok, çünkü simülasyon gerçek harita karolarını indirmez.
 
@@ -16,6 +16,7 @@ EVBoard AirRadar v4.4 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda dü
 6. [APRS mesajları](#6-aprs-mesajları)
 7. [DMR izleme](#7-dmr-izleme)
 8. [Uydular](#8-uydular)
+   - [MESH (Meshtastic)](#8b-mesh-meshtastic)
 9. [HAM RADIO](#9-ham-radio)
 10. [BOOT tuşu](#10-boot-tuşu)
 11. [Sorun giderme](#11-sorun-giderme)
@@ -138,6 +139,7 @@ MENU > APRS SETTINGS.
 | KEEP STATIONS | Duyulmayan istasyonun haritada kalma süresi |
 | CLEAR MESSAGES | Saklanan mesajları siler; ikinci dokunuş onaylar |
 | CLEAR MAP CACHE | Saklanan harita karolarını siler; doluluk oranını gösterir; ikinci dokunuş onaylar |
+| STAY CONNECTED | APRS bağlantısını başka modlarda da açık tutar (OFF / IN ALL MODES / ALL MODES + SOUND); ayrıntısı [MESH bölümünde](#8b-mesh-meshtastic) |
 
 ### Konum bildirme (BEACON)
 
@@ -254,12 +256,17 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 - **WRITE TO CHANNEL:** kanala mesaj yazar (en çok 64 karakter). Mesaj sayfasındaki **REPLY (DIRECT)** yalnızca o düğüme yazar. Kendi mesajlarınız listede "ME" olarak görünür.
 - **SHARE POSITION (konum paylaşımı):** MESH SETTINGS altındadır, varsayılan **OFF**. Satıra dokundukça OFF > APPROX. 3 km > EXACT sırasıyla değişir. Açıkken, MESH modunda bağlandıktan 30 sn sonra ve ardından 15 dakikada bir, ortak LOCATION ayarındaki konum ağa yayınlanır. APPROX. seçeneğinde konum yaklaşık 3 km'lik bir ızgara noktasına yuvarlanır. Yayınlanan konum ağdaki herkese ve MQTT'yi dinleyen harita sitelerine açıktır; ev adresinizi göstermek istemiyorsanız APPROX. kullanın.
 - **Ağdaki davranış:** cihaz, size doğrudan yazılan mesajlara alındı onayı gönderir, adınızı ya da konumunuzu soran düğümlere yanıt verir (konum yalnızca paylaşım açıksa). Konum paylaşımı açıkken ağ haritaları için harita raporu da yayınlanır; haritada duyarlık en çok yaklaşık 700 m'dir.
-- **STAY CONNECTED (arka planda bağlı kal):** MESH SETTINGS ve APRS SETTINGS altında ayrı ayrı bulunur, varsayılan **OFF**. Kapalıyken moddan çıkınca bağlantı kapanır ve o sırada gelen mesajlar kaçar. **IN ALL MODES** seçilince bağlantı radar, uydu, HAM RADIO ve ana menüde de açık kalır; mesajlar toplanır, APRS beacon ve MESH konum yayını sürer. Yalnızca DMR modunda beklemeye alınır. Yeni mesaj gelince ana menüde ilgili satırda "2 NEW" gibi bir sayı, diğer sayfalarda sol üst köşede "APRS 2" / "MESH 2" görünür. Bağlantı açık ve yeni mesaj yokken ana menüde "ON" yazar.
+- **STAY CONNECTED (arka planda bağlı kal):** MESH SETTINGS ve APRS SETTINGS altında ayrı ayrı bulunur, varsayılan **OFF**. Kapalıyken moddan çıkınca bağlantı kapanır ve o sırada gelen mesajlar kaçar. Satıra dokundukça OFF > IN ALL MODES > ALL MODES + SOUND sırasıyla değişir. **ALL MODES + SOUND** seçeneğinde yeni mesaj gelince iki kısa ses çalar (hoparlör takılıysa). **IN ALL MODES** seçilince bağlantı radar, uydu, HAM RADIO ve ana menüde de açık kalır; mesajlar toplanır, APRS beacon ve MESH konum yayını sürer. Yalnızca DMR modunda beklemeye alınır. Yeni mesaj gelince ana menüde ilgili satırda "2 NEW" gibi bir sayı, diğer sayfalarda sol üst köşede "APRS 2" / "MESH 2" görünür. Bağlantı açık ve yeni mesaj yokken ana menüde "ON" yazar.
 
 <img src="img/manual/home-new-messages.png" width="240" alt="Ana menüde yeni mesaj sayısı">
 
+- **PACKET LOG (paket günlüğü):** MENU > PACKET LOG, ağdan gelen son 60 paketi yeniden eskiye listeler: gönderen, alıcı, paket türü (TEXT, POSITION, NODE INFO, TELEMETRY, ENCRYPTED...) ve varsa paketi duyan geçitteki sinyal (dB). Ağın canlı olup olmadığını görmek için kullanışlıdır.
+
+<img src="img/manual/mesh-packets.png" width="240" alt="Paket günlüğü">
+
+- **Mesajlar saklanır:** son 40 mesaj ve 80 düğüm cihazın dosya belleğine yazılır, cihaz kapanıp açılınca geri gelir. Yazma işlemi sayfa değiştirirken yapılır (en sık dakikada bir); aynı sayfada beklerseniz 10 dakikada bir ekran kısa süre yeniden çizilerek kaydedilir. Son dakikalarda gelen mesajlar ani güç kesilmesinde kaybolabilir. APRS SETTINGS > CLEAR MAP CACHE ve FACTORY RESET bu kaydı da siler.
 - **Gönderme nasıl çalışır:** cihaz ağda çağrı işaretinizle sanal bir düğüm olarak görünür. Mesaj MQTT sunucusuna gider; radyoya çıkması, bir geçit düğümünün onu aktarmasına bağlıdır. Göndermek için kanal adı (MESH SETTINGS > CHANNEL) ağdakiyle aynı olmalıdır.
-- Yalnızca MQTT'ye aktarılan trafik görünür; şifreli kanalların içeriği okunamaz. Mesajlar ve düğümler cihaz kapanınca silinir.
+- Yalnızca MQTT'ye aktarılan trafik görünür; şifreli kanalların içeriği okunamaz.
 
 ## 9. HAM RADIO
 
@@ -354,6 +361,7 @@ Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, g�
 | Uydularda "CELESTRAK: ERROR 403" | Veri çok sık istendi; birkaç saat sonra kendiliğinden düzelir. Cihazı tekrar tekrar yeniden başlatmayın |
 | Uydu listesi boş, "Calculating passes..." | İlk hesap yarım dakikaya kadar sürebilir |
 | Röle listesi boş | WiFi bağlantısını kontrol edip UPDATE'e basın |
+| MESH'te "login refused" | MESH SETTINGS altında USER NAME ve PASSWORD'ü kontrol edin |
 | Saatler `--:--` | Saat internetten alınır; WiFi bağlantısını kontrol edin |
 | Kısa bir an ekran kararıyor | Cihaz belleğe yazıyor (mesaj, harita karosu, ayar); olağandır |
 

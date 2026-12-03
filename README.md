@@ -81,6 +81,8 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 **MESH (Meshtastic)**
 - Meshtastic ağını MQTT sunucusu üzerinden izler: kanal mesajları, düğümler (liste ve harita), konum, pil ve sinyal bilgisi. Aynı yoldan mesaj gönderir. Ek donanım gerektirmez.
 - Varsayılan sunucu TA Mesh topluluk sunucusudur; kullanıcı adı ve şifre ağın üyelik sayfasından alınır.
+- İsteğe bağlı konum paylaşımı (yaklaşık ya da tam), paket günlüğü; mesajlar ve düğümler cihazda saklanır.
+- STAY CONNECTED ayarıyla APRS ve MESH başka modlarda da bağlı kalır, yeni mesajlar ekranda (istenirse sesle) bildirilir.
 
 **HAM RADIO**
 - İstasyon saati: UTC ve yerel saat, locator, gün doğumu ve batımı, gece-gündüz dünya haritası.
@@ -190,7 +192,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 - **Kapsama gönüllü alıcılara bağlıdır.** Ticari servislerde görünen bir uçak ya da istasyon burada görünmeyebilir.
 - **Güzergâh bilgisi yanlış olabilir.** Uçağın konumu ve yönüyle bağdaşmayan kayıtlar gösterilmez, ama akla yatkın görünen yanlış bir kayıt yine çıkabilir.
 - **DMR sesi çalınmaz.** DMR ekranındaki LISTEN düğmesi BrandMeister'a Open Terminal protokolüyle giriş yapar, ancak ses DMR'ın kendi kodeğiyle (AMBE) gelir ve cihaz bunu çözemez. Düğme deneysel olarak bırakılmıştır.
-- **APRS istasyon listesi ve kurulan uydu uyarıları cihaz kapanınca silinir.** Mesajlar saklanır (son 35).
+- **APRS istasyon listesi ve kurulan uydu uyarıları cihaz kapanınca silinir.** APRS mesajları (son 35) ve MESH mesajları (son 40) saklanır.
 - **Cihaz bir uydunun o an açık olup olmadığını bilmez;** yalnızca gökyüzündeki yerini hesaplar. Bazı uydular programla ya da yalnızca güneş ışığında çalışır.
 - **Uydu listesi sabittir** (sekiz uydu); frekanslar koda yazılıdır.
 - **Mesaj metni** en çok 64 karakter ve yalnızca ASCII'dir.
@@ -206,8 +208,6 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
 
 **Yazılım**
 - Röle listesinin tamamlanması (TRAC tablosunun kalan kayıtları) ve işaretli kayıtların elden geçirilmesi.
-- İngilizce kullanım kılavuzu.
-- MESH ana sayfasında paket akışı görünümü.
 - Uydu geçiş hesabının hızlandırılması.
 
 **Ek donanım**

@@ -2,6 +2,12 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 4.5
+- MESH mesajları ve düğüm listesi artık kalıcı: cihaz kapanıp açılınca geri gelir (FFat'ta `/mesh.dat`; son 40 mesaj, 80 düğüm). Kayıt sayfa değişirken, en sık dakikada bir yapılır; sayfa hiç değişmezse 10 dakikada bir.
+- MESH MENU > PACKET LOG: son 60 paketin günlüğü (kimden, kime, tür, geçitteki sinyal).
+- STAY CONNECTED üç seçenekli oldu: OFF / IN ALL MODES / ALL MODES + SOUND. Sonuncusunda yeni mesajda iki kısa ses çalar (hoparlör gerekir).
+- Uydu geçiş listesinde yeni mesaj göstergesi (alt satırda).
+
 ## 4.4
 - Arka plan bağlantısı: APRS SETTINGS ve MESH SETTINGS altında **STAY CONNECTED** (varsayılan OFF). Açıkken bağlantı başka modlarda da sürer; mesajlar kaçmaz, APRS beacon ve MESH konum yayını devam eder.
 - DMR modunda iki arka plan bağlantısı da bekler, moddan çıkınca yeniden bağlanır.

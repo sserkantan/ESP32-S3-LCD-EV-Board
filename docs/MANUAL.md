@@ -1,0 +1,368 @@
+# User manual
+
+For EVBoard AirRadar v4.5. Button and row names are written as they appear on the screen.
+
+[Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
+
+> The screenshots come from a PC simulation: the same drawing code as on the device, run with sample data. The callsigns, messages, conversations and satellite times shown are test data. There is no screenshot of the APRS map, because the simulation does not download real map tiles.
+
+## Contents
+
+1. [First start](#1-first-start)
+2. [Start screen (HOME)](#2-start-screen-home)
+3. [Common settings](#3-common-settings)
+4. [Aircraft radar](#4-aircraft-radar)
+5. [APRS map](#5-aprs-map)
+6. [APRS messages](#6-aprs-messages)
+7. [DMR monitor](#7-dmr-monitor)
+8. [Satellites](#8-satellites)
+   - [MESH (Meshtastic)](#8b-mesh-meshtastic)
+9. [HAM RADIO](#9-ham-radio)
+10. [BOOT button](#10-boot-button)
+11. [Troubleshooting](#11-troubleshooting)
+
+## 1. First start
+
+On first start the device lists the WiFi networks around it. Tap your network, type the password on the on-screen keyboard and press OK. The setting is stored on the device and survives a firmware update.
+
+<table><tr>
+<td align="center"><img src="img/manual/wifi-list.png" width="240" alt="WiFi network list"><br>WiFi network list</td>
+<td align="center"><img src="img/wifi-keyboard.png" width="240" alt="On-screen keyboard"><br>On-screen keyboard</td>
+</tr></table>
+
+Then set these two (both under HOME > SETTINGS):
+
+- **LOCATION:** the name, latitude and longitude of your location. The radar centre, the APRS map, satellite passes and repeater distances are all calculated from it.
+- **CALLSIGN:** your callsign. It is needed for APRS and messaging. Enter only your own callsign.
+
+## 2. Start screen (HOME)
+
+The device always starts on the HOME screen. Tapping a row opens that section. To move from one mode to another, first return here with that mode's MENU > HOME button.
+
+<table><tr>
+<td align="center"><img src="img/manual/home.png" width="240" alt="HOME"><br>HOME</td>
+</tr></table>
+
+| Row | Opens |
+|---|---|
+| AIRCRAFT RADAR | Aircraft around you |
+| APRS MAP | APRS stations on a map, messages |
+| DMR MONITOR | Who is talking on which group on BrandMeister |
+| SATELLITES | Amateur satellite passes |
+| MESH (MESHTASTIC) | Messages and nodes on the Meshtastic network |
+| HAM RADIO | Clock, beacons, band plan, repeaters, propagation |
+| SETTINGS | Settings shared by all modes |
+
+The bottom lines show WiFi status, date and time, location name, callsign and firmware version.
+
+## 3. Common settings
+
+HOME > SETTINGS.
+
+<table><tr>
+<td align="center"><img src="img/manual/common-settings.png" width="240" alt="Common settings"><br>Common settings</td>
+<td align="center"><img src="img/manual/factory-reset.png" width="240" alt="Factory reset"><br>FACTORY RESET</td>
+</tr></table>
+
+| Row | Description |
+|---|---|
+| WIFI | Network selection and password |
+| LOCATION | Location name, latitude, longitude |
+| CALLSIGN | Callsign (e.g. TA1ABC or TA1ABC-7) |
+| UNITS | Distance, altitude and speed units |
+| ROTATION | Screen orientation |
+| TOUCH TEST | Touch screen test |
+| FACTORY RESET | Erases all settings, WiFi details, messages and map storage; asks for confirmation |
+
+## 4. Aircraft radar
+
+Shows the aircraft around the location you chose. The data comes from two volunteer ADS-B networks (adsb.fi and adsb.lol).
+
+<table><tr>
+<td align="center"><img src="img/radar.png" width="240" alt="Radar"><br>Radar</td>
+<td align="center"><img src="img/aircraft-detail.png" width="240" alt="Aircraft details"><br>Aircraft details</td>
+<td align="center"><img src="img/aircraft-list.png" width="240" alt="Aircraft list"><br>Aircraft list</td>
+</tr></table>
+
+- **Tapping an aircraft** opens its detail page (type, registration, altitude, speed, track, squawk, route).
+- **Tapping an empty spot** opens the aircraft list, sorted by distance.
+- **An aircraft that drops out of the data** is shown at its estimated position for 90 seconds.
+- **The route** comes from a volunteer-maintained database and can be wrong; a route that does not fit the aircraft's position and heading is not shown.
+
+<table><tr>
+<td align="center"><img src="img/manual/radar-menu.png" width="240" alt="Radar menu"><br>MENU</td>
+<td align="center"><img src="img/manual/radar-settings.png" width="240" alt="Radar settings"><br>RADAR SETTINGS</td>
+</tr></table>
+
+| Setting | Description |
+|---|---|
+| RANGE | Radar range |
+| LABELS | How long aircraft labels stay visible |
+| TRAILS | Trails behind the aircraft |
+| MOTION | Smooth movement between updates |
+
+## 5. APRS map
+
+Shows the APRS stations around you on an OpenStreetMap map. If a callsign is set, the device connects to the APRS-IS network. Stations appear as they transmit; the map starts empty.
+
+| Button | Function |
+|---|---|
+| HOME | Back to the start screen |
+| `-` / `+` | Zoom out / zoom in |
+| MENU | APRS menu |
+| LIST | Station list |
+| Envelope | Messages; turns yellow when there are unread messages |
+
+- **Tapping a station** opens its details (last heard, distance, speed, comment; for weather stations temperature, wind, humidity, pressure).
+- **Map tiles** are downloaded once and stored on the device. When storage fills up, the device makes room by deleting tiles outside your own location and the area you are currently viewing.
+
+<table><tr>
+<td align="center"><img src="img/aprs-station-list.png" width="240" alt="Station list"><br>Station list</td>
+<td align="center"><img src="img/aprs-weather-station.png" width="240" alt="Weather station"><br>Weather station</td>
+<td align="center"><img src="img/manual/aprs-menu.png" width="240" alt="APRS menu"><br>MENU</td>
+</tr></table>
+
+### APRS settings
+
+MENU > APRS SETTINGS.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-settings.png" width="240" alt="APRS settings"><br>APRS SETTINGS</td>
+<td align="center"><img src="img/aprs-beacon.png" width="240" alt="Beacon"><br>BEACON</td>
+</tr></table>
+
+| Row | Description |
+|---|---|
+| BEACON | Position reporting settings (below) |
+| MAP BRIGHTNESS | Brightness of the map |
+| CALLSIGN LABELS | Callsign next to each station |
+| KEEP STATIONS | How long a station that is no longer heard stays on the map |
+| CLEAR MESSAGES | Deletes stored messages; a second tap confirms |
+| CLEAR MAP CACHE | Deletes stored map tiles; shows how full the storage is; a second tap confirms |
+| STAY CONNECTED | Keeps the APRS connection open in other modes (OFF / IN ALL MODES / ALL MODES + SOUND); details in the [MESH section](#8b-mesh-meshtastic) |
+
+### Position reporting (BEACON)
+
+**Off** by default. If you turn it on, your position is sent to the APRS network; this information is public and archived. By default the position is sent with 1–2 km of ambiguity. The page sets the symbol, interval, comment and status text; SEND NOW sends once by hand.
+
+## 6. APRS messages
+
+The envelope icon on the map, or MENU > MESSAGES. The last 35 messages are kept even when the device is switched off.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-messages.png" width="240" alt="Message list"><br>Message list</td>
+<td align="center"><img src="img/manual/aprs-message-view.png" width="240" alt="Message page"><br>Message page</td>
+</tr></table>
+
+- **Tapping a message** opens the full text in large type. REPLY writes to that station, DELETE removes the message.
+- **Status of an outgoing message:**
+
+| Text | Meaning |
+|---|---|
+| queued | Waiting, not sent yet |
+| sent 2/4, no ack | Sent, waiting for an acknowledgement (four attempts) |
+| delivered | The other station confirmed receipt |
+| NO ACK | No reply after four attempts |
+| REJECTED | The other station rejected it |
+
+"delivered" only appears if the other station is connected to the network at that moment and can receive messages. You cannot send a message to your own callsign.
+
+### New message
+
+After pressing NEW you choose the recipient first, then the text.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-quick-stations.png" width="240" alt="Quick recipients"><br>1. Recipient</td>
+<td align="center"><img src="img/manual/aprs-quick-texts.png" width="240" alt="Quick texts"><br>2. Text</td>
+</tr></table>
+
+- **Tapping a saved recipient** selects it. TYPE CALLSIGN lets you type one.
+- **Tapping a saved text** opens the keyboard with that text; OK sends it, or edit it first. TYPE TEXT opens an empty keyboard.
+- **Tapping an empty row** adds a new recipient or text. **X** deletes the row.
+- **Prefix:** a recipient can have a text that is put at the start of every message. For the APRS–WhatsApp gateway (WTSAPP) this has the form `@nickname ` (with a trailing space). See [wtsapp.org](https://wtsapp.org) for how the gateway works.
+- A message is at most 64 characters (prefix included) and ASCII only.
+
+## 7. DMR monitor
+
+Shows who is talking right now on the talkgroups you selected on the BrandMeister network, and the most recent calls. It does not play audio.
+
+<table><tr>
+<td align="center"><img src="img/manual/dmr.png" width="240" alt="DMR monitor"><br>DMR monitor</td>
+<td align="center"><img src="img/manual/dmr-settings.png" width="240" alt="DMR settings"><br>GROUPS</td>
+</tr></table>
+
+- **Top box:** the callsign, name, talkgroup and country of the current speaker, and how long they have been talking.
+- **List:** the last 35 calls. The CC column is the country, taken from the country code at the start of the DMR ID.
+- **Paging:** tap the lower half of the list for older calls, the upper half for newer ones.
+- **GROUPS:** the talkgroups to watch. With TURKEY (286…) on, all groups starting with 286 are watched; five more group numbers can be entered.
+- **The LISTEN and VOL buttons are experimental.** The device can log in to BrandMeister, but the audio arrives in DMR's own codec (AMBE) and cannot be played.
+
+This mode downloads data continuously (about 25 MB per hour).
+
+## 8. Satellites
+
+Shows the passes of eight amateur satellites (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) over your location for the next 48 hours. Orbit data is fetched from CelesTrak every 12 hours and stored on the device; the calculation runs on the device. On first start it can take from a few seconds to half a minute.
+
+<table><tr>
+<td align="center"><img src="img/manual/sat-passes.png" width="240" alt="Pass list"><br>Pass list</td>
+<td align="center"><img src="img/manual/sat-satellite.png" width="240" alt="Satellite page"><br>Satellite page</td>
+<td align="center"><img src="img/manual/sat-pass.png" width="240" alt="Pass page"><br>Pass page</td>
+</tr></table>
+
+- **Pass list:** the passes of all satellites in one list, by time. Columns: satellite, day, rise time, maximum elevation, duration, time left. High passes (above 40°) are yellow; these are the easiest with a handheld radio.
+- **Tapping a row** opens that satellite's page: listen and send frequencies, tone, where the satellite is now and its next passes.
+- **Tapping a pass** opens the pass page.
+  - Sky plot: the centre is straight overhead, the outer ring is the horizon, north is up. The filled dot is the rise, the hollow ring the set; during a pass the yellow dot is where the satellite is now.
+  - Rise, highest point and set, with times and directions.
+  - Frequencies: before the pass, the Doppler-shifted values at rise and at set; during the pass, the frequency to tune right now.
+  - ALARM: arms an audible alert on the speaker for that pass (before the rise and at the rise). It is cleared when the device is switched off.
+
+The device does not know whether a satellite is switched on at the moment; it only calculates where it is in the sky. Some satellites run on a schedule or only in sunlight; such notes are on the satellite page.
+
+### Satellite settings
+
+MENU > SATELLITE SETTINGS.
+
+<table><tr>
+<td align="center"><img src="img/manual/sat-settings.png" width="240" alt="Satellite settings"><br>SATELLITE SETTINGS</td>
+<td align="center"><img src="img/manual/sat-pick.png" width="240" alt="Satellite selection"><br>SATELLITES</td>
+</tr></table>
+
+| Row | Description |
+|---|---|
+| LOWEST PASS SHOWN | Passes whose highest point stays below this elevation are not listed (5, 10, 20, 30°) |
+| ALARM | How many minutes before the rise the alert sounds (1, 2, 5) |
+| SATELLITES | Which satellites to follow. RS-44 and FO-29 need an SSB/CW radio; turn them off if you use an FM handheld |
+
+## 8b. MESH (Meshtastic)
+
+Shows the traffic that Meshtastic nodes forward to an MQTT server and sends messages the same way; no extra hardware is needed. The default server is the TA Mesh community server (mqtt.tamesh.org).
+
+**Setup:** under MENU > MESH SETTINGS, enter the details from the network's membership page in the USER NAME and PASSWORD rows. SERVER, ROOT TOPIC and CHANNEL are pre-filled.
+
+<table><tr>
+<td align="center"><img src="img/manual/mesh-messages.png" width="240" alt="Mesh messages"><br>Messages</td>
+<td align="center"><img src="img/manual/mesh-nodes.png" width="240" alt="Nodes"><br>NODES</td>
+<td align="center"><img src="img/manual/mesh-node.png" width="240" alt="Node details"><br>Node details</td>
+</tr><tr>
+<td align="center"><img src="img/manual/mesh-map.png" width="240" alt="Node map"><br>MAP (zoomed in)</td>
+<td align="center"><img src="img/manual/mesh-settings.png" width="240" alt="Mesh settings"><br>MESH SETTINGS</td>
+</tr></table>
+
+- **Main screen:** channel messages, newest first. Each row starts with the short names of the sender and the recipient (ALL: everyone). Tapping a message opens the full text.
+- **NODES:** the nodes heard, most recent first. Tapping one opens its details: position, distance from you, locator, battery, temperature, signal at the gateway.
+- **Status line at the top:** connection state, packet and node counts. If you see "login refused", check the user name and password.
+- **MAP:** nodes that report a position, on a map of Turkey. Tapping the map zooms into that area; tapping a node opens its details, tapping an edge scrolls the map.
+- **WRITE TO CHANNEL:** writes a message to the channel (at most 64 characters). **REPLY (DIRECT)** on the message page writes to that node only. Your own messages appear as "ME" in the list.
+- **SHARE POSITION:** under MESH SETTINGS, **OFF** by default. Each tap steps through OFF > APPROX. 3 km > EXACT. When on, the position from the common LOCATION setting is published to the network 30 seconds after connecting and then every 15 minutes. With APPROX. the position is rounded to a grid point about 3 km across. A published position is visible to everyone on the network and to map sites that listen to MQTT; use APPROX. if you do not want to show your home address.
+- **Behaviour on the network:** the device acknowledges messages sent directly to you and answers nodes that ask for your name or position (position only while sharing is on). While position sharing is on it also publishes a map report for network maps; on the map the precision is at most about 700 m.
+- **STAY CONNECTED:** found separately under MESH SETTINGS and APRS SETTINGS, **OFF** by default. When off, the connection closes as you leave the mode and messages arriving meanwhile are missed. Each tap steps through OFF > IN ALL MODES > ALL MODES + SOUND. With **IN ALL MODES** the connection stays open in radar, satellites, HAM RADIO and on the home screen; messages are collected, and the APRS beacon and MESH position keep being sent. Only DMR mode suspends it. With **ALL MODES + SOUND** a new message also plays two short beeps (if a speaker is fitted). When a message arrives, the home screen shows a count such as "2 NEW" on the relevant row, and other pages show "APRS 2" / "MESH 2" in the top left corner. While connected with no new messages, the home screen shows "ON".
+
+<img src="img/manual/home-new-messages.png" width="240" alt="New message count on the home screen">
+
+- **PACKET LOG:** MENU > PACKET LOG lists the last 60 packets from the network, newest first: sender, recipient, packet type (TEXT, POSITION, NODE INFO, TELEMETRY, ENCRYPTED...) and, where known, the signal at the gateway that heard it (dB). Handy for seeing whether the network is alive.
+
+<img src="img/manual/mesh-packets.png" width="240" alt="Packet log">
+
+- **Messages are kept:** the last 40 messages and 80 nodes are written to the device's file storage and come back after a power cycle. Writing happens while you change pages (at most once a minute); if you stay on one page, the screen is briefly redrawn every 10 minutes to save. Messages from the last few minutes can be lost if power is cut suddenly. APRS SETTINGS > CLEAR MAP CACHE and FACTORY RESET erase this record too.
+- **How sending works:** the device appears on the network as a virtual node with your callsign. A message goes to the MQTT server; whether it reaches the radio side depends on a gateway node forwarding it. To send, the channel name (MESH SETTINGS > CHANNEL) must match the network's.
+- Only traffic forwarded to MQTT is visible; the content of encrypted channels cannot be read.
+
+## 9. HAM RADIO
+
+HOME > HAM RADIO. It has five pages.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menu"><br>HAM RADIO</td>
+</tr></table>
+
+### STATION CLOCK
+
+UTC and local time, callsign, Maidenhead locator, sunrise and sunset, and a world map with the day/night line. The yellow dot on the map is where the sun is directly overhead; the plus sign is your location.
+
+### BEACONS
+
+The 18 NCDXF/IARU beacons, each with its distance and bearing from you. Every beacon transmits for 10 seconds in turn on five bands (14.100, 18.110, 21.150, 24.930, 28.200 MHz); those on the air right now are shown on yellow rows with their band. The schedule follows UTC; the device cannot know whether a beacon is actually transmitting.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-clock.png" width="240" alt="Station clock"><br>STATION CLOCK</td>
+<td align="center"><img src="img/manual/ham-beacons.png" width="240" alt="Beacons"><br>BEACONS</td>
+</tr></table>
+
+### BAND PLAN
+
+The Turkish VHF (144–146 MHz) and UHF (430–440 MHz) band plan. Source: [Türkiye Amatör Radyo Bandı Planı](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) by TA3UFS Fırat Soygül (v2024.02.28). The regulations in force are what is binding.
+
+- The buttons at the top select the band.
+- Tapping the coloured bar or a row in the list opens that segment's details: usage, modes, maximum bandwidth, power limits.
+- Repeater segments list channels with listen and send frequencies; simplex segments list channels and calling frequencies.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-band-plan.png" width="240" alt="Band plan"><br>BAND PLAN</td>
+<td align="center"><img src="img/manual/ham-band-segment.png" width="240" alt="Segment details"><br>Repeater output channels</td>
+</tr></table>
+
+### REPEATERS
+
+The list of repeaters in Turkey, nearest to your location first. The list is downloaded from [`Code/repeaters.csv`](../Code/repeaters.csv) in this repository, stored on the device and refreshed automatically once a week.
+
+<table><tr>
+<td align="center"><img src="img/manual/rpt-list.png" width="240" alt="Repeater list"><br>List</td>
+<td align="center"><img src="img/manual/rpt-detail.png" width="240" alt="Repeater details"><br>Details</td>
+<td align="center"><img src="img/manual/rpt-own.png" width="240" alt="Manually added repeater"><br>Manually added repeater (blue)</td>
+</tr></table>
+
+| Button | Function |
+|---|---|
+| MAP | Map of Turkey |
+| BAND | Filter: all / VHF / UHF |
+| MODE | Filter: all / FM / digital / APRS / EchoLink |
+| UPDATE | Download the list now |
+| ADD | Add your own repeater |
+
+- **Tapping a row** opens the details: listen and send frequencies (as set on a handheld), shift, tone and tone direction, mode, DMR colour code / time slot / ID, status, operator, distance and bearing.
+- **ON MAP** (on the detail page) opens the APRS map centred on that repeater.
+- **A distance marked `~`:** the list has no position for that repeater; the distance is to the provincial centre.
+- **ADD:** asks for a name, the listen frequency and the tone. The send frequency is calculated from the standard shift (VHF −0.6 MHz, UHF −7.6 MHz). A repeater you add is shown in blue and stays when the list is updated; DELETE on its detail page removes it.
+
+**Map:** tapping the map zooms into that area and shows province names. In the zoomed view, tapping a province lists only its repeaters; tapping an edge scrolls the map, and ZOOM OUT returns to the whole country. While a province filter is active in the list, BACK first removes the filter.
+
+<table><tr>
+<td align="center"><img src="img/manual/rpt-map.png" width="240" alt="Repeater map"><br>Map</td>
+<td align="center"><img src="img/manual/rpt-map-zoom.png" width="240" alt="Zoomed view"><br>Zoomed view</td>
+</tr></table>
+
+The repeater data is compiled from volunteer-maintained lists and has not been verified in the field; try it on the air before relying on it.
+
+### PROPAGATION
+
+Solar flux (10.7 cm), the planetary K index with a three-day chart, solar wind speed and the magnetic field (Bz, Bt). The data comes from NOAA SWPC and is refreshed every 30 minutes while the page is open. The comment lines at the bottom are rules of thumb based on these indicators, not a forecast.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Propagation"><br>PROPAGATION</td>
+</tr></table>
+
+## 10. BOOT button
+
+| Press | Function |
+|---|---|
+| Short | Returns to the main screen of the current mode (to HOME from the HAM RADIO pages and common settings) |
+| Hold 1.5 seconds | Touch test |
+
+## 11. Troubleshooting
+
+| Symptom | Likely cause and fix |
+|---|---|
+| Compilation stops with a `Bus_RGB` error | Select "ESP32S3 Dev Module" as the board |
+| Screen blank or garbled | Tools > PSRAM must be "OPI PSRAM" |
+| The map downloads again at every start | Partition Scheme must be "16M Flash (3MB APP/9.9MB FATFS)" |
+| "unverified" in APRS | Check the callsign under HOME > SETTINGS > CALLSIGN |
+| Outgoing message shows "NO ACK" | The other station is not connected right now or does not accept messages |
+| "CELESTRAK: ERROR 403" in satellites | The data was requested too often; it clears by itself after a few hours. Do not restart the device repeatedly |
+| Pass list empty, "Calculating passes..." | The first calculation can take up to half a minute |
+| Repeater list empty | Check the WiFi connection and press UPDATE |
+| Times show `--:--` | The clock is set from the internet; check the WiFi connection |
+| MESH shows "login refused" | Check USER NAME and PASSWORD under MESH SETTINGS |
+| The screen goes dark for a moment | The device is writing to storage (a message, a map tile, a setting); this is normal |
+
+73

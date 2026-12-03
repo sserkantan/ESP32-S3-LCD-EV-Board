@@ -3396,6 +3396,8 @@ enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_MODE, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
        SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP };
 int screen = SCR_RADAR;
+static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
+static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
 
 float sweepAngle = 0;
 
@@ -3796,6 +3798,12 @@ static void drawStatus() {                              // sol üst köşe
   if (statusFetching) {
     radarCanvas.setTextColor(C_DIM, C_BLACK);
     radarCanvas.drawString("UPDATING", 12, 54);
+  }
+  if (msgUnread() > 0 || meshUnread > 0) {              // başka moddan gelen mesajlar
+    radarCanvas.setTextSize(1);
+    radarCanvas.setTextColor(C_YELLOW, C_BLACK);
+    if (msgUnread() > 0) { snprintf(buf, sizeof(buf), "APRS %d", msgUnread() > 99 ? 99 : msgUnread()); radarCanvas.drawString(buf, 12, 76); }
+    if (meshUnread > 0)  { snprintf(buf, sizeof(buf), "MESH %d", meshUnread > 99 ? 99 : (int)meshUnread); radarCanvas.drawString(buf, 12, 88); }
   }
 }
 
@@ -4289,13 +4297,17 @@ static void drawListPage() {
 // ============================================================================
 // [6] DOKUNMATİK ARAYÜZ: menü, WiFi kurulumu, ekran klavyesi  (480x480 ekran)
 // ============================================================================
-#define FW_VERSION "4.3.1"
+#define FW_VERSION "4.4"
 
 // ---------- Çalışma modu ve harita ayarları ----------
 // Cihaz üç moddan birinde çalışır: uçak radarı, APRS haritası ya da DMR izleme.
 // Hangisi açıksa veriyi yalnızca o çeker (dahili bellek hepsine birden yetmez).
 enum { MODE_RADAR = 0, MODE_APRS, MODE_DMR, MODE_SAT, MODE_HOME, MODE_MESH };     // MODE_HOME: açılış ekranı, hiçbir mod çalışmıyor
 static uint8_t appMode = MODE_RADAR;
+// Arka plan bağlantıları: açıksa APRS-IS / MESH (MQTT) hangi modda olunursa olunsun bağlı kalır, mesaj
+// toplamayı ve yayını sürdürür. DMR modunda ikisi de bekler (orada iç bellek dardır).
+static bool     bgAprs = false, bgMesh = false;           // NVS: bga, bgm
+static int      uiTitledScreen = -1, uiBadgeKey = -1;     // başlıklı sayfalarda sol üstteki "yeni mesaj" etiketi
 
 const int MAP_ZOOM_MIN = 6, MAP_ZOOM_MAX = 13;
 static int     mapZoom   = 9;                         // OSM yakınlık düzeyi
@@ -4447,6 +4459,7 @@ static void saveWifiSettings() {
 
 // ---------- Ortak çizim yardımcıları ----------
 static void showMessage(const char* line1, const char* line2) {
+  uiTitledScreen = -1;
   lcd.fillScreen(TFT_BLACK);
   lcd.setTextDatum(middle_center);
   lcd.setTextSize(2);
@@ -4456,6 +4469,8 @@ static void showMessage(const char* line1, const char* line2) {
 }
 
 static void uiTitle(const char* title) {
+  uiTitledScreen = screen;                              // etiket yeniden çizilsin
+  uiBadgeKey = -1;
   lcd.fillScreen(TFT_BLACK);
   lcd.drawRect(MARGIN, MARGIN, 470, 470, green);
   lcd.setTextDatum(top_center);
@@ -4543,11 +4558,11 @@ const int SET_BACK_X = 150, SET_BACK_Y = 404, SET_BACK_W = 180, SET_BACK_H = 60;
 // Ayarlar sayfası hangi moddaysa onun ayarlarını gösterir (ikisinde de 7 satır)
 const int SET_ROWS = 7;                   // bir ayar sayfasına sığan satır sayısı
 enum { SET_RANGE = 0, SET_LABELS, SET_TRAILS, SET_MOTION, RSET_ROWS };                                    // uçak radarı
-enum { ASET_BEACON = 0, ASET_BRIGHT, ASET_LABELS, ASET_KEEP, ASET_CLEARMSG, ASET_MAPCACHE, ASET_ROWS };
+enum { ASET_BEACON = 0, ASET_BRIGHT, ASET_LABELS, ASET_KEEP, ASET_CLEARMSG, ASET_MAPCACHE, ASET_BG, ASET_ROWS };
 static uint32_t aprsConfirmMs[2] = {0, 0};              // CLEAR satırlarına ilk dokunuşun anı (ikinci dokunuş onaylar)
 static int messageCountNow();                           // (mesaj sayısı; APRS bölümünde tanımlı)                                 // APRS
 enum { CSET_WIFI = 0, CSET_LOCATION, CSET_CALLSIGN, CSET_UNITS, CSET_ROTATION, CSET_TOUCH, CSET_RESET, CSET_ROWS };   // ortak ayarlar
-enum { MSET_HOST = 0, MSET_USER, MSET_PASS, MSET_ROOT, MSET_CHAN, MSET_POS, MSET_ROWS };                                         // MESH
+enum { MSET_HOST = 0, MSET_USER, MSET_PASS, MSET_ROOT, MSET_CHAN, MSET_POS, MSET_BG, MSET_ROWS };                                         // MESH
 enum { SSET_MINEL = 0, SSET_ALARM, SSET_SATS, SSET_ROWS };                                                // uydular
 enum { DSET_ACCOUNT = 0, DSET_TURKEY, DSET_TG1, DSET_TG2, DSET_TG3, DSET_TG4, DSET_TG5, DSET_ROWS };                            // DMR
 
@@ -4585,6 +4600,7 @@ static void drawSettingRow(int row) {
     else if (row == MSET_PASS) drawValueRow(row, "PASSWORD", meshPass[0] ? "(set) >" : "(not set) >");
     else if (row == MSET_ROOT) drawValueRow(row, "ROOT TOPIC", meshRoot);
     else if (row == MSET_CHAN) drawValueRow(row, "CHANNEL (SENDING)", meshChan);
+    else if (row == MSET_BG)   drawValueRow(row, "STAY CONNECTED", bgMesh ? "IN ALL MODES" : "OFF");
     else                       drawValueRow(row, "SHARE POSITION", meshPosMode == 0 ? "OFF" : meshPosMode == 1 ? "APPROX. 3 km" : "EXACT");
     return;
   }
@@ -4621,6 +4637,7 @@ static void drawSettingRow(int row) {
       case ASET_BRIGHT:   snprintf(v, sizeof(v), "%d %%", MAP_DIM[mapDimIdx]);                drawValueRow(row, "MAP BRIGHTNESS", v); break;
       case ASET_LABELS:   drawValueRow(row, "CALLSIGN LABELS", aprsLabels ? "ON" : "OFF");    break;
       case ASET_BEACON:   drawValueRow(row, "BEACON", beaconOn ? "ON >" : "OFF >");            break;
+      case ASET_BG:       drawValueRow(row, "STAY CONNECTED", bgAprs ? "IN ALL MODES" : "OFF"); break;
       case ASET_CLEARMSG:
         if (aprsConfirmMs[0] && millis() - aprsConfirmMs[0] < 5000) snprintf(v, sizeof(v), "TAP AGAIN TO ERASE");
         else                                                        snprintf(v, sizeof(v), "%d stored", messageCountNow());
@@ -5055,6 +5072,8 @@ static int    scanCount = 0, scanPage = 0;
 static char selSsid[33] = "";             // listeden seçilen ağ
 static bool selOpen = false;
 static bool wifiSetupActive = false;      // kurulum ekranlarındayken veri çekilmez
+static bool aprsActive() { return !wifiSetupActive && (appMode == MODE_APRS || (bgAprs && appMode != MODE_DMR)); }
+static bool meshActive() { return !wifiSetupActive && (appMode == MODE_MESH || (bgMesh && appMode != MODE_DMR)); }
 static bool wifiSetupFromBoot = false;
 
 // Çevredeki ağları tarar (2-4 saniye sürer)
@@ -5796,6 +5815,7 @@ static void aprsDrawStatus() {
   } else if (aprsState == APRS_ONLINE) {
     snprintf(buf, sizeof(buf), " APRS-IS online: %d stations, %lu packets", stationCount, (unsigned long)aprsPackets);
     color = aprsFrame.color565(0, 255, 35);
+    if (meshUnread > 0) { appendf(buf, sizeof(buf), ", MESH: %d NEW", (int)meshUnread); color = TFT_YELLOW; }
     if (beaconOn) {                                     // kendi gönderimimizin durumu
       if (!aprsVerified)   { appendf(buf, sizeof(buf), ", NOT VERIFIED"); color = TFT_YELLOW; }
       else if (beaconSent) appendf(buf, sizeof(buf), ", beacon %lum ago", (unsigned long)((millis() - beaconLastMs) / 60000));
@@ -5988,7 +6008,7 @@ static void aprsService(uint32_t now) {
   static int    lastState = APRS_OFF;
   static uint32_t lastExpireMs = 0;
 
-  if (appMode != MODE_APRS || wifiSetupActive) {        // APRS modu kapalı: bağlantıyı bırak
+  if (!aprsActive()) {                                  // APRS kapalı (mod dışı ve arka plan seçili değil): bağlantıyı bırak
     if (aprsState == APRS_ONLINE) {
       aprsClient.stop();
       aprsState = APRS_OFF;
@@ -10043,6 +10063,7 @@ static void meshEnvelope(const uint8_t* data, size_t len) {
     mm.unixTime = now > 1700000000 ? (uint32_t)now : 0;
     meshCopyText(mm.text, sizeof(mm.text), pay, payLen);
     snprintf(mm.chan, sizeof(mm.chan), "%s", chan);
+    if (from != meshMyId && (to == 0xFFFFFFFFUL || to == meshMyId) && meshUnread < 999) meshUnread++;
   } else if (port == 3) {                               // konum { 1: enlem x1e7, 2: boylam x1e7, 3: yükseklik }
     int32_t la = 0, lo = 0, alt = 0;
     while (pbNext(p, pay + payLen, u)) {
@@ -10137,7 +10158,7 @@ static void meshDrop(uint32_t now, uint32_t retryMs) {
 static void meshService(uint32_t now) {
   static uint8_t buf[1100];
   static size_t  len = 0, skip = 0;
-  if (appMode != MODE_MESH || wifiSetupActive) {        // mod kapalı: bağlantıyı bırak
+  if (!meshActive()) {                                  // kapalı (mod dışı ve arka plan seçili değil): bağlantıyı bırak
     if (meshState != MESH_OFF) { meshClient.stop(); meshState = MESH_OFF; }
     len = skip = 0;
     return;
@@ -10362,7 +10383,7 @@ static void meshReplyService(uint32_t now) {
 // Ana döngüden: paylaşma açıksa bağlandıktan yarım dakika sonra ve sonra 15 dakikada bir
 static void meshPositionService(uint32_t now) {
   static uint32_t onlineSinceMs = 0;
-  if (appMode != MODE_MESH || meshState != MESH_ONLINE) { onlineSinceMs = 0; meshLastPosMs = 0; return; }
+  if (!meshActive() || meshState != MESH_ONLINE) { onlineSinceMs = 0; meshLastPosMs = 0; return; }
   if (onlineSinceMs == 0) onlineSinceMs = now ? now : 1;
   if (meshPosMode == 0) return;
   if (meshLastPosMs == 0 ? now - onlineSinceMs >= 30000UL : now - meshLastPosMs >= MESH_POS_EVERY_MS) {
@@ -10402,7 +10423,10 @@ static void drawMeshStatus() {
   if (!meshUser[0])                         { snprintf(buf, sizeof(buf), "SET THE ACCOUNT: MENU > MESH SETTINGS"); color = TFT_YELLOW; }
   else if (WiFi.status() != WL_CONNECTED)   { snprintf(buf, sizeof(buf), "no WiFi"); color = lcd.color565(255, 80, 80); }
   else if (meshRefused)                     { snprintf(buf, sizeof(buf), "login refused (code %d): check user name and password", meshRefused); color = TFT_YELLOW; }
-  else if (meshState == MESH_ONLINE)        snprintf(buf, sizeof(buf), "online - %lu packets - %d nodes - %.28s", (unsigned long)meshPackets, meshNodeCount, meshHost);
+  else if (meshState == MESH_ONLINE) {
+    if (msgUnread() > 0) { snprintf(buf, sizeof(buf), "online - %lu packets - %d nodes - APRS: %d NEW MESSAGE%s", (unsigned long)meshPackets, meshNodeCount, msgUnread(), msgUnread() > 1 ? "S" : ""); color = TFT_YELLOW; }
+    else                 snprintf(buf, sizeof(buf), "online - %lu packets - %d nodes - %.28s", (unsigned long)meshPackets, meshNodeCount, meshHost);
+  }
   else                                      { snprintf(buf, sizeof(buf), meshState == MESH_WAIT_ACK ? "logging in to %.40s..." : "connecting to %.40s...", meshHost); color = TFT_YELLOW; }
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
@@ -10778,6 +10802,42 @@ static void meshTap(int x, int y) {
   }
 }
 
+static void bgSave() {
+  Preferences prefs;
+  prefs.begin("airradar", false);
+  prefs.putUChar("bga", bgAprs ? 1 : 0);
+  prefs.putUChar("bgm", bgMesh ? 1 : 0);
+  prefs.end();
+}
+
+// Başka bir moddayken gelen mesajların sayısı. Başlıklı sayfalarda sol üst köşeye, ana menüde ilgili satıra
+// yazılır; radar ve harita kendi çizimlerinde gösterir.
+static int unreadAprs() { return msgUnread(); }
+static int unreadMesh() { return (int)meshUnread; }
+
+static void badgeService(uint32_t now) {
+  static uint32_t lastMs = 0;
+  if (screen == SCR_MESH || screen == SCR_MESH_MSG) meshUnread = 0;      // mesaj listesi açık: okundu say
+  if (now - lastMs < 500) return;
+  lastMs = now;
+  const int a = unreadAprs(), m = unreadMesh();
+  const int key = a * 1000 + m + (aprsState == APRS_ONLINE ? 1000000 : 0) + (meshState == MESH_ONLINE ? 2000000 : 0);
+  if (key == uiBadgeKey) return;
+  if (screen == SCR_HOME) { uiBadgeKey = key; drawHomeCounts(); return; }
+  if (uiTitledScreen != screen) return;                 // başlıksız sayfa: köşesi başka işte
+  uiBadgeKey = key;
+  char t[12];
+  lcd.setTextDatum(top_left);
+  lcd.setTextSize(1);
+  lcd.setTextPadding(48);
+  lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+  if (a > 0) snprintf(t, sizeof(t), "APRS %d", a > 99 ? 99 : a); else t[0] = 0;
+  lcd.drawString(t, 12, 12);
+  if (m > 0) snprintf(t, sizeof(t), "MESH %d", m > 99 ? 99 : m); else t[0] = 0;
+  lcd.drawString(t, 12, 24);
+  lcd.setTextPadding(0);
+}
+
 // Ayarlar (sunucu, kullanıcı adı, şifre, kök konu) ayrı anahtarlarda saklanır
 static void meshLoadSettings() {
   Preferences prefs;
@@ -10788,6 +10848,8 @@ static void meshLoadSettings() {
   prefs.getString("mroot", meshRoot, sizeof(meshRoot));
   prefs.getString("mchan", meshChan, sizeof(meshChan));
   meshPosMode = prefs.getUChar("mpos", 0) % 3;
+  bgAprs = prefs.getUChar("bga", 0) != 0;
+  bgMesh = prefs.getUChar("bgm", 0) != 0;
   prefs.end();
   if (!meshChan[0]) snprintf(meshChan, sizeof(meshChan), MESH_DEFAULT_CHAN);
   if (!meshHost[0]) snprintf(meshHost, sizeof(meshHost), MESH_DEFAULT_HOST);
@@ -10914,6 +10976,22 @@ static void drawHomeStatus() {
   lcd.drawString("EV-Board  v" FW_VERSION, 240, 452);
 }
 
+static void drawHomeCounts() {
+  char t[12];
+  for (int k = 0; k < 2; k++) {
+    const int row = k == 0 ? 1 : 4, n = k == 0 ? unreadAprs() : unreadMesh();
+    const bool on = k == 0 ? (bgAprs && aprsState == APRS_ONLINE) : (bgMesh && meshState == MESH_ONLINE);
+    const int y = HOME_Y0 + row * HOME_DY;
+    if (n > 0) snprintf(t, sizeof(t), "%d NEW", n > 99 ? 99 : n); else snprintf(t, sizeof(t), on ? "ON" : "");
+    lcd.setTextDatum(middle_right);
+    lcd.setTextSize(2);
+    lcd.setTextPadding(84);
+    lcd.setTextColor(n > 0 ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
+    lcd.drawString(t, HOME_X + HOME_W - 10, y + HOME_H / 2);
+    lcd.setTextPadding(0);
+  }
+}
+
 static void drawHome() {
   static const char* const NAMES[HOME_ROWS] = {"AIRCRAFT RADAR", "APRS MAP", "DMR MONITOR", "SATELLITES", "MESH (MESHTASTIC)", "HAM RADIO", "SETTINGS"};
   uiTitle("HOME");
@@ -10927,6 +11005,7 @@ static void drawHome() {
     lcd.setTextColor(c, TFT_BLACK);
     lcd.drawString(NAMES[i], HOME_X + 96, y + HOME_H / 2);
   }
+  drawHomeCounts();
   drawHomeStatus();
 }
 
@@ -11179,6 +11258,7 @@ static void settingTap(int row) {
     if (row == MSET_HOST)      openKeyboard(KB_MESH_HOST, "MQTT SERVER", "address, e.g. " MESH_DEFAULT_HOST, meshHost, 39, 0);
     else if (row == MSET_USER) openKeyboard(KB_MESH_USER, "USER NAME", "from the network's membership page", meshUser, 31, 0);
     else if (row == MSET_PASS) openKeyboard(KB_MESH_PASS, "PASSWORD", "from the network's membership page", "", 39, 0);
+    else if (row == MSET_BG) { bgMesh = !bgMesh; bgSave(); drawSettingRow(row); }
     else if (row == MSET_POS) {                         // kapalı -> yaklaşık -> tam -> kapalı
       meshPosMode = (uint8_t)((meshPosMode + 1) % 3);
       meshSavePosMode();
@@ -11219,6 +11299,7 @@ static void settingTap(int row) {
         showScreen(SCR_BEACON);
         return;
       case ASET_BRIGHT: mapDimIdx = (uint8_t)((mapDimIdx + 1) & 3);     break;
+      case ASET_BG:     bgAprs = !bgAprs; bgSave(); drawSettingRow(row); return;
       case ASET_CLEARMSG:
       case ASET_MAPCACHE: {
         const int k = row == ASET_CLEARMSG ? 0 : 1;
@@ -11796,6 +11877,7 @@ void loop() {
   meshService(now);
   meshPositionService(now);
   meshReplyService(now);
+  badgeService(now);
 
   // Güzergâh sorgusunun cevabı geldi: ayrıntı sayfası açıksa üst bölümü yenile
   if (routeReady) {

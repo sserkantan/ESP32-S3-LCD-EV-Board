@@ -2,6 +2,11 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 4.4
+- Arka plan bağlantısı: APRS SETTINGS ve MESH SETTINGS altında **STAY CONNECTED** (varsayılan OFF). Açıkken bağlantı başka modlarda da sürer; mesajlar kaçmaz, APRS beacon ve MESH konum yayını devam eder.
+- DMR modunda iki arka plan bağlantısı da bekler, moddan çıkınca yeniden bağlanır.
+- Yeni mesaj göstergesi: ana menüde ilgili satırda "n NEW" (bağlıyken "ON"), başlıklı sayfalarda sol üstte, radar ekranında sol üstte, APRS ve MESH durum satırlarında.
+
 ## 4.3.1
 - MESH: emojiler artık "????" olarak görünmüyor. Sık kullanılanlar kısa karşılıkla ((wave), (+1), :) ...), diğerleri `*` ile gösterilir. Mesajlarda ve düğüm adlarında geçerli.
 

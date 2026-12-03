@@ -1,6 +1,11 @@
 # EVBoard AirRadar
 
-A four-mode ham radio and aviation display for the ESP32-S3-LCD-EV-Board: live aircraft radar, APRS map, BrandMeister DMR monitor and amateur satellite passes. A single Arduino sketch; no PC or extra server needed.
+A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-lcd-ev-board/index.html): live aircraft radar, APRS map, BrandMeister DMR monitor, amateur satellite passes, the Meshtastic (MESH) network and HAM RADIO tools (station clock, beacons, band plan, repeaters, propagation). A single Arduino sketch; no PC or extra server needed.
+
+<p align="center">
+  <a href="https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-lcd-ev-board/index.html"><img src="docs/img/board.png" width="220" alt="ESP32-S3-LCD-EV-Board"></a><br>
+  <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Available in Turkey: e-komponent</a></sub>
+</p>
 
 [Türkçe](README.md) · [User manual (Turkish)](docs/KULLANIM.md) · [Changelog](CHANGELOG.md)
 
@@ -194,6 +199,24 @@ This project uses data from the services below. Each has its own terms; followin
 ## How it was tested
 
 The code was tested with scripted scenarios in a host simulation that stands in for the board's hardware and the network services, and compiled with the ESP32-S3 toolchain. The APRS packet parser was compared with the open-source `aprslib` library. The satellite orbit code was compared with the `sgp4` and `skyfield` libraries. The radar, APRS and DMR monitor features were confirmed in use on a v1.5 board with the SUB2 display. The satellite mode and the HOME / settings layout introduced in 3.0 were also run on the board (pass times were not compared with another source). The HAM RADIO pages were also run on the board. The MESH mode added in 4.0 has so far been tested in the simulation only, not against the real server. The SUB3 display was not tested on hardware.
+
+## Planned
+
+Software comes first; extra hardware is left for last. The order may change; this is intent, not a promise.
+
+**Software**
+- Completing the repeater list (remaining TRAC records) and reviewing flagged rows.
+- English user manual.
+- Packet activity view on the MESH main page.
+- Faster satellite pass calculation.
+
+**Extra hardware**
+- **GPS (NEO-6M / NEO-7M):** position and time from GPS, mobile APRS and MESH position, locator and speed display.
+- **433 MHz LoRa (Ra-01):** LoRa-APRS (433.775 MHz) and Meshtastic 433 MHz without internet.
+- **Heltec V3 (868 MHz):** bridge to the Meshtastic 868 MHz network; a setup where 433 and 868 work together.
+- **Sensors (BMP280, DHT22):** temperature, pressure and humidity; sent as APRS weather.
+- **Battery and INA219:** portable use, battery voltage and consumption display.
+- First step: finding free pins from the board schematic; an I/O expander or a companion ESP32 if pins run short.
 
 ## Acknowledgements
 

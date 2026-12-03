@@ -2,6 +2,35 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 3.7
+- Uydu geçiş hesabı hızlandı: uydu ufkun çok altındayken daha büyük adımlarla aranıyor (ISS için hesap sayısı 2609'dan 1466'ya indi).
+- Röle ayrıntısında ON MAP: APRS haritası o röleyi ortalayarak açılır.
+
+## 3.6.1
+- Arduino IDE'de derleme hatası giderildi (`showScreen` bildirimi).
+
+## 3.6
+- APRS mesajları cihaz kapansa da saklanıyor (son 35 mesaj, gerçek tarih ve saatle).
+- Mesaj sayfası: mesaja dokununca metnin tamamı büyük yazıyla; REPLY, DELETE.
+- Hızlı alıcılar ve hızlı metinler: NEW ile önce alıcı, sonra metin listeden seçilir ya da klavyeyle yazılır. Alıcıya ön ek tanımlanabilir (WhatsApp geçidi WTSAPP için `@takmaad `).
+- APRS ayarları: CLEAR MESSAGES ve CLEAR MAP CACHE (harita belleğinin doluluğuyla); ikisi de ikinci dokunuşla onaylanır.
+
+## 3.5
+- DMR: konuşanın ülkesi (DMR numarasının ülke kodundan, internetsiz); listede iki harfli ülke kodu.
+- DMR konuşma listesi sayfalı: son 35 konuşma, listenin alt yarısına dokununca eskiler, üst yarısına dokununca yeniler.
+
+## 3.4.1
+- Röle haritasında yakınlaştırma: haritaya dokununca o bölge üç kat büyür ve il adları yazılır; il oradan seçilir. Kenara dokunmak haritayı kaydırır, ZOOM OUT bütün haritaya döner.
+
+## 3.4
+- HAM RADIO > PROPAGATION: güneş akısı, Kp (son üç gün grafiğiyle), güneş rüzgârı hızı ve Bz/Bt; NOAA SWPC verisi, 30 dakikada bir yenilenir.
+- REPEATERS > ADD: kendi rölenizi elle ekleme (ad, dinleme frekansı, ton) ve silme; liste güncellense de kalır.
+
+## 3.3
+- HAM RADIO > REPEATERS: Türkiye röle listesi, konuma en yakından başlayarak; bant ve mod süzgeçleri, ayrıntı sayfası.
+- Türkiye il haritası: röleler nokta olarak; ile dokununca o ilin röleleri.
+- Liste depodaki `Code/repeaters.csv` dosyasından indirilir, cihazda saklanır, haftada bir ya da UPDATE ile yenilenir.
+
 ## 3.2
 - HOME'da yeni satır: HAM RADIO.
 - STATION CLOCK: UTC ve yerel saat, locator, gün doğumu ve batımı, gece-gündüz dünya haritası.

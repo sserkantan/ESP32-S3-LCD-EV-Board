@@ -2,7 +2,7 @@
 
 A four-mode ham radio and aviation display for the ESP32-S3-LCD-EV-Board: live aircraft radar, APRS map, BrandMeister DMR monitor and amateur satellite passes. A single Arduino sketch; no PC or extra server needed.
 
-[Türkçe](README.md) · [Changelog](CHANGELOG.md)
+[Türkçe](README.md) · [User manual (Turkish)](docs/KULLANIM.md) · [Changelog](CHANGELOG.md)
 
 ## Screenshots
 
@@ -37,6 +37,11 @@ A four-mode ham radio and aviation display for the ESP32-S3-LCD-EV-Board: live a
     <td align="center"><img src="docs/img/ham-beacons.png" width="250" alt="Beacons"><br>Beacons</td>
     <td align="center"><img src="docs/img/ham-band-plan.png" width="250" alt="Band plan"><br>Band plan</td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/img/ham-repeaters.png" width="250" alt="Repeater list"><br>Repeater list</td>
+    <td align="center"><img src="docs/img/ham-repeater-detail.png" width="250" alt="Repeater details"><br>Repeater details</td>
+    <td align="center"><img src="docs/img/ham-repeater-map.png" width="250" alt="Repeater map"><br>Repeater map</td>
+  </tr>
 </table>
 
 These images come from the host simulation: the same drawing code as on the device, run with sample data. The callsigns, messages and satellite pass times shown are test data. There is no image of the APRS map screen here, because the simulation does not use real map tiles.
@@ -55,7 +60,7 @@ These images come from the host simulation: the same drawing code as on the devi
 - Station details: last heard, distance, speed, comment; for weather stations temperature, wind, humidity, pressure.
 - Station list sorted by distance or by last heard.
 - Optional position beacon and status text. Off by default.
-- Messaging: send, receive, acknowledgements and retries.
+- Messaging: send, receive, acknowledgements and retries; quick stations and quick texts; messages are stored on the device.
 
 **DMR monitor**
 - Shows who is talking right now, and who talked recently, on the BrandMeister talkgroups you choose.
@@ -72,6 +77,8 @@ These images come from the host simulation: the same drawing code as on the devi
 - Station clock: UTC and local time, locator, sunrise and sunset, day/night world map.
 - NCDXF/IARU beacons: which one is on the air on which band right now, with distance and bearing.
 - Turkey VHF and UHF band plan: segments, repeater and simplex channels, calling frequencies.
+- Repeaters in Turkey: nearest-first list, band and mode filters, province map, frequency / shift / tone details. The list is downloaded from `Code/repeaters.csv` in this repository; you can also add your own repeaters on the device.
+- Propagation indicators: solar flux, Kp, solar wind (NOAA SWPC).
 
 **General**
 - Starts on a HOME screen: four modes, HAM RADIO and the common settings.
@@ -157,7 +164,9 @@ This project uses data from the services below. Each has its own terms; followin
 | BrandMeister | DMR activity | Undocumented interface; this mode stops working if it changes |
 | [CelesTrak](https://celestrak.org) | Satellite orbit data | The same data must not be requested often; the device asks every 12 hours and waits 6 hours after an error |
 | [TA3UFS band plan](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) | Turkey VHF/UHF band plan | v2024.02.28, GPLv3; only the frequency information is typed into the code. The regulations in force are what counts |
-| [Natural Earth](https://www.naturalearthdata.com) | Land outlines of the world map | Public domain |
+| [Natural Earth](https://www.naturalearthdata.com) | Land outlines of the world map, province borders of Turkey | Public domain |
+| [NOAA SWPC](https://www.swpc.noaa.gov) | Solar flux, Kp, solar wind | Public data; the file format changed in March 2026, the device reads both |
+| Repeater list (`Code/repeaters.csv`) | Repeaters in Turkey | Compiled from the Telsizcilik.com, TA73, Amatör Telsizcilik, AKRAD and TRAC pages; volunteer-maintained information, not verified on the air |
 | [AMSAT](https://www.amsat.org/fm-satellite-frequency-summary/) | Satellite frequencies | Typed into the code (November 2026); frequencies and operating schedules change |
 
 ## Security and privacy
@@ -172,7 +181,7 @@ This project uses data from the services below. Each has its own terms; followin
 - **Coverage depends on volunteer receivers.** An aircraft or station visible on commercial services may not appear here.
 - **Route information can be wrong.** Records that contradict the aircraft's position and heading are hidden, but a wrong record that looks plausible can still be shown.
 - **DMR audio is not played.** The LISTEN button on the DMR screen logs in to BrandMeister with the Open Terminal protocol, but the audio arrives in DMR's own codec (AMBE), which the device cannot decode. The button is left in as experimental.
-- **The APRS station list and messages are lost at power-off.** So are armed satellite alarms.
+- **The APRS station list and armed satellite alarms are lost at power-off.** Messages are kept (the last 35).
 - **The device does not know whether a satellite is switched on;** it only computes where it is in the sky. Some satellites work on a schedule or only in sunlight.
 - **The satellite list is fixed** (eight satellites); frequencies are written into the code.
 - **Message text** is limited to 64 characters, ASCII only.
@@ -180,7 +189,7 @@ This project uses data from the services below. Each has its own terms; followin
 
 ## How it was tested
 
-The code was tested with scripted scenarios in a host simulation that stands in for the board's hardware and the network services, and compiled with the ESP32-S3 toolchain. The APRS packet parser was compared with the open-source `aprslib` library. The satellite orbit code was compared with the `sgp4` and `skyfield` libraries. The radar, APRS and DMR monitor features were confirmed in use on a v1.5 board with the SUB2 display. The satellite mode and the HOME / settings layout introduced in 3.0 were also run on the board (pass times were not compared with another source). The HAM RADIO pages added in 3.2 have so far been tested in the simulation only. The SUB3 display was not tested on hardware.
+The code was tested with scripted scenarios in a host simulation that stands in for the board's hardware and the network services, and compiled with the ESP32-S3 toolchain. The APRS packet parser was compared with the open-source `aprslib` library. The satellite orbit code was compared with the `sgp4` and `skyfield` libraries. The radar, APRS and DMR monitor features were confirmed in use on a v1.5 board with the SUB2 display. The satellite mode and the HOME / settings layout introduced in 3.0 were also run on the board (pass times were not compared with another source). The HAM RADIO pages added in 3.2-3.4 have so far been tested in the simulation only; the live format of the NOAA data could not be inspected. The SUB3 display was not tested on hardware.
 
 ## Acknowledgements
 

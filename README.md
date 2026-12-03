@@ -2,7 +2,7 @@
 
 ESP32-S3-LCD-EV-Board için dört modlu bir amatör telsiz ve havacılık ekranı: canlı uçak radarı, APRS haritası, BrandMeister DMR izleme ve amatör uydu geçişleri. Tek bir Arduino dosyası; bilgisayar ya da ek sunucu gerektirmez.
 
-[English](README.en.md) · [Sürüm geçmişi](CHANGELOG.md)
+[English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
 
 ## Ekran görüntüleri
 
@@ -37,6 +37,11 @@ ESP32-S3-LCD-EV-Board için dört modlu bir amatör telsiz ve havacılık ekran�
     <td align="center"><img src="docs/img/ham-beacons.png" width="250" alt="İşaret istasyonları"><br>İşaret istasyonları</td>
     <td align="center"><img src="docs/img/ham-band-plan.png" width="250" alt="Bant planı"><br>Bant planı</td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/img/ham-repeaters.png" width="250" alt="Röle listesi"><br>Röle listesi</td>
+    <td align="center"><img src="docs/img/ham-repeater-detail.png" width="250" alt="Röle ayrıntısı"><br>Röle ayrıntısı</td>
+    <td align="center"><img src="docs/img/ham-repeater-map.png" width="250" alt="Röle haritası"><br>Röle haritası</td>
+  </tr>
 </table>
 
 Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunun aynısı, örnek verilerle çalıştırıldı. Görünen çağrı işaretleri, mesajlar ve uydu geçiş saatleri deneme verisidir. APRS harita ekranının görüntüsü burada yok, çünkü simülasyonda gerçek harita karoları kullanılmıyor.
@@ -55,7 +60,7 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 - İstasyon ayrıntısı: son duyulma, uzaklık, hız, yorum; hava istasyonlarında sıcaklık, rüzgâr, nem, basınç.
 - Uzaklığa ya da son duyulma zamanına göre sıralı istasyon listesi.
 - İsteğe bağlı konum bildirme (beacon) ve durum yazısı. Varsayılan olarak kapalıdır.
-- Mesajlaşma: gönderme, alma, alındı onayları ve yeniden deneme.
+- Mesajlaşma: gönderme, alma, alındı onayları ve yeniden deneme; hızlı alıcılar ve hızlı metinler; mesajlar cihazda saklanır.
 
 **DMR izleme**
 - BrandMeister ağında, seçtiğiniz konuşma gruplarında o an kimin konuştuğunu ve son konuşanları gösterir.
@@ -72,6 +77,8 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 - İstasyon saati: UTC ve yerel saat, locator, gün doğumu ve batımı, gece-gündüz dünya haritası.
 - NCDXF/IARU işaret istasyonları: o an hangisinin hangi bantta yayında olduğu, uzaklık ve yön.
 - Türkiye VHF ve UHF bant planı: bölümler, röle ve simplex kanalları, çağrı frekansları.
+- Türkiye röleleri: konuma en yakından başlayan liste, bant ve mod süzgeçleri, il haritası, frekans / kayma / ton ayrıntısı. Liste bu depodaki `Code/repeaters.csv` dosyasından indirilir; kendi rölenizi cihazda elle de ekleyebilirsiniz.
+- Yayılım göstergeleri: güneş akısı, Kp, güneş rüzgârı (NOAA SWPC).
 
 **Genel**
 - Açılışta HOME ekranı: dört mod, HAM RADIO ve ortak ayarlar.
@@ -157,7 +164,9 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 | BrandMeister | DMR etkinliği | Belgelenmemiş bir arayüz; değişirse bu mod çalışmaz |
 | [CelesTrak](https://celestrak.org) | Uydu yörünge verisi | Aynı veri sık sık istenmemeli; cihaz 12 saatte bir ister, hata alırsa 6 saat bekler |
 | [TA3UFS bant planı](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) | Türkiye VHF/UHF bant planı | v2024.02.28, GPLv3; yalnızca frekans bilgisi koda yazıldı. Bağlayıcı olan yürürlükteki mevzuattır |
-| [Natural Earth](https://www.naturalearthdata.com) | Dünya haritasının kara sınırları | Kamu malı |
+| [Natural Earth](https://www.naturalearthdata.com) | Dünya haritasının kara sınırları, Türkiye il sınırları | Kamu malı |
+| [NOAA SWPC](https://www.swpc.noaa.gov) | Güneş akısı, Kp, güneş rüzgârı | Kamuya açık veri; dosya biçimi Mart 2026'da değişti, cihaz iki biçimi de okur |
+| Röle listesi (`Code/repeaters.csv`) | Türkiye röleleri | Telsizcilik.com, TA73, Amatör Telsizcilik, AKRAD ve TRAC sayfalarından derlendi; gönüllülerin tuttuğu bilgidir, sahada doğrulanmadı |
 | [AMSAT](https://www.amsat.org/fm-satellite-frequency-summary/) | Uydu frekansları | Koda elle yazıldı (Kasım 2026); frekanslar ve çalışma düzenleri değişebilir |
 
 ## Güvenlik ve gizlilik
@@ -172,7 +181,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 - **Kapsama gönüllü alıcılara bağlıdır.** Ticari servislerde görünen bir uçak ya da istasyon burada görünmeyebilir.
 - **Güzergâh bilgisi yanlış olabilir.** Uçağın konumu ve yönüyle bağdaşmayan kayıtlar gösterilmez, ama akla yatkın görünen yanlış bir kayıt yine çıkabilir.
 - **DMR sesi çalınmaz.** DMR ekranındaki LISTEN düğmesi BrandMeister'a Open Terminal protokolüyle giriş yapar, ancak ses DMR'ın kendi kodeğiyle (AMBE) gelir ve cihaz bunu çözemez. Düğme deneysel olarak bırakılmıştır.
-- **APRS istasyon listesi ve mesajlar cihaz kapanınca silinir.** Kurulan uydu uyarıları da.
+- **APRS istasyon listesi ve kurulan uydu uyarıları cihaz kapanınca silinir.** Mesajlar saklanır (son 35).
 - **Cihaz bir uydunun o an açık olup olmadığını bilmez;** yalnızca gökyüzündeki yerini hesaplar. Bazı uydular programla ya da yalnızca güneş ışığında çalışır.
 - **Uydu listesi sabittir** (sekiz uydu); frekanslar koda yazılıdır.
 - **Mesaj metni** en çok 64 karakter ve yalnızca ASCII'dir.
@@ -180,7 +189,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 ## Nasıl sınandı
 
-Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Uydu yörünge hesabı `sgp4` ve `skyfield` kütüphaneleriyle karşılaştırıldı. Radar, APRS ve DMR izleme özellikleri SUB2 ekranlı v1.5 kartta kullanılarak doğrulandı. Uydu modu ve 3.0 ile gelen HOME / ayar düzeni de kartta çalıştırıldı (geçiş saatleri başka bir kaynakla karşılaştırılmadı). 3.2 ile gelen HAM RADIO sayfaları henüz yalnızca simülasyonda sınandı. SUB3 ekran kartta denenmedi.
+Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Uydu yörünge hesabı `sgp4` ve `skyfield` kütüphaneleriyle karşılaştırıldı. Radar, APRS ve DMR izleme özellikleri SUB2 ekranlı v1.5 kartta kullanılarak doğrulandı. Uydu modu ve 3.0 ile gelen HOME / ayar düzeni de kartta çalıştırıldı (geçiş saatleri başka bir kaynakla karşılaştırılmadı). 3.2-3.4 ile gelen HAM RADIO sayfaları henüz yalnızca simülasyonda sınandı; NOAA verisinin canlı biçimi görülemedi. SUB3 ekran kartta denenmedi.
 
 ## Teşekkür
 

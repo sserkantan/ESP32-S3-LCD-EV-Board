@@ -1,0 +1,330 @@
+# Kullanım kılavuzu
+
+EVBoard AirRadar v3.7 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+
+[Ana sayfa](../README.md) · [Sürüm geçmişi](../CHANGELOG.md)
+
+> Ekran görüntüleri bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunun aynısı, örnek verilerle çalıştırıldı. Görünen çağrı işaretleri, mesajlar, konuşmalar ve uydu saatleri deneme verisidir. APRS harita ekranının görüntüsü yok, çünkü simülasyon gerçek harita karolarını indirmez.
+
+## İçindekiler
+
+1. [İlk açılış](#1-ilk-açılış)
+2. [Açılış ekranı (HOME)](#2-açılış-ekranı-home)
+3. [Ortak ayarlar](#3-ortak-ayarlar)
+4. [Uçak radarı](#4-uçak-radarı)
+5. [APRS haritası](#5-aprs-haritası)
+6. [APRS mesajları](#6-aprs-mesajları)
+7. [DMR izleme](#7-dmr-izleme)
+8. [Uydular](#8-uydular)
+9. [HAM RADIO](#9-ham-radio)
+10. [BOOT tuşu](#10-boot-tuşu)
+11. [Sorun giderme](#11-sorun-giderme)
+
+## 1. İlk açılış
+
+Cihaz ilk açıldığında çevredeki WiFi ağlarını listeler. Ağınıza dokunun, şifreyi ekran klavyesinden yazıp OK'e basın. Ayar cihazda saklanır; yeni yazılım yükleseniz de silinmez.
+
+<table><tr>
+<td align="center"><img src="img/manual/wifi-list.png" width="240" alt="WiFi ağ listesi"><br>WiFi ağ listesi</td>
+<td align="center"><img src="img/wifi-keyboard.png" width="240" alt="Ekran klavyesi"><br>Ekran klavyesi</td>
+</tr></table>
+
+Sonra şu iki ayarı yapın (ikisi de HOME > SETTINGS altında):
+
+- **LOCATION:** konumunuzun adı, enlemi ve boylamı. Radarın merkezi, APRS haritası, uydu geçişleri ve röle uzaklıkları buna göre hesaplanır.
+- **CALLSIGN:** çağrı işaretiniz. APRS ve mesajlaşma için gereklidir. Yalnızca kendi çağrı işaretinizi yazın.
+
+## 2. Açılış ekranı (HOME)
+
+Cihaz her açılışta HOME ekranıyla başlar. Bir satıra dokunmak o bölümü açar. Bir moddan ötekine geçmek için önce o modun MENU > HOME düğmesiyle buraya dönün.
+
+<table><tr>
+<td align="center"><img src="img/manual/home.png" width="240" alt="HOME"><br>HOME</td>
+</tr></table>
+
+| Satır | Ne açar |
+|---|---|
+| AIRCRAFT RADAR | Çevredeki uçaklar |
+| APRS MAP | Harita üzerinde APRS istasyonları, mesajlar |
+| DMR MONITOR | BrandMeister'da kim, hangi grupta konuşuyor |
+| SATELLITES | Amatör uyduların geçişleri |
+| HAM RADIO | Saat, işaret istasyonları, bant planı, röleler, yayılım |
+| SETTINGS | Bütün modların ortak ayarları |
+
+Altta WiFi durumu, tarih ve saat, konum adı, çağrı işareti ve yazılım sürümü yazar.
+
+## 3. Ortak ayarlar
+
+HOME > SETTINGS.
+
+<table><tr>
+<td align="center"><img src="img/manual/common-settings.png" width="240" alt="Ortak ayarlar"><br>Ortak ayarlar</td>
+<td align="center"><img src="img/manual/factory-reset.png" width="240" alt="Fabrika ayarları"><br>FACTORY RESET</td>
+</tr></table>
+
+| Satır | Açıklama |
+|---|---|
+| WIFI | Ağ seçimi ve şifre |
+| LOCATION | Konum adı, enlem, boylam |
+| CALLSIGN | Çağrı işareti (ör. TA1ABC ya da TA1ABC-7) |
+| UNITS | Uzaklık, irtifa ve hız birimleri |
+| ROTATION | Ekran yönü |
+| TOUCH TEST | Dokunmatik ekran denemesi |
+| FACTORY RESET | Bütün ayarları, WiFi bilgisini, mesajları ve harita belleğini siler; onay ister |
+
+## 4. Uçak radarı
+
+Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS-B ağından (adsb.fi ve adsb.lol) gelir.
+
+<table><tr>
+<td align="center"><img src="img/radar.png" width="240" alt="Radar"><br>Radar</td>
+<td align="center"><img src="img/aircraft-detail.png" width="240" alt="Uçak ayrıntısı"><br>Uçak ayrıntısı</td>
+<td align="center"><img src="img/aircraft-list.png" width="240" alt="Uçak listesi"><br>Uçak listesi</td>
+</tr></table>
+
+- **Uçağa dokunmak:** ayrıntı sayfası açılır (tip, tescil, irtifa, hız, rota, squawk, güzergâh).
+- **Boş yere dokunmak:** uzaklığa göre sıralı uçak listesi.
+- **Veriden düşen uçak** 90 saniye boyunca tahmini konumuyla gösterilir.
+- **Güzergâh** gönüllülerin tuttuğu bir veritabanından gelir ve yanlış olabilir; uçağın konumu ve yönüyle bağdaşmayan güzergâh gösterilmez.
+
+<table><tr>
+<td align="center"><img src="img/manual/radar-menu.png" width="240" alt="Radar menüsü"><br>MENU</td>
+<td align="center"><img src="img/manual/radar-settings.png" width="240" alt="Radar ayarları"><br>RADAR SETTINGS</td>
+</tr></table>
+
+| Ayar | Açıklama |
+|---|---|
+| RANGE | Radarın menzili |
+| LABELS | Uçak etiketlerinin ne kadar süre göründüğü |
+| TRAILS | Uçakların arkasındaki izler |
+| MOTION | Güncellemeler arasında akıcı hareket |
+
+## 5. APRS haritası
+
+OpenStreetMap haritası üzerinde çevrenizdeki APRS istasyonlarını gösterir. Çağrı işareti girilmişse cihaz APRS-IS ağına bağlanır. İstasyonlar yayın yaptıkça belirir; harita başta boştur.
+
+| Düğme | İşlev |
+|---|---|
+| HOME | Açılış ekranına dönüş |
+| `-` / `+` | Uzaklaştırma / yakınlaştırma |
+| MENU | APRS menüsü |
+| LIST | İstasyon listesi |
+| Zarf | Mesajlar; okunmamış mesaj varsa sarıya döner |
+
+- **İstasyona dokunmak:** ayrıntı (son duyulma, uzaklık, hız, yorum; hava istasyonlarında sıcaklık, rüzgâr, nem, basınç).
+- **Harita karoları** bir kez indirilir ve cihazda saklanır.
+
+<table><tr>
+<td align="center"><img src="img/aprs-station-list.png" width="240" alt="İstasyon listesi"><br>İstasyon listesi</td>
+<td align="center"><img src="img/aprs-weather-station.png" width="240" alt="Hava istasyonu"><br>Hava istasyonu</td>
+<td align="center"><img src="img/manual/aprs-menu.png" width="240" alt="APRS menüsü"><br>MENU</td>
+</tr></table>
+
+### APRS ayarları
+
+MENU > APRS SETTINGS.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-settings.png" width="240" alt="APRS ayarları"><br>APRS SETTINGS</td>
+<td align="center"><img src="img/aprs-beacon.png" width="240" alt="Konum bildirme"><br>BEACON</td>
+</tr></table>
+
+| Satır | Açıklama |
+|---|---|
+| BEACON | Konum bildirme ayarları (aşağıda) |
+| MAP BRIGHTNESS | Haritanın parlaklığı |
+| CALLSIGN LABELS | İstasyonların yanında çağrı işareti |
+| KEEP STATIONS | Duyulmayan istasyonun haritada kalma süresi |
+| CLEAR MESSAGES | Saklanan mesajları siler; ikinci dokunuş onaylar |
+| CLEAR MAP CACHE | Saklanan harita karolarını siler; doluluk oranını gösterir; ikinci dokunuş onaylar |
+
+### Konum bildirme (BEACON)
+
+Varsayılan olarak **kapalıdır**. Açarsanız konumunuz APRS ağına gönderilir; bu bilgi herkese açıktır ve arşivlenir. Konum varsayılan olarak 1–2 km belirsizlikle gönderilir. Sayfada simge, gönderme aralığı, yorum ve durum yazısı ayarlanır; SEND NOW ile elle gönderilir.
+
+## 6. APRS mesajları
+
+Haritadaki zarf simgesi ya da MENU > MESSAGES. Son 35 mesaj cihaz kapansa da saklanır.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-messages.png" width="240" alt="Mesaj listesi"><br>Mesaj listesi</td>
+<td align="center"><img src="img/manual/aprs-message-view.png" width="240" alt="Mesaj sayfası"><br>Mesaj sayfası</td>
+</tr></table>
+
+- **Mesaja dokunmak:** metnin tamamı büyük yazıyla açılır. REPLY o istasyona yazar, DELETE mesajı siler.
+- **Giden mesajın durumu:**
+
+| Yazı | Anlamı |
+|---|---|
+| queued | Sırada, henüz gönderilmedi |
+| sent 2/4, no ack | Gönderildi, alındı cevabı bekleniyor (dört kez denenir) |
+| delivered | Karşı istasyon aldığını bildirdi |
+| NO ACK | Dört denemede de cevap gelmedi |
+| REJECTED | Karşı istasyon reddetti |
+
+"delivered" yalnızca karşı istasyon o anda ağa bağlıysa ve mesaj alabiliyorsa çıkar. Kendi çağrı işaretinize mesaj gönderemezsiniz.
+
+### Yeni mesaj
+
+NEW'e basınca önce alıcı, sonra metin seçilir.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-quick-stations.png" width="240" alt="Hızlı alıcılar"><br>1. Alıcı</td>
+<td align="center"><img src="img/manual/aprs-quick-texts.png" width="240" alt="Hızlı metinler"><br>2. Metin</td>
+</tr></table>
+
+- **Hazır alıcıya dokunmak** onu seçer. TYPE CALLSIGN ile klavyeden yazılır.
+- **Hazır metne dokunmak** klavyeyi o metinle açar; OK gönderir, isterseniz önce düzeltirsiniz. TYPE TEXT boş klavye açar.
+- **Boş satıra dokunmak** yeni alıcı ya da metin ekler. **X** satırı siler.
+- **Ön ek:** alıcıya, her mesajın başına konacak bir yazı tanımlanabilir. APRS–WhatsApp geçidi (WTSAPP) için bu `@takmaad ` biçimindedir (sonunda boşlukla). Geçidin kullanımı için [wtsapp.org](https://wtsapp.org) sayfasına bakın.
+- Mesaj en çok 64 karakterdir (ön ek dahil) ve yalnızca ASCII harfler içerir.
+
+## 7. DMR izleme
+
+BrandMeister ağında, seçtiğiniz konuşma gruplarında o an kimin konuştuğunu ve son konuşmaları gösterir. Ses çalmaz.
+
+<table><tr>
+<td align="center"><img src="img/manual/dmr.png" width="240" alt="DMR izleme"><br>DMR izleme</td>
+<td align="center"><img src="img/manual/dmr-settings.png" width="240" alt="DMR ayarları"><br>GROUPS</td>
+</tr></table>
+
+- **Üst kutu:** o an konuşanın çağrı işareti, adı, konuşma grubu, ülkesi ve konuşma süresi.
+- **Liste:** son 35 konuşma. CC sütunu ülke kodudur; DMR numarasının başındaki ülke kodundan bulunur.
+- **Sayfa değiştirme:** listenin alt yarısına dokununca eski konuşmalar, üst yarısına dokununca yeniler gelir.
+- **GROUPS:** izlenecek gruplar. TURKEY (286…) açıkken 286 ile başlayan bütün gruplar izlenir; ayrıca beş grup numarası girilebilir.
+- **LISTEN ve VOL düğmeleri deneyseldir.** Cihaz BrandMeister'a giriş yapabilir, ama ses DMR'ın kendi kodeğiyle (AMBE) geldiği için çalınamaz.
+
+Bu mod sürekli veri çeker (yaklaşık saatte 25 MB).
+
+## 8. Uydular
+
+Sekiz amatör uydunun (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) konumunuzdan görülen 48 saatlik geçişlerini gösterir. Yörünge verisi CelesTrak'tan 12 saatte bir alınır ve cihazda saklanır; hesap cihazda yapılır. İlk açılışta hesap birkaç saniye ile yarım dakika arası sürebilir.
+
+<table><tr>
+<td align="center"><img src="img/manual/sat-passes.png" width="240" alt="Geçiş listesi"><br>Geçiş listesi</td>
+<td align="center"><img src="img/manual/sat-satellite.png" width="240" alt="Uydu sayfası"><br>Uydu sayfası</td>
+<td align="center"><img src="img/manual/sat-pass.png" width="240" alt="Geçiş sayfası"><br>Geçiş sayfası</td>
+</tr></table>
+
+- **Geçiş listesi:** bütün uyduların geçişleri zamana göre tek listede. Sütunlar: uydu, gün, doğuş saati, en yüksek açı, süre, kalan süre. Yüksek geçişler (40° üstü) sarı yazılır; el telsiziyle en kolay olanlar bunlardır.
+- **Satıra dokunmak:** o uydunun sayfası. Dinleme ve gönderme frekansı, ton, uydunun şu anki yönü ve sıradaki geçişleri.
+- **Geçişe dokunmak:** geçiş sayfası.
+  - Gökyüzü çizimi: ortası tepe noktası, dış halka ufuk, kuzey yukarıda. Dolu nokta doğuş, boş halka batış; geçiş sürerken sarı nokta uydunun o anki yeridir.
+  - Doğuş, en yüksek nokta ve batış saatleri ile yönleri.
+  - Frekanslar: geçişten önce doğuştaki ve batıştaki Doppler kaymalı değerler; geçiş sürerken o an ayarlanacak frekans.
+  - ALARM: o geçiş için hoparlörden sesli uyarı kurar (doğuştan önce ve doğuş anında). Cihaz kapanınca silinir.
+
+Cihaz bir uydunun o an açık olup olmadığını bilmez; yalnızca gökyüzündeki yerini hesaplar. Bazı uydular programla ya da yalnızca güneş ışığında çalışır; bu notlar uydu sayfasında yazar.
+
+### Uydu ayarları
+
+MENU > SATELLITE SETTINGS.
+
+<table><tr>
+<td align="center"><img src="img/manual/sat-settings.png" width="240" alt="Uydu ayarları"><br>SATELLITE SETTINGS</td>
+<td align="center"><img src="img/manual/sat-pick.png" width="240" alt="Uydu seçimi"><br>SATELLITES</td>
+</tr></table>
+
+| Satır | Açıklama |
+|---|---|
+| LOWEST PASS SHOWN | En yüksek noktası bu açının altında kalan geçişler listelenmez (5, 10, 20, 30°) |
+| ALARM | Uyarının doğuştan kaç dakika önce çalacağı (1, 2, 5) |
+| SATELLITES | İzlenecek uydular. RS-44 ve FO-29 için SSB/CW telsiz gerekir; FM el telsizi kullanıyorsanız kapatabilirsiniz |
+
+## 9. HAM RADIO
+
+HOME > HAM RADIO. Beş sayfa içerir.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menüsü"><br>HAM RADIO</td>
+</tr></table>
+
+### STATION CLOCK
+
+UTC ve yerel saat, çağrı işareti, Maidenhead locator, gün doğumu ve batımı, gece-gündüz çizgili dünya haritası. Haritada sarı nokta güneşin tam tepede olduğu yer, artı işareti sizin konumunuzdur.
+
+### BEACONS
+
+18 NCDXF/IARU işaret istasyonu, her birinin size uzaklığı ve yönü. Her istasyon beş bantta (14.100, 18.110, 21.150, 24.930, 28.200 MHz) sırayla 10'ar saniye yayın yapar; o an yayında olanlar sarı satırda, bandıyla birlikte gösterilir. Çizelge UTC saatine bağlıdır; bir istasyonun gerçekten yayında olup olmadığını cihaz bilemez.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-clock.png" width="240" alt="İstasyon saati"><br>STATION CLOCK</td>
+<td align="center"><img src="img/manual/ham-beacons.png" width="240" alt="İşaret istasyonları"><br>BEACONS</td>
+</tr></table>
+
+### BAND PLAN
+
+Türkiye VHF (144–146 MHz) ve UHF (430–440 MHz) bant planı. Kaynak: TA3UFS Fırat Soygül'ün [Türkiye Amatör Radyo Bandı Planı](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) (v2024.02.28). Bağlayıcı olan yürürlükteki mevzuattır.
+
+- Üstteki düğmeler bandı seçer.
+- Renkli çubuğa ya da listedeki bir satıra dokununca o bölümün ayrıntısı açılır: kullanım, modlar, en çok bant genişliği, güç sınırları.
+- Röle bölümlerinde kanallar dinleme ve gönderme frekansıyla, simplex bölümlerinde kanallar ve çağrı frekansları listelenir.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-band-plan.png" width="240" alt="Bant planı"><br>BAND PLAN</td>
+<td align="center"><img src="img/manual/ham-band-segment.png" width="240" alt="Bölüm ayrıntısı"><br>Röle çıkış kanalları</td>
+</tr></table>
+
+### REPEATERS
+
+Türkiye röle listesi, konumunuza en yakından başlayarak. Liste bu depodaki [`Code/repeaters.csv`](../Code/repeaters.csv) dosyasından indirilir, cihazda saklanır ve haftada bir kendiliğinden yenilenir.
+
+<table><tr>
+<td align="center"><img src="img/manual/rpt-list.png" width="240" alt="Röle listesi"><br>Liste</td>
+<td align="center"><img src="img/manual/rpt-detail.png" width="240" alt="Röle ayrıntısı"><br>Ayrıntı</td>
+<td align="center"><img src="img/manual/rpt-own.png" width="240" alt="Elle eklenen röle"><br>Elle eklenen röle (mavi)</td>
+</tr></table>
+
+| Düğme | İşlev |
+|---|---|
+| MAP | Türkiye haritası |
+| BAND | Süzgeç: hepsi / VHF / UHF |
+| MODE | Süzgeç: hepsi / FM / dijital / APRS / EchoLink |
+| UPDATE | Listeyi şimdi indir |
+| ADD | Kendi rölenizi ekleyin |
+
+- **Satıra dokunmak:** ayrıntı. Dinleme ve gönderme frekansı (el telsizine göre), kayma, ton ve ton yönü, mod, DMR renk kodu / zaman dilimi / numarası, durum, işleten, uzaklık ve yön.
+- **ON MAP** (ayrıntı sayfasında): APRS haritasını o röleyi ortalayarak açar.
+- **`~` işaretli uzaklık:** listede o rölenin konumu yoktur; uzaklık il merkezine göredir.
+- **ADD:** ad, dinleme frekansı ve ton sorulur. Gönderme frekansı standart kaymadan hesaplanır (VHF −0,6 MHz, UHF −7,6 MHz). Eklediğiniz röle mavi görünür, liste güncellense de kalır; ayrıntı sayfasındaki DELETE ile silinir.
+
+**Harita:** haritaya dokununca o bölge büyür ve il adları yazılır. Büyük görünümde ile dokununca yalnızca o ilin röleleri listelenir; kenara dokunmak haritayı kaydırır, ZOOM OUT bütün haritaya döner. Listede il süzgeci açıkken BACK önce süzgeci kaldırır.
+
+<table><tr>
+<td align="center"><img src="img/manual/rpt-map.png" width="240" alt="Röle haritası"><br>Harita</td>
+<td align="center"><img src="img/manual/rpt-map-zoom.png" width="240" alt="Yakın görünüm"><br>Yakın görünüm</td>
+</tr></table>
+
+Röle bilgisi gönüllülerin tuttuğu listelerden derlenmiştir ve sahada doğrulanmamıştır; kullanmadan önce havada deneyin.
+
+### PROPAGATION
+
+Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, güneş rüzgârı hızı ve manyetik alan (Bz, Bt). Veri NOAA SWPC'den gelir, sayfa açıkken 30 dakikada bir yenilenir. Alttaki yorum satırları bu göstergelere dayanan genel kurallardır, tahmin değildir.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Yayılım"><br>PROPAGATION</td>
+</tr></table>
+
+## 10. BOOT tuşu
+
+| Basış | İşlev |
+|---|---|
+| Kısa | Bulunduğunuz modun ana ekranına döner (HAM RADIO sayfalarında ve ortak ayarlarda HOME'a) |
+| 1,5 saniye basılı | Dokunmatik testi |
+
+## 11. Sorun giderme
+
+| Belirti | Olası neden ve çözüm |
+|---|---|
+| Derleme `Bus_RGB` hatasıyla duruyor | Board olarak "ESP32S3 Dev Module" seçin |
+| Ekran boş ya da bozuk | Tools > PSRAM: "OPI PSRAM" olmalı |
+| Harita her açılışta yeniden iniyor | Partition Scheme: "16M Flash (3MB APP/9.9MB FATFS)" olmalı |
+| APRS'te "unverified" | Çağrı işaretini HOME > SETTINGS > CALLSIGN'dan kontrol edin |
+| Giden mesaj "NO ACK" | Karşı istasyon o an ağa bağlı değil ya da mesaj almıyor |
+| Uydularda "CELESTRAK: ERROR 403" | Veri çok sık istendi; birkaç saat sonra kendiliğinden düzelir. Cihazı tekrar tekrar yeniden başlatmayın |
+| Uydu listesi boş, "Calculating passes..." | İlk hesap yarım dakikaya kadar sürebilir |
+| Röle listesi boş | WiFi bağlantısını kontrol edip UPDATE'e basın |
+| Saatler `--:--` | Saat internetten alınır; WiFi bağlantısını kontrol edin |
+| Kısa bir an ekran kararıyor | Cihaz belleğe yazıyor (mesaj, harita karosu, ayar); olağandır |
+
+73

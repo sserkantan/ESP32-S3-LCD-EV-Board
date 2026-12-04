@@ -1016,6 +1016,7 @@ struct AprsStation {
   uint32_t heardMs;         // en son duyulduğu an (millis)
   uint16_t packets;
   bool     isObject;
+  bool     emergency;       // son konum paketi Mic-E "Emergency" durumunu taşıyordu
   bool     hasWx;           // hava istasyonu ölçümleri
   float    tempC, windKmh, gustKmh, pressureHpa, rainMm;
   int16_t  humidity, windDir;
@@ -1041,6 +1042,7 @@ struct AprsParsed {
   bool  isMessage, isAck, isRej;      // mesaj; alındı (ack) ya da ret (rej) cevabı
   char  msgTo[10];          // mesajın alıcısı
   char  msgId[12];          // mesaj numarası (yoksa boş); "MS}01" gibi yanıt-alındı da olabilir
+  int   micMsg;             // Mic-E durum kodu 0..7 (0: Emergency, 1: Priority ... 7: Off Duty); yoksa -1
 };
 AprsParsed aprsP;
 
@@ -1330,6 +1332,11 @@ static bool aprsParseMicE(const char* dest, const char* info) {
     else if (c == 'K' || c == 'L' || c == 'Z') digit[i] = 0;        // belirsizlik: 0 say
     else return false;
   }
+  // Durum kodu: hedef adresin ilk üç karakteri birer bit taşır (rakam ya da L: 0, A-K ya da P-Z: 1).
+  // 000 = Emergency (standart ve özel kodlarda aynı).
+  int mic = 0;
+  for (int i = 0; i < 3; i++) mic = (mic << 1) | ((dest[i] >= 'A' && dest[i] <= 'K') || (dest[i] >= 'P' && dest[i] <= 'Z') ? 1 : 0);
+  aprsP.micMsg = mic;
   const bool north = dest[3] >= 'P';
   const bool lonOffset = dest[4] >= 'P';
   const bool west = dest[5] >= 'P';
@@ -1377,6 +1384,7 @@ static bool aprsParseMicE(const char* dest, const char* info) {
 // sonuç aprsP içindedir.
 static bool aprsParseLine(const char* line) {
   memset(&aprsP, 0, sizeof(aprsP));
+  aprsP.micMsg = -1;
   aprsP.course = -1;
   aprsP.speedKmh = -1;
   aprsP.altM = NO_VALUE;
@@ -1528,8 +1536,10 @@ static bool aprsUpdateStations(uint32_t nowMs) {
     if (p.humidity >= 0)      st.humidity = (int16_t)p.humidity;
     if (p.windDir >= 0)       st.windDir = (int16_t)p.windDir;
   }
+  st.emergency = (p.micMsg == 0);
   st.heardMs = nowMs;
   st.packets++;
+  if (st.emergency) aprsEmergencyCheck(i, nowMs);
   return true;
 }
 
@@ -3411,7 +3421,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_MODE, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -4314,7 +4324,7 @@ static void drawListPage() {
 // ============================================================================
 // [6] DOKUNMATİK ARAYÜZ: menü, WiFi kurulumu, ekran klavyesi  (480x480 ekran)
 // ============================================================================
-#define FW_VERSION "4.8"
+#define FW_VERSION "4.9"
 
 // ---------- Çalışma modu ve harita ayarları ----------
 // Cihaz üç moddan birinde çalışır: uçak radarı, APRS haritası ya da DMR izleme.
@@ -4332,6 +4342,13 @@ static uint8_t  sleepIdx = 0, ledBright = 0;              // NVS: slp, ldb
 static bool     ledStatus = true, ledMsg = true;          // NVS: lds, ldm
 static uint32_t lastActivityMs = 0;                       // son dokunuş / BOOT basışı
 static int      sleepPrevScreen = -1;                     // uyanınca dönülecek sayfa
+// APRS acil durum alarmı (SCREEN & LED > EMERGENCY ALARM): Mic-E "Emergency" durumlu bir konum paketi
+// gelince ekran açılır, LED kırmızı yanıp söner, hoparlörden uyarı çalar. İstasyonun sayfası açılınca
+// ya da 10 dakika sonra susar; aynı istasyon için yarım saat içinde yeniden çalmaz.
+static bool     emgAlarmOn = true;                        // NVS: emg
+static bool     emgActive = false;
+static char     emgCall[10] = "";
+static uint32_t emgStartMs = 0;
 static bool     meshStoreDirty = false;                   // MESH mesajları değişti, dosyaya yazılacak
 static uint8_t  bgAprs = 0, bgMesh = 0;                   // 0 kapalı, 1 bütün modlarda bağlı, 2 ayrıca sesli uyarı (NVS: bga, bgm)
 static int      uiTitledScreen = -1, uiBadgeKey = -1;     // başlıklı sayfalarda sol üstteki "yeni mesaj" etiketi
@@ -5318,7 +5335,7 @@ static bool meshActive() { return !wifiSetupActive && (appMode == MODE_MESH || (
 
 static void showScreen(int id);
 // ---------- Ekran uykusu ve LED (HOME > SETTINGS > SCREEN & LED) ----------
-enum { XSET_SLEEP = 0, XSET_STATUS, XSET_MSG, XSET_BRIGHT, XSET_TOUCH, XSET_ROWS };
+enum { XSET_SLEEP = 0, XSET_STATUS, XSET_MSG, XSET_BRIGHT, XSET_EMG, XSET_TOUCH, XSET_ROWS };
 
 static void drawScreenLedRow(int row) {
   char v[20];
@@ -5330,6 +5347,7 @@ static void drawScreenLedRow(int row) {
     case XSET_STATUS: drawValueRow(row, "STATUS LED", ledStatus ? "ON" : "OFF");   break;
     case XSET_MSG:    drawValueRow(row, "MESSAGE LED", ledMsg ? "ON" : "OFF");     break;
     case XSET_BRIGHT: drawValueRow(row, "LED BRIGHTNESS", ledBright == 0 ? "LOW" : ledBright == 1 ? "MEDIUM" : "HIGH"); break;
+    case XSET_EMG:    drawValueRow(row, "EMERGENCY ALARM", emgAlarmOn ? "ON" : "OFF"); break;
     default:          drawValueRow(row, "TOUCH TEST", ">");                        break;
   }
 }
@@ -5340,9 +5358,9 @@ static void drawScreenLed() {
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("screen off: black screen, radar and DMR data paused - touch or BOOT wakes", 240, SET_Y0 + XSET_ROWS * SET_DY + 4);
+  lcd.drawString("screen off: black (backlight stays on), radar + DMR paused - touch wakes", 240, SET_Y0 + XSET_ROWS * SET_DY + 4);
   lcd.drawString("LED: green/red = running / no WiFi - yellow = APRS, blue = MESH message", 240, SET_Y0 + XSET_ROWS * SET_DY + 18);
-  lcd.drawString("(the backlight of this board cannot be switched off by software)", 240, SET_Y0 + XSET_ROWS * SET_DY + 32);
+  lcd.drawString("EMERGENCY ALARM: APRS Mic-E emergency packet - red LED, sound, screen on", 240, SET_Y0 + XSET_ROWS * SET_DY + 32);
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
 }
 
@@ -5353,6 +5371,7 @@ static void screenLedSave() {
   prefs.putUChar("lds", ledStatus ? 1 : 0);
   prefs.putUChar("ldm", ledMsg ? 1 : 0);
   prefs.putUChar("ldb", ledBright);
+  prefs.putUChar("emg", emgAlarmOn ? 1 : 0);
   prefs.end();
 }
 
@@ -5362,6 +5381,7 @@ static void screenLedTap(int row) {
     case XSET_STATUS: ledStatus = !ledStatus;                     break;
     case XSET_MSG:    ledMsg = !ledMsg;                           break;
     case XSET_BRIGHT: ledBright = (uint8_t)((ledBright + 1) % 3); break;
+    case XSET_EMG:    emgAlarmOn = !emgAlarmOn; if (!emgAlarmOn) emgActive = false; break;
     default:          showScreen(SCR_TOUCH_TEST);                 return;
   }
   screenLedSave();
@@ -5393,6 +5413,22 @@ static void sleepService(uint32_t now) {
   if (now - lastActivityMs >= (uint32_t)SLEEP_MIN[sleepIdx] * 60000UL) screenSleep();
 }
 
+// Acil durum paketi gelen istasyon için alarmı başlatır (aprsUpdateStations'tan)
+static void aprsEmergencyCheck(int index, uint32_t nowMs) {
+  if (!emgAlarmOn || index < 0 || index >= stationCount) return;
+  const AprsStation& st = stations[index];
+  if (st.isObject || strcasecmp(st.name, cfgCall) == 0) return;          // nesneler ve kendi paketimiz sayılmaz
+  const bool same = strcmp(emgCall, st.name) == 0;
+  if (same && (emgActive || (emgStartMs != 0 && nowMs - emgStartMs < 1800000UL))) return;
+  snprintf(emgCall, sizeof(emgCall), "%s", st.name);
+  emgActive = true;
+  emgStartMs = nowMs ? nowMs : 1;
+  uiBadgeKey = -1;
+  Serial.printf("APRS ACIL DURUM: %s (Mic-E Emergency)\n", emgCall);
+  screenWake();
+  if (audioStart()) { audioBeep(1760, 300); audioBeep(1175, 300); audioBeep(1760, 300); audioBeep(1175, 300); }
+}
+
 // Durum LED'i. Okunmamış mesaj: 1,2 saniyede bir kısa yanış (APRS sarı, MESH mavi; ikisi de varsa sırayla).
 // Yoksa 5 saniyede bir çok kısa yanış: WiFi bağlıysa yeşil, değilse kırmızı. Yalnızca renk değişince yazılır.
 static void ledService(uint32_t now) {
@@ -5400,7 +5436,9 @@ static void ledService(uint32_t now) {
   const uint8_t lv = LED_LEVEL[ledBright % 3];
   uint8_t r = 0, g = 0, b = 0;
   const int a = msgUnread(), m = (int)meshUnread;
-  if (ledMsg && (a > 0 || m > 0)) {
+  if (emgActive) {                                      // acil durum: hızlı kırmızı (LED ayarlarından bağımsız)
+    if (now % 400 < 200) r = lv < 24 ? 24 : lv;
+  } else if (ledMsg && (a > 0 || m > 0)) {
     if (now % 1200 < 150) {
       const bool mesh = m > 0 && (a == 0 || ((now / 1200) & 1));
       if (mesh) b = lv; else { r = lv; g = (uint8_t)(lv * 2 / 3); }
@@ -5501,7 +5539,7 @@ static void drawWifiList() {
 // 27 DEL, 28 harf/rakam geçişi, 29 boşluk, 30 CANCEL, 31 OK
 const int KB_KEYS = 32;
 enum { KEY_NONE = 0, KEY_SHIFT = -1, KEY_DEL = -2, KEY_MODE = -3, KEY_CANCEL = -4, KEY_OK = -5 };
-enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID };   // klavyenin ne için açıldığı
+enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR };   // klavyenin ne için açıldığı
 
 // ---------- WIFI sayfası: kayıtlı ağlar ----------
 const int WN_ROW_Y0 = 128, WN_ROW_H = 64;
@@ -6379,6 +6417,7 @@ static void aprsDrawStatus() {
     color = aprsFrame.color565(0, 255, 35);
     if (meshUnread > 0) { appendf(buf, sizeof(buf), ", MESH: %d NEW", (int)meshUnread); color = TFT_YELLOW; }
     if (wifiMetered) appendf(buf, sizeof(buf), ", DATA SAVER: no new map");
+    if (emgActive) { snprintf(buf, sizeof(buf), " EMERGENCY from %s - tap the station", emgCall); color = aprsFrame.color565(255, 60, 60); }
     if (beaconOn) {                                     // kendi gönderimimizin durumu
       if (!aprsVerified)   { appendf(buf, sizeof(buf), ", NOT VERIFIED"); color = TFT_YELLOW; }
       else if (beaconSent) appendf(buf, sizeof(buf), ", beacon %lum ago", (unsigned long)((millis() - beaconLastMs) / 60000));
@@ -6656,6 +6695,15 @@ static void aprsService(uint32_t now) {
 
 // ---------- APRS: istasyon ayrıntı sayfası ----------
 static AprsStation selStation;            // seçili istasyonun son bilinen verisi
+
+// Alarm, istasyonun sayfası açılınca ya da 10 dakika sonra susar
+static void emgService(uint32_t now) {
+  if (!emgActive) return;
+  if (now - emgStartMs < 600000UL && !(screen == SCR_STATION && strcmp(selStation.name, emgCall) == 0)) return;
+  emgActive = false;
+  uiBadgeKey = -1;
+}
+
 static bool stationFromList = false;      // ayrıntı listeden mi açıldı (BACK oraya döner)
 
 static void drawStationRows() {
@@ -6732,6 +6780,7 @@ static void drawStation() {
   if (st.isObject && st.from[0]) snprintf(buf, sizeof(buf), "object reported by %.9s", st.from);
   else                           snprintf(buf, sizeof(buf), "APRS symbol %c%c", st.symTable, st.symCode);
   lcd.setTextColor(green, TFT_BLACK);
+  if (st.emergency) { snprintf(buf, sizeof(buf), "EMERGENCY (Mic-E status)"); lcd.setTextColor(lcd.color565(255, 60, 60), TFT_BLACK); }
   lcd.drawString(buf, 240, 72);
   lcd.drawFastHLine(15, 130, 450, greenDark);
   drawStationRows();
@@ -8272,7 +8321,8 @@ const int SATL_ROWS = 10, SATL_Y0 = 68, SATL_H = 31;            // geçiş liste
 const int SATI_ROWS = 6,  SATI_Y0 = 212, SATI_H = 31;           // uydu sayfasındaki geçişler
 const int SATB_Y = 404, SATB_H = 60;                            // alt düğmeler
 const int SATB_PREV_X = 20, SATB_NEXT_X = 370, SATB_PN_W = 90;  // uydu sayfası / seçim sayfası: < BACK >
-const int SATP_BACK_X = 20, SATP_ALARM_X = 250, SATP_BTN_W = 210;       // geçiş sayfası: BACK, ALARM
+const int SATP_BACK_X = 20, SATP_ALARM_X = 250, SATP_BTN_W = 210;       // iki düğmeli alt satır (röle haritası)
+const int SP3_BACK_X = 20, SP3_DOP_X = 170, SP3_ALARM_X = 320, SP3_W = 140;      // geçiş sayfası: BACK, DOPPLER, ALARM
 const int SATP_CX = 130, SATP_CY = 170, SATP_R = 98;            // gökyüzü çizimi
 const int SATP_ARC = 48;                                        // yolun kaç parçayla çizildiği
 const int SATK_ROWS = 7;                                        // seçim sayfasında bir sayfadaki uydu
@@ -8369,7 +8419,7 @@ static void satService(uint32_t now) {
       satFetchedUnix = unix;
       satHttp = 0;
       // Flaşa yazarken görüntü bozulduğu için (bkz. tileRun) ekran o an düz siyah tutulur
-      const bool ours = screen == SCR_SAT || screen == SCR_SAT_INFO || screen == SCR_SAT_PASS;
+      const bool ours = screen == SCR_SAT || screen == SCR_SAT_INFO || screen == SCR_SAT_PASS || screen == SCR_SAT_DOPPLER;
       if (ours) lcd.fillScreen(TFT_BLACK);
       satSave();
       if (ours) showScreen(screen);
@@ -8861,9 +8911,9 @@ static void drawSatPassLive() {
 
 static void drawSatAlarmButton() {
   const uint32_t unix = (uint32_t)time(nullptr);
-  if (unix >= satSelPass.aos) { uiButton(SATP_ALARM_X, SATB_Y, SATP_BTN_W, SATB_H, "ALARM -", false); return; }
+  if (unix >= satSelPass.aos) { uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "ALARM -", false); return; }
   const bool on = satAlarmFind(satSelSat, satSelPass.aos) >= 0;
-  uiButton(SATP_ALARM_X, SATB_Y, SATP_BTN_W, SATB_H, on ? "ALARM ON" : "ALARM OFF", on);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, on ? "ALARM ON" : "ALARM OFF", on);
 }
 
 static void drawSatPass() {
@@ -8903,7 +8953,104 @@ static void drawSatPass() {
 
   satPassState = -1;                                    // gökyüzü çizimi ve ALARM düğmesi de çizilsin
   drawSatPassLive();
-  uiButton(SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H, "BACK", false);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, "DOPPLER", false);
+}
+
+// ----- Doppler adım tablosu -----
+// El telsizleri 5 kHz adımla ayarlanır: geçiş boyunca dinleme ve gönderme frekansının hangi saatte hangi
+// adıma geçeceği önceden hesaplanır. Üstte uydunun o anki yönü (azimut) ve yüksekliği büyük yazılır.
+struct DopRow { uint32_t unixTime; int32_t downKHz, upKHz; };
+const int DOP_ROWS = 12, DOP_Y0 = 136, DOP_H = 21;
+const double DOP_STEP_KHZ = 5.0;
+static DopRow dopRows[DOP_ROWS];
+static int    dopCount = 0;
+
+static void satDopplerBuild() {
+  const SatInfo& s = SAT_LIST[satSelSat];
+  const double C_KMS = 299792.458;
+  dopCount = 0;
+  for (uint32_t t = satSelPass.aos; t <= satSelPass.los && dopCount < DOP_ROWS; t += 3) {
+    SatLook k;
+    if (!satLookAt(satOrbits[satSelSat], (double)t, homeLat, homeLon, 0.0, k)) continue;
+    const int32_t dn = (int32_t)lround(s.downKHz * (1.0 - k.rangeRateKmS / C_KMS) / DOP_STEP_KHZ * 1000.0) ;
+    const int32_t up = s.upKHz > 0 ? (int32_t)lround(s.upKHz * (1.0 + k.rangeRateKmS / C_KMS) / DOP_STEP_KHZ * 1000.0) : 0;
+    const int32_t dnK = (int32_t)lround(dn / 1000.0) * (int32_t)DOP_STEP_KHZ, upK = (int32_t)lround(up / 1000.0) * (int32_t)DOP_STEP_KHZ;
+    if (dopCount > 0 && dopRows[dopCount - 1].downKHz == dnK && dopRows[dopCount - 1].upKHz == upK) continue;
+    dopRows[dopCount].unixTime = t;
+    dopRows[dopCount].downKHz = dnK;
+    dopRows[dopCount].upKHz = upK;
+    dopCount++;
+  }
+}
+
+static void drawSatDopplerLive() {
+  char buf[64], f1[16], f2[16];
+  const SatInfo& s = SAT_LIST[satSelSat];
+  const uint32_t unix = (uint32_t)time(nullptr);
+  const bool up = unix >= satSelPass.aos && unix <= satSelPass.los, over = unix > satSelPass.los;
+  SatLook k;
+  const bool have = satLookAt(satOrbits[satSelSat], (double)unix, homeLat, homeLon, 0.0, k);
+  lcd.setTextDatum(top_center);
+  lcd.setTextPadding(450);
+  lcd.setTextSize(1);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  if (over)    snprintf(buf, sizeof(buf), "PASS ENDED - where the satellite is now");
+  else if (up) snprintf(buf, sizeof(buf), "POINT THE ANTENNA HERE - sets in %lu:%02lu", (unsigned long)((satSelPass.los - unix) / 60), (unsigned long)((satSelPass.los - unix) % 60));
+  else         snprintf(buf, sizeof(buf), "BELOW THE HORIZON - rises in %lu:%02lu from %s (%03d)", (unsigned long)((satSelPass.aos - unix) / 60), (unsigned long)((satSelPass.aos - unix) % 60), compass16(satSelPass.azAosDeg), ((int)lroundf(satSelPass.azAosDeg)) % 360);
+  lcd.drawString(buf, 240, 50);
+  lcd.setTextSize(3);
+  lcd.setTextColor(up ? (uint16_t)TFT_YELLOW : greenDim, TFT_BLACK);
+  if (have) snprintf(buf, sizeof(buf), "AZ %03d %-3s  EL %+d", ((int)lround(k.azDeg)) % 360, compass16((float)k.azDeg), (int)lround(k.elDeg));
+  else      snprintf(buf, sizeof(buf), "AZ ---  EL --");
+  lcd.drawString(buf, 240, 64);
+  lcd.setTextSize(1);
+  lcd.setTextColor(up ? greenBright : greenDim, TFT_BLACK);
+  if (up && have) {
+    const double C_KMS = 299792.458;
+    satFmtMHz(f1, sizeof(f1), s.downKHz * (1.0 - k.rangeRateKmS / C_KMS), 4);
+    satFmtMHz(f2, sizeof(f2), s.upKHz * (1.0 + k.rangeRateKmS / C_KMS), 4);
+    if (s.upKHz > 0) snprintf(buf, sizeof(buf), "exact now: listen %s  send %s MHz", f1, f2);
+    else             snprintf(buf, sizeof(buf), "exact now: listen %s MHz", f1);
+  } else {
+    snprintf(buf, sizeof(buf), "AZ: compass direction, EL: degrees above the horizon");
+  }
+  lcd.drawString(buf, 240, 96);
+  lcd.setTextPadding(0);
+
+  // Tablo: şu an geçerli satır sarı
+  lcd.setTextDatum(top_left);
+  lcd.setTextSize(2);
+  for (int i = 0; i < dopCount; i++) {
+    const bool cur = up && unix >= dopRows[i].unixTime && (i + 1 == dopCount || unix < dopRows[i + 1].unixTime);
+    const bool past = over || (unix >= dopRows[i].unixTime && !cur);
+    const time_t tt = (time_t)dopRows[i].unixTime;
+    struct tm tmv;
+    localtime_r(&tt, &tmv);
+    satFmtMHz(f1, sizeof(f1), (double)dopRows[i].downKHz, 3);
+    if (dopRows[i].upKHz > 0) satFmtMHz(f2, sizeof(f2), (double)dopRows[i].upKHz, 3); else snprintf(f2, sizeof(f2), "-");
+    snprintf(buf, sizeof(buf), "%c %02d:%02d:%02d  %-9s %-9s", cur ? '>' : ' ', tmv.tm_hour, tmv.tm_min, tmv.tm_sec, f1, f2);
+    lcd.setTextColor(cur ? (uint16_t)TFT_YELLOW : past ? greenDim : greenBright, TFT_BLACK);
+    lcd.drawString(buf, 30, DOP_Y0 + i * DOP_H);
+  }
+}
+
+static void drawSatDoppler() {
+  char buf[48];
+  snprintf(buf, sizeof(buf), "%s DOPPLER", SAT_LIST[satSelSat].name);
+  uiTitle(buf);
+  satDopplerBuild();
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_left);
+  lcd.setTextColor(green, TFT_BLACK);
+  lcd.drawString("FROM (local)", 54, DOP_Y0 - 14);
+  lcd.drawString("LISTEN MHz", 174, DOP_Y0 - 14);
+  lcd.drawString("SEND MHz", 294, DOP_Y0 - 14);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("5 kHz steps", 396, DOP_Y0 - 14);
+  if (dopCount == 0) uiCenterText("No orbit data for this pass.", 220, greenDim);
+  drawSatDopplerLive();
+  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false);
 }
 
 static void openSatPass(int index) {
@@ -8979,10 +9126,15 @@ static void satTap(int x, int y) {
       }
       break;
 
+    case SCR_SAT_DOPPLER:
+      if (inRect(x, y, SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H)) showScreen(SCR_SAT_PASS);
+      break;
     case SCR_SAT_PASS:
-      if (inRect(x, y, SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H)) {
+      if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) {
         showScreen(SCR_SAT_INFO);
-      } else if (inRect(x, y, SATP_ALARM_X, SATB_Y, SATP_BTN_W, SATB_H)) {
+      } else if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) {
+        showScreen(SCR_SAT_DOPPLER);
+      } else if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) {
         if (unix < satSelPass.aos) {
           if (satAlarmToggle(satSelSat, satSelPass.aos) && audioStart()) audioBeep(1175, 120);    // kuruldu: hoparlör duyulsun
           drawSatAlarmButton();
@@ -9226,12 +9378,13 @@ static void greatCircle(double lat1, double lon1, double lat2, double lon2, doub
 }
 
 // ----- Menü -----
-const int HAM_ITEMS = 5;
-const int HAM_X = 60, HAM_W = 360, HAM_H = 56, HAM_Y0 = 54, HAM_DY = 68;
+const int HAM_ITEMS = 6;
+const int HAM_X = 60, HAM_W = 360, HAM_H = 50, HAM_Y0 = 52, HAM_DY = 58;
+const int TOOL_ITEMS = 5;
 
 static void drawHam() {
-  static const char* const NAMES[HAM_ITEMS] = {"STATION CLOCK", "BEACONS", "BAND PLAN", "REPEATERS", "PROPAGATION"};
-  static const char* const HINTS[HAM_ITEMS] = {"UTC, locator, sunrise and sunset, day/night map", "NCDXF/IARU beacons: who is transmitting now", "Turkey 144-146 and 430-440 MHz", "Turkey: nearest first, map, frequencies and tones", "solar flux, K index, solar wind (NOAA)"};
+  static const char* const NAMES[HAM_ITEMS] = {"STATION CLOCK", "BEACONS", "BAND PLAN", "REPEATERS", "PROPAGATION", "TOOLS"};
+  static const char* const HINTS[HAM_ITEMS] = {"UTC, locator, sunrise and sunset, day/night map", "NCDXF/IARU beacons: who is transmitting now", "Turkey 144-146 and 430-440 MHz", "Turkey: nearest first, map, frequencies and tones", "solar flux, K index, solar wind (NOAA)", "grid and bearing, antenna and RF calculator, reference cards"};
   uiTitle("HAM RADIO");
   for (int i = 0; i < HAM_ITEMS; i++) {
     const int y = HAM_Y0 + i * HAM_DY;
@@ -9239,12 +9392,272 @@ static void drawHam() {
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(greenBright, TFT_BLACK);
-    lcd.drawString(NAMES[i], 240, y + 20);
+    lcd.drawString(NAMES[i], 240, y + 17);
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
-    lcd.drawString(HINTS[i], 240, y + 42);
+    lcd.drawString(HINTS[i], 240, y + 38);
   }
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "HOME", false);
+}
+
+// ----- TOOLS: çevrimdışı hesaplayıcılar ve başvuru kartları -----
+static void drawHamTools() {
+  static const char* const NAMES[TOOL_ITEMS] = {"GRID & BEARING", "ANTENNA & RF CALCULATOR", "PHONETIC ALPHABET", "Q CODES", "RST REPORT"};
+  static const char* const HINTS[TOOL_ITEMS] = {"distance and direction to a locator, short and long path", "antenna lengths, watts to dBm, SWR to return loss", "ITU / NATO spelling alphabet", "the common Q codes", "readability, strength, tone"};
+  uiTitle("HAM TOOLS");
+  for (int i = 0; i < TOOL_ITEMS; i++) {
+    const int y = HAM_Y0 + i * HAM_DY;
+    uiButton(HAM_X, y, HAM_W, HAM_H, "", false);
+    lcd.setTextDatum(middle_center);
+    lcd.setTextSize(2);
+    lcd.setTextColor(greenBright, TFT_BLACK);
+    lcd.drawString(NAMES[i], 240, y + 17);
+    lcd.setTextSize(1);
+    lcd.setTextColor(green, TFT_BLACK);
+    lcd.drawString(HINTS[i], 240, y + 38);
+  }
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+}
+
+// Lokator (4 ya da 6 karakter, ör. KN41 ya da KM68ab) -> karenin ortası. Geçersizse false.
+static bool gridToLatLon(const char* g, double& lat, double& lon) {
+  const size_t n = strlen(g);
+  if (n != 4 && n != 6) return false;
+  const int a = toupper((unsigned char)g[0]) - 'A', b = toupper((unsigned char)g[1]) - 'A';
+  if (a < 0 || a > 17 || b < 0 || b > 17 || !isdigit((unsigned char)g[2]) || !isdigit((unsigned char)g[3])) return false;
+  lon = a * 20.0 - 180.0 + (g[2] - '0') * 2.0;
+  lat = b * 10.0 - 90.0 + (g[3] - '0') * 1.0;
+  if (n == 6) {
+    const int c = toupper((unsigned char)g[4]) - 'A', d = toupper((unsigned char)g[5]) - 'A';
+    if (c < 0 || c > 23 || d < 0 || d > 23) return false;
+    lon += (c + 0.5) * (2.0 / 24.0);
+    lat += (d + 0.5) * (1.0 / 24.0);
+  } else {
+    lon += 1.0;
+    lat += 0.5;
+  }
+  return true;
+}
+
+static char gridTarget[8] = "";
+
+static void drawHamGrid() {
+  char buf[64], loc[8];
+  uiTitle("GRID & BEARING");
+  maidenhead(homeLat, homeLon, loc);
+  lcd.setTextDatum(top_center);
+  lcd.setTextSize(1);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("YOUR LOCATOR (from the LOCATION setting)", 240, 54);
+  lcd.setTextSize(3);
+  lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+  lcd.drawString(loc, 240, 68);
+  lcd.setTextSize(1);
+  lcd.setTextColor(green, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "%.4f %c  %.4f %c  -  %.16s", fabs(homeLat), homeLat >= 0 ? 'N' : 'S', fabs(homeLon), homeLon >= 0 ? 'E' : 'W', homeName);
+  lcd.drawString(buf, 240, 98);
+  snprintf(buf, sizeof(buf), "%s >", gridTarget[0] ? gridTarget : "TAP TO ENTER");
+  drawValueRow(2, "TARGET LOCATOR", buf);
+  double tlat, tlon;
+  if (!gridTarget[0] || !gridToLatLon(gridTarget, tlat, tlon)) {
+    uiCenterText("Enter a 4 or 6 character locator,", 250, greenDim);
+    uiCenterText("e.g. JO62 or KM68ab.", 276, greenDim);
+  } else {
+    double km, brg;
+    greatCircle(homeLat, homeLon, tlat, tlon, km, brg);
+    const double lpKm = 2.0 * M_PI * 6371.0 - km, lpBrg = fmod(brg + 180.0, 360.0);
+    double backKm, backBrg;
+    greatCircle(tlat, tlon, homeLat, homeLon, backKm, backBrg);
+    lcd.setTextDatum(top_center);
+    lcd.setTextSize(1);
+    lcd.setTextColor(greenDim, TFT_BLACK);
+    lcd.drawString("SHORT PATH", 240, 214);
+    lcd.setTextSize(3);
+    lcd.setTextColor(greenBright, TFT_BLACK);
+    snprintf(buf, sizeof(buf), "%.0f km  %03d %s", km, ((int)lround(brg)) % 360, compass16((float)brg));
+    lcd.drawString(buf, 240, 228);
+    lcd.setTextSize(1);
+    lcd.setTextColor(greenDim, TFT_BLACK);
+    lcd.drawString("LONG PATH", 240, 268);
+    lcd.setTextSize(3);
+    lcd.setTextColor(green, TFT_BLACK);
+    snprintf(buf, sizeof(buf), "%.0f km  %03d %s", lpKm, ((int)lround(lpBrg)) % 360, compass16((float)lpBrg));
+    lcd.drawString(buf, 240, 282);
+    lcd.setTextSize(1);
+    lcd.setTextColor(green, TFT_BLACK);
+    snprintf(buf, sizeof(buf), "centre of %s: %.3f %c  %.3f %c  -  %.0f miles", gridTarget, fabs(tlat), tlat >= 0 ? 'N' : 'S', fabs(tlon), tlon >= 0 ? 'E' : 'W', km * 0.621371);
+    lcd.drawString(buf, 240, 326);
+    snprintf(buf, sizeof(buf), "bearing from there back to you: %03d %s", ((int)lround(backBrg)) % 360, compass16((float)backBrg));
+    lcd.drawString(buf, 240, 342);
+    lcd.setTextColor(greenDim, TFT_BLACK);
+    lcd.drawString("bearings are true (not magnetic), measured to the centre of the square", 240, 366);
+  }
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+}
+
+// Anten ve RF hesaplayıcı: üç giriş (frekans, güç, SWR), sonuçlar altta
+static double calcFreqMHz = 145.000, calcPowerW = 5.0, calcSwr = 1.5;
+
+static void calcFmtLen(char* buf, size_t n, double metres) {
+  if (metres >= 10.0)     snprintf(buf, n, "%.2f m", metres);
+  else if (metres >= 1.0) snprintf(buf, n, "%.3f m", metres);
+  else                    snprintf(buf, n, "%.1f cm", metres * 100.0);
+}
+
+static void drawHamCalc() {
+  char buf[120], a[16], b[16];
+  uiTitle("ANTENNA & RF CALCULATOR");
+  snprintf(buf, sizeof(buf), "%.3f MHz >", calcFreqMHz);
+  drawValueRow(0, "FREQUENCY", buf);
+  if (calcPowerW >= 1.0) snprintf(buf, sizeof(buf), "%.4g W >", calcPowerW); else snprintf(buf, sizeof(buf), "%.4g mW >", calcPowerW * 1000.0);
+  drawValueRow(1, "POWER", buf);
+  snprintf(buf, sizeof(buf), "%.2f : 1 >", calcSwr);
+  drawValueRow(2, "SWR", buf);
+
+  const double lambda = 299.792458 / calcFreqMHz, K = 0.95;              // K: tel antenlerde uç etkisi için kısaltma katsayısı
+  int y = SET_Y0 + 3 * SET_DY + 2;
+  lcd.setTextDatum(top_left);
+  lcd.setTextSize(1);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("ANTENNA LENGTHS (5 % shorter for end effect - trim for best SWR)", 12, y);
+  lcd.setTextSize(2);
+  lcd.setTextColor(greenBright, TFT_BLACK);
+  calcFmtLen(a, sizeof(a), lambda);
+  snprintf(buf, sizeof(buf), "wavelength    %s", a);
+  lcd.drawString(buf, 18, y + 14);
+  calcFmtLen(a, sizeof(a), K * lambda / 2.0);
+  calcFmtLen(b, sizeof(b), K * lambda / 4.0);
+  snprintf(buf, sizeof(buf), "1/2 dipole    %s", a);
+  lcd.drawString(buf, 18, y + 36);
+  snprintf(buf, sizeof(buf), "1/4 vertical  %s", b);
+  lcd.drawString(buf, 18, y + 58);
+  calcFmtLen(a, sizeof(a), K * lambda * 0.625);
+  snprintf(buf, sizeof(buf), "5/8 vertical  %s", a);
+  lcd.drawString(buf, 18, y + 80);
+  lcd.setTextSize(1);
+  lcd.setTextColor(green, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "(each dipole leg = the 1/4 vertical length: %s)", b);
+  lcd.drawString(buf, 18, y + 102);
+
+  const double dbm = 10.0 * log10(calcPowerW * 1000.0);
+  const double g = (calcSwr - 1.0) / (calcSwr + 1.0), refl = g * g;
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("POWER AND SWR", 12, y + 120);
+  lcd.setTextSize(2);
+  lcd.setTextColor(greenBright, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "%.1f dBm = %.1f dBW", dbm, dbm - 30.0);
+  lcd.drawString(buf, 18, y + 134);
+  if (calcSwr <= 1.0001) snprintf(buf, sizeof(buf), "perfect match, nothing reflected");
+  else                   snprintf(buf, sizeof(buf), "return loss %.1f dB, %.1f %% back", -20.0 * log10(g), refl * 100.0);
+  lcd.drawString(buf, 18, y + 156);
+  lcd.setTextSize(1);
+  lcd.setTextColor(green, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "of %.4g W: %.3g W reflected, %.4g W to the antenna, mismatch loss %.2f dB", calcPowerW, calcPowerW * refl, calcPowerW * (1.0 - refl), calcSwr <= 1.0001 ? 0.0 : -10.0 * log10(1.0 - refl));
+  lcd.drawString(buf, 18, y + 178);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+}
+
+// "145.5" ya da "145,5" -> sayı; aralık dışındaysa false
+static bool calcParse(const char* text, double lo, double hi, double& out) {
+  char tmp[24];
+  snprintf(tmp, sizeof(tmp), "%.23s", text);
+  for (char* c = tmp; *c; c++) if (*c == ',') *c = '.';
+  char* end = nullptr;
+  const double v = strtod(tmp, &end);
+  if (end == tmp || *end != 0 || !(v >= lo && v <= hi)) return false;
+  out = v;
+  return true;
+}
+
+// Klavyeden dönüş: lokator ve hesaplayıcı girişleri
+static void toolsKeyboardDone(bool ok) {
+  if (kbPurpose == KB_GRID) {
+    if (ok && kbText[0]) {
+      double la, lo;
+      if (!gridToLatLon(kbText, la, lo)) { kbShowError("INVALID: e.g. JO62 or KM68ab"); return; }
+      snprintf(gridTarget, sizeof(gridTarget), "%.6s", kbText);
+      for (int i = 0; i < 4 && gridTarget[i]; i++) gridTarget[i] = (char)toupper((unsigned char)gridTarget[i]);
+      for (int i = 4; i < 6 && gridTarget[i]; i++) gridTarget[i] = (char)tolower((unsigned char)gridTarget[i]);
+    }
+    showScreen(SCR_HAM_GRID);
+    return;
+  }
+  if (ok && kbText[0]) {
+    bool good = false;
+    if (kbPurpose == KB_CALC_FREQ)      { good = calcParse(kbText, 0.1, 30000.0, calcFreqMHz); if (!good) { kbShowError("INVALID: 0.1 .. 30000 MHz"); return; } }
+    else if (kbPurpose == KB_CALC_PWR)  { good = calcParse(kbText, 0.000001, 100000.0, calcPowerW); if (!good) { kbShowError("INVALID: WATTS, e.g. 5 or 0.5"); return; } }
+    else                                { good = calcParse(kbText, 1.0, 99.0, calcSwr); if (!good) { kbShowError("INVALID: 1.0 .. 99"); return; } }
+  }
+  showScreen(SCR_HAM_CALC);
+}
+
+// Başvuru kartları: 0 fonetik alfabe, 1 Q kodları, 2 RST
+static int refPage = 0;
+
+static void drawHamRef() {
+  static const char* const PHON[26] = {"Alfa", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliett", "Kilo", "Lima", "Mike",
+                                       "November", "Oscar", "Papa", "Quebec", "Romeo", "Sierra", "Tango", "Uniform", "Victor", "Whiskey", "X-ray", "Yankee", "Zulu"};
+  static const char* const QC[16][2] = {{"QRG", "exact frequency"}, {"QRL", "the frequency is in use / are you busy?"}, {"QRM", "interference from other stations"}, {"QRN", "static, atmospheric noise"},
+    {"QRO", "increase power"}, {"QRP", "reduce power / low power operation"}, {"QRT", "stop transmitting, closing down"}, {"QRV", "ready"},
+    {"QRX", "stand by, wait"}, {"QRZ", "who is calling me?"}, {"QSB", "the signal is fading"}, {"QSL", "confirmed, I acknowledge receipt"},
+    {"QSO", "a contact"}, {"QSY", "change frequency"}, {"QTH", "location"}, {"QTR", "exact time"}};
+  static const char* const RS_R[5] = {"1  unreadable", "2  barely readable", "3  readable with difficulty", "4  readable, almost no difficulty", "5  perfectly readable"};
+  static const char* const RS_S[9] = {"1  faint, barely perceptible", "2  very weak", "3  weak", "4  fair", "5  fairly good", "6  good", "7  moderately strong", "8  strong", "9  extremely strong"};
+  char buf[32];
+  uiTitle(refPage == 0 ? "PHONETIC ALPHABET" : refPage == 1 ? "Q CODES" : "RST REPORT");
+  lcd.setTextDatum(top_left);
+  if (refPage == 0) {
+    lcd.setTextSize(2);
+    for (int i = 0; i < 26; i++) {
+      const int x = i < 13 ? 40 : 260, y = 56 + (i % 13) * 25;
+      snprintf(buf, sizeof(buf), "%c", 'A' + i);
+      lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+      lcd.drawString(buf, x, y);
+      lcd.setTextColor(greenBright, TFT_BLACK);
+      lcd.drawString(PHON[i], x + 30, y);
+    }
+    lcd.setTextSize(1);
+    lcd.setTextColor(greenDim, TFT_BLACK);
+    lcd.setTextDatum(top_center);
+    lcd.drawString("ITU / NATO spelling alphabet", 240, 386);
+  } else if (refPage == 1) {
+    for (int i = 0; i < 16; i++) {
+      const int y = 54 + i * 21;
+      lcd.setTextSize(2);
+      lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+      lcd.drawString(QC[i][0], 22, y);
+      lcd.setTextSize(1);
+      lcd.setTextColor(greenBright, TFT_BLACK);
+      lcd.drawString(QC[i][1], 80, y + 4);
+    }
+    lcd.setTextColor(greenDim, TFT_BLACK);
+    lcd.setTextDatum(top_center);
+    lcd.drawString("followed by a question mark the code is a question", 240, 390);
+  } else {
+    lcd.setTextSize(2);
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    lcd.drawString("R  READABILITY", 18, 54);
+    lcd.drawString("S  STRENGTH", 18, 166);
+    lcd.drawString("T  TONE (CW)", 250, 166);
+    lcd.setTextSize(1);
+    lcd.setTextColor(greenBright, TFT_BLACK);
+    for (int i = 0; i < 5; i++) lcd.drawString(RS_R[i], 26, 78 + i * 15);
+    for (int i = 0; i < 9; i++) lcd.drawString(RS_S[i], 26, 190 + i * 15);
+    lcd.drawString("1  very rough, hissing note", 258, 190);
+    lcd.drawString("3  rough, low-pitched AC note", 258, 205);
+    lcd.drawString("5  musically modulated note", 258, 220);
+    lcd.drawString("7  near pure, trace of ripple", 258, 235);
+    lcd.drawString("9  perfect, pure tone", 258, 250);
+    lcd.setTextColor(green, TFT_BLACK);
+    lcd.drawString("voice: R and S only, e.g. 59", 258, 280);
+    lcd.drawString("CW and digital: RST, e.g. 599", 258, 295);
+    lcd.setTextColor(greenDim, TFT_BLACK);
+    lcd.setTextDatum(top_center);
+    lcd.drawString("S9 on a calibrated meter is 50 microvolts at the receiver input (HF)", 240, 340);
+  }
+  uiButton(SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H, "<", false);
+  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false);
+  uiButton(SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H, ">", false);
 }
 
 // ----- İstasyon saati -----
@@ -9678,10 +10091,35 @@ static void hamTap(int x, int y) {
         if (!inRect(x, y, HAM_X, HAM_Y0 + i * HAM_DY, HAM_W, HAM_H)) continue;
         if (i == 3) { openRepeaters(); break; }
         if (i == 4) { showScreen(SCR_HAM_PROP); break; }
+        if (i == 5) { showScreen(SCR_HAM_TOOLS); break; }
         if (i == 2) { bpPage = 0; }
         showScreen(i == 0 ? SCR_HAM_CLOCK : i == 1 ? SCR_HAM_BEACONS : SCR_HAM_BAND);
         break;
       }
+      break;
+    case SCR_HAM_TOOLS:
+      if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { showScreen(SCR_HAM); break; }
+      for (int i = 0; i < TOOL_ITEMS; i++) {
+        if (!inRect(x, y, HAM_X, HAM_Y0 + i * HAM_DY, HAM_W, HAM_H)) continue;
+        if (i >= 2) refPage = i - 2;
+        showScreen(i == 0 ? SCR_HAM_GRID : i == 1 ? SCR_HAM_CALC : SCR_HAM_REF);
+        break;
+      }
+      break;
+    case SCR_HAM_GRID:
+      if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) showScreen(SCR_HAM_TOOLS);
+      else if (inRect(x, y, SET_X, SET_Y0 + 2 * SET_DY, SET_W, SET_H)) openKeyboard(KB_GRID, "TARGET LOCATOR", "4 or 6 characters, e.g. JO62 or KM68ab", gridTarget, 6, 0);
+      break;
+    case SCR_HAM_CALC:
+      if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) showScreen(SCR_HAM_TOOLS);
+      else if (inRect(x, y, SET_X, SET_Y0, SET_W, SET_H))              openKeyboard(KB_CALC_FREQ, "FREQUENCY (MHz)", "e.g. 145.5 or 7.1", "", 9, 2);
+      else if (inRect(x, y, SET_X, SET_Y0 + SET_DY, SET_W, SET_H))     openKeyboard(KB_CALC_PWR, "POWER (W)", "watts, e.g. 5 or 0.5", "", 9, 2);
+      else if (inRect(x, y, SET_X, SET_Y0 + 2 * SET_DY, SET_W, SET_H)) openKeyboard(KB_CALC_SWR, "SWR", "e.g. 1.5", "", 5, 2);
+      break;
+    case SCR_HAM_REF:
+      if (inRect(x, y, SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H)) showScreen(SCR_HAM_TOOLS);
+      else if (inRect(x, y, SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H)) { refPage = (refPage + 2) % 3; drawHamRef(); }
+      else if (inRect(x, y, SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H)) { refPage = (refPage + 1) % 3; drawHamRef(); }
       break;
     case SCR_HAM_CLOCK:
     case SCR_HAM_BEACONS:
@@ -11603,18 +12041,21 @@ static void badgeService(uint32_t now) {
   }
   lastA = a;
   lastM = m;
-  const int key = a * 1000 + m + (aprsState == APRS_ONLINE ? 1000000 : 0) + (meshState == MESH_ONLINE ? 2000000 : 0);
+  const int key = a * 1000 + m + (aprsState == APRS_ONLINE ? 1000000 : 0) + (meshState == MESH_ONLINE ? 2000000 : 0) + (emgActive ? 4000000 : 0);
   if (key == uiBadgeKey) return;
   if (screen == SCR_HOME) { uiBadgeKey = key; drawHomeCounts(); return; }
   if (uiTitledScreen != screen) return;                 // başlıksız sayfa: köşesi başka işte
   uiBadgeKey = key;
-  char t[12];
+  char t[16];
   lcd.setTextDatum(top_left);
   lcd.setTextSize(1);
+  lcd.setTextPadding(90);
+  lcd.setTextColor(emgActive ? lcd.color565(255, 60, 60) : (uint16_t)TFT_YELLOW, TFT_BLACK);
+  if (emgActive) snprintf(t, sizeof(t), "SOS %s", emgCall);             // acil durum, mesaj sayısının yerine
+  else if (a > 0) snprintf(t, sizeof(t), "APRS %d", a > 99 ? 99 : a); else t[0] = 0;
+  lcd.drawString(t, 12, 12);
   lcd.setTextPadding(48);
   lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-  if (a > 0) snprintf(t, sizeof(t), "APRS %d", a > 99 ? 99 : a); else t[0] = 0;
-  lcd.drawString(t, 12, 12);
   if (m > 0) snprintf(t, sizeof(t), "MESH %d", m > 99 ? 99 : m); else t[0] = 0;
   lcd.drawString(t, 12, 24);
   lcd.setTextPadding(0);
@@ -11636,6 +12077,7 @@ static void meshLoadSettings() {
   ledStatus = prefs.getUChar("lds", 1) != 0;
   ledMsg = prefs.getUChar("ldm", 1) != 0;
   ledBright = prefs.getUChar("ldb", 0) % 3;
+  emgAlarmOn = prefs.getUChar("emg", 1) != 0;
   prefs.end();
   if (!meshChan[0]) snprintf(meshChan, sizeof(meshChan), MESH_DEFAULT_CHAN);
   if (!meshHost[0]) snprintf(meshHost, sizeof(meshHost), MESH_DEFAULT_HOST);
@@ -11768,11 +12210,13 @@ static void drawHomeCounts() {
     const int row = k == 0 ? 1 : 4, n = k == 0 ? unreadAprs() : unreadMesh();
     const bool on = k == 0 ? (bgAprs && aprsState == APRS_ONLINE) : (bgMesh && meshState == MESH_ONLINE);
     const int y = HOME_Y0 + row * HOME_DY;
-    if (n > 0) snprintf(t, sizeof(t), "%d NEW", n > 99 ? 99 : n); else snprintf(t, sizeof(t), on ? "ON" : "");
+    const bool sos = k == 0 && emgActive;                 // APRS acil durum alarmı
+    if (sos) snprintf(t, sizeof(t), "SOS");
+    else if (n > 0) snprintf(t, sizeof(t), "%d NEW", n > 99 ? 99 : n); else snprintf(t, sizeof(t), on ? "ON" : "");
     lcd.setTextDatum(middle_right);
     lcd.setTextSize(2);
     lcd.setTextPadding(84);
-    lcd.setTextColor(n > 0 ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
+    lcd.setTextColor(sos ? lcd.color565(255, 60, 60) : n > 0 ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
     lcd.drawString(t, HOME_X + HOME_W - 10, y + HOME_H / 2);
     lcd.setTextPadding(0);
   }
@@ -11852,6 +12296,11 @@ static void showScreen(int id) {
   else if (id == SCR_SAT)        drawSatScreen();
   else if (id == SCR_SAT_INFO)   drawSatInfo();
   else if (id == SCR_SAT_PASS)   drawSatPass();
+  else if (id == SCR_SAT_DOPPLER) drawSatDoppler();
+  else if (id == SCR_HAM_TOOLS)  drawHamTools();
+  else if (id == SCR_HAM_GRID)   drawHamGrid();
+  else if (id == SCR_HAM_CALC)   drawHamCalc();
+  else if (id == SCR_HAM_REF)    drawHamRef();
   else if (id == SCR_SAT_PICK)   drawSatPick();
   else if (id == SCR_HOME)       drawHome();
   else if (id == SCR_COMMON)     drawCommon();
@@ -11910,6 +12359,7 @@ static void kbPress(int k) {
       else    showScreen(wifiKbBack);
       return;
     }
+    if (kbPurpose >= KB_GRID && kbPurpose <= KB_CALC_SWR) { toolsKeyboardDone(ok); return; }      // HAM TOOLS girişleri
     if (kbPurpose == KB_WIFI_SSID) {                    // gizli ağın adı: sonra şifresi sorulur
       if (ok && kbText[0]) {
         snprintf(selSsid, sizeof(selSsid), "%.32s", kbText);
@@ -12250,6 +12700,10 @@ static void handleTap(int x, int y) {
       break;
 
     case SCR_HAM:
+    case SCR_HAM_TOOLS:
+    case SCR_HAM_GRID:
+    case SCR_HAM_CALC:
+    case SCR_HAM_REF:
     case SCR_HAM_CLOCK:
     case SCR_HAM_BEACONS:
     case SCR_HAM_BAND:
@@ -12359,6 +12813,7 @@ static void handleTap(int x, int y) {
     case SCR_SAT_INFO:
     case SCR_SAT_PASS:
     case SCR_SAT_PICK:
+    case SCR_SAT_DOPPLER:
       satTap(x, y);
       break;
 
@@ -12709,6 +13164,7 @@ void loop() {
   pollInput(now);
   sleepService(now);
   ledService(now);
+  emgService(now);
   wifiRoamService(now);
 
   aprsService(now);
@@ -12781,6 +13237,7 @@ void loop() {
     if (screen == SCR_SAT)           satListTick();
     else if (screen == SCR_SAT_INFO) drawSatInfoNow();
     else if (screen == SCR_SAT_PASS) drawSatPassLive();
+    else if (screen == SCR_SAT_DOPPLER) drawSatDopplerLive();
     if (screen == SCR_HOME) drawHomeStatus();
     if (screen == SCR_MESH) { drawMeshStatus(); if (meshDirty) drawMeshRows(); }
     else if (screen == SCR_MESH_NODES && meshDirty) { meshDirty = false; drawMeshNodes(); }

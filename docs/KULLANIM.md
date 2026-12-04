@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v4.8 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v4.9 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -112,6 +112,7 @@ Cihaz en çok üç ağı şifreleriyle saklar. Açılışta ve bağlantı kopunc
 | STATUS LED | Kart üzerindeki LED 5 saniyede bir kısa yanar: yeşil = çalışıyor, kırmızı = WiFi yok |
 | MESSAGE LED | Okunmamış mesaj varken LED yanıp söner: sarı = APRS, mavi = MESH |
 | LED BRIGHTNESS | LOW / MEDIUM / HIGH |
+| EMERGENCY ALARM | APRS acil durum alarmı ([APRS bölümüne](#acil-durum-alarmı) bakın) |
 | TOUCH TEST | Dokunmatik ekran denemesi |
 
 - **Ekran kapalıyken** görüntü siyahtır ve çizim durur. Radar ve DMR veri çekmeyi bırakır; APRS ve MESH bağlantıları (kendi modlarında ya da STAY CONNECTED açıksa) sürer, mesajlar toplanır.
@@ -167,6 +168,16 @@ OpenStreetMap haritası üzerinde çevrenizdeki APRS istasyonlarını gösterir.
 <td align="center"><img src="img/aprs-weather-station.png" width="240" alt="Hava istasyonu"><br>Hava istasyonu</td>
 <td align="center"><img src="img/manual/aprs-menu.png" width="240" alt="APRS menüsü"><br>MENU</td>
 </tr></table>
+
+### Acil durum alarmı
+
+APRS'te bir istasyon konumunu Mic-E "Emergency" durumuyla gönderirse (el telsizlerindeki acil durum seçeneği) cihaz uyarı verir: ekran kapalıysa açılır, LED hızlı kırmızı yanıp söner, hoparlörden dört ton çalar; ana menüde APRS satırında ve sayfaların sol üst köşesinde **SOS** ve çağrı işareti görünür, harita durum satırı kırmızıya döner. İstasyonun sayfasını açınca ya da 10 dakika sonra uyarı susar; aynı istasyon için yarım saat içinde yeniden çalmaz.
+
+<img src="img/manual/aprs-emergency.png" width="240" alt="Acil durum bildiren istasyon">
+
+- Yalnızca haritanın kapsadığı bölgedeki istasyonlar duyulur.
+- Deneme amaçlı gönderilen paketler de alarmı çaldırır. Kapatmak için: HOME > SETTINGS > SCREEN & LED > EMERGENCY ALARM.
+- Bu bir bilgilendirmedir; gerçek bir acil durumda yetkili kurumlara haber verin.
 
 ### APRS ayarları
 
@@ -263,6 +274,10 @@ Sekiz amatör uydunun (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) 
   - Frekanslar: geçişten önce doğuştaki ve batıştaki Doppler kaymalı değerler; geçiş sürerken o an ayarlanacak frekans.
   - ALARM: o geçiş için hoparlörden sesli uyarı kurar (doğuştan önce ve doğuş anında). Cihaz kapanınca silinir.
 
+**DOPPLER düğmesi** (geçiş sayfasında) adım tablosunu açar. El telsizleri 5 kHz adımla ayarlandığı için tablo, geçiş boyunca dinleme ve gönderme frekansının hangi saatte hangi adıma geçeceğini verir; geçiş sürerken geçerli satır sarı gösterilir. Üstte uydunun o anki yönü (AZ, pusula yönüyle) ve ufuktan yüksekliği (EL) büyük yazılır; anteni oraya çevirirsiniz.
+
+<img src="img/manual/sat-doppler.png" width="240" alt="Doppler adım tablosu">
+
 Cihaz bir uydunun o an açık olup olmadığını bilmez; yalnızca gökyüzündeki yerini hesaplar. Bazı uydular programla ya da yalnızca güneş ışığında çalışır; bu notlar uydu sayfasında yazar.
 
 ### Uydu ayarları
@@ -320,7 +335,7 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. Beş sayfa içerir.
+HOME > HAM RADIO. Beş sayfa ve bir araçlar menüsü (TOOLS) içerir.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menüsü"><br>HAM RADIO</td>
@@ -390,6 +405,26 @@ Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, g�
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Yayılım"><br>PROPAGATION</td>
+</tr></table>
+
+### TOOLS
+
+Çevrimdışı hesaplayıcılar ve başvuru kartları.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Araçlar"><br>TOOLS</td>
+<td align="center"><img src="img/manual/ham-grid.png" width="240" alt="Lokator ve yön"><br>GRID & BEARING</td>
+<td align="center"><img src="img/manual/ham-calc.png" width="240" alt="Hesaplayıcı"><br>ANTENNA & RF CALCULATOR</td>
+</tr></table>
+
+- **GRID & BEARING:** kendi lokatorunuzu gösterir. TARGET LOCATOR satırına 4 ya da 6 karakterli bir lokator (ör. JO62, KM68ab) girince o karenin ortasına kısa yol ve uzun yol mesafesini ve yön açısını, ayrıca oradan size dönüş yönünü verir. Yönler gerçek kuzeye göredir.
+- **ANTENNA & RF CALCULATOR:** üç giriş vardır. FREQUENCY için dalga boyu, yarım dalga dipol, çeyrek dalga ve 5/8 dalga dikey anten boyları (uç etkisi için %5 kısaltılmış; uzun kesip SWR'a göre kısaltın). POWER için dBm ve dBW karşılığı. SWR için geri dönüş kaybı, yansıyan güç yüzdesi ve uyumsuzluk kaybı.
+- **PHONETIC ALPHABET, Q CODES, RST REPORT:** ITU/NATO heceleme alfabesi, sık kullanılan Q kodları ve RST tablosu. `<` ve `>` ile kartlar arasında geçilir.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-phonetic.png" width="240" alt="Fonetik alfabe"><br>PHONETIC ALPHABET</td>
+<td align="center"><img src="img/manual/ham-qcodes.png" width="240" alt="Q kodları"><br>Q CODES</td>
+<td align="center"><img src="img/manual/ham-rst.png" width="240" alt="RST"><br>RST REPORT</td>
 </tr></table>
 
 ## 10. BOOT tuşu

@@ -1,6 +1,6 @@
 # User manual
 
-For EVBoard AirRadar v4.8. Button and row names are written as they appear on the screen.
+For EVBoard AirRadar v4.9. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -112,6 +112,7 @@ The device stores up to three networks with their passwords. At start-up and whe
 | STATUS LED | The on-board LED flashes briefly every 5 seconds: green = running, red = no WiFi |
 | MESSAGE LED | The LED blinks while there are unread messages: yellow = APRS, blue = MESH |
 | LED BRIGHTNESS | LOW / MEDIUM / HIGH |
+| EMERGENCY ALARM | APRS emergency alarm (see the [APRS section](#emergency-alarm)) |
 | TOUCH TEST | Touch screen test |
 
 - **While the screen is off** the picture is black and drawing stops. Radar and DMR stop fetching data; the APRS and MESH connections (in their own modes, or with STAY CONNECTED on) keep running and messages are collected.
@@ -167,6 +168,16 @@ Shows the APRS stations around you on an OpenStreetMap map. If a callsign is set
 <td align="center"><img src="img/aprs-weather-station.png" width="240" alt="Weather station"><br>Weather station</td>
 <td align="center"><img src="img/manual/aprs-menu.png" width="240" alt="APRS menu"><br>MENU</td>
 </tr></table>
+
+### Emergency alarm
+
+If an APRS station sends its position with the Mic-E "Emergency" status (the emergency option on handheld radios), the device raises an alarm: the screen turns on if it was off, the LED flashes red quickly, the speaker plays four tones; **SOS** and the callsign appear on the APRS row of the home screen and in the top left corner of pages, and the map's status line turns red. Opening that station's page, or 10 minutes passing, silences it; it does not sound again for the same station within half an hour.
+
+<img src="img/manual/aprs-emergency.png" width="240" alt="Station reporting an emergency">
+
+- Only stations in the area covered by the map are heard.
+- Packets sent as a test trigger the alarm too. To turn it off: HOME > SETTINGS > SCREEN & LED > EMERGENCY ALARM.
+- This is information only; in a real emergency, notify the proper authorities.
 
 ### APRS settings
 
@@ -263,6 +274,10 @@ Shows the passes of eight amateur satellites (ISS, SO-50, AO-91, PO-101, AO-123,
   - Frequencies: before the pass, the Doppler-shifted values at rise and at set; during the pass, the frequency to tune right now.
   - ALARM: arms an audible alert on the speaker for that pass (before the rise and at the rise). It is cleared when the device is switched off.
 
+**The DOPPLER button** (on the pass page) opens the step table. Handheld radios tune in 5 kHz steps, so the table lists at what time during the pass the listen and send frequencies move to which step; while the pass is under way the current row is yellow. At the top, the satellite's current direction (AZ, with compass point) and height above the horizon (EL) are shown large; that is where to point the antenna.
+
+<img src="img/manual/sat-doppler.png" width="240" alt="Doppler step table">
+
 The device does not know whether a satellite is switched on at the moment; it only calculates where it is in the sky. Some satellites run on a schedule or only in sunlight; such notes are on the satellite page.
 
 ### Satellite settings
@@ -320,7 +335,7 @@ Shows the traffic that Meshtastic nodes forward to an MQTT server and sends mess
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. It has five pages.
+HOME > HAM RADIO. It has five pages and a tools menu.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menu"><br>HAM RADIO</td>
@@ -390,6 +405,26 @@ Solar flux (10.7 cm), the planetary K index with a three-day chart, solar wind s
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Propagation"><br>PROPAGATION</td>
+</tr></table>
+
+### TOOLS
+
+Offline calculators and reference cards.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Tools"><br>TOOLS</td>
+<td align="center"><img src="img/manual/ham-grid.png" width="240" alt="Grid and bearing"><br>GRID & BEARING</td>
+<td align="center"><img src="img/manual/ham-calc.png" width="240" alt="Calculator"><br>ANTENNA & RF CALCULATOR</td>
+</tr></table>
+
+- **GRID & BEARING:** shows your own locator. Enter a 4 or 6 character locator (e.g. JO62, KM68ab) in the TARGET LOCATOR row to get the short-path and long-path distance and bearing to the centre of that square, and the bearing from there back to you. Bearings are true, not magnetic.
+- **ANTENNA & RF CALCULATOR:** three inputs. FREQUENCY gives the wavelength and the lengths of a half-wave dipole, quarter-wave and 5/8-wave verticals (shortened by 5 % for end effect; cut long and trim for best SWR). POWER gives dBm and dBW. SWR gives return loss, the percentage of power reflected and the mismatch loss.
+- **PHONETIC ALPHABET, Q CODES, RST REPORT:** the ITU/NATO spelling alphabet, the common Q codes and the RST table. `<` and `>` move between the cards.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-phonetic.png" width="240" alt="Phonetic alphabet"><br>PHONETIC ALPHABET</td>
+<td align="center"><img src="img/manual/ham-qcodes.png" width="240" alt="Q codes"><br>Q CODES</td>
+<td align="center"><img src="img/manual/ham-rst.png" width="240" alt="RST"><br>RST REPORT</td>
 </tr></table>
 
 ## 10. BOOT button

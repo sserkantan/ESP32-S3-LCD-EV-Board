@@ -2,6 +2,11 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 4.9
+- Uydular: geçiş sayfasına DOPPLER düğmesi. 5 kHz adımlı dinleme / gönderme tablosu (hangi saatte hangi frekans), geçiş sırasında geçerli satır işaretlenir; üstte uydunun o anki yönü ve yüksekliği büyük yazılır.
+- APRS: acil durum alarmı. Mic-E "Emergency" durumlu bir konum paketi gelince ekran açılır, LED kırmızı yanıp söner, hoparlörden uyarı çalar; ana menüde ve sayfa köşesinde SOS görünür. SETTINGS > SCREEN & LED > EMERGENCY ALARM ile kapatılır.
+- HAM RADIO > TOOLS: GRID & BEARING (lokatora mesafe ve yön, kısa ve uzun yol), ANTENNA & RF CALCULATOR (anten boyları, W-dBm, SWR-geri dönüş kaybı), PHONETIC ALPHABET, Q CODES, RST REPORT. Hepsi çevrimdışı.
+
 ## 4.8
 - WiFi: en çok üç ağ şifreleriyle saklanır. Açılışta ve bağlantı kopunca çevre taranır, menzildeki kayıtlı ağa kendiliğinden bağlanılır (önce FIRST işaretli, yoksa sinyali en güçlü olan). Dördüncü ağ eklenince en uzun süredir kullanılmayan silinir. Önceki sürümdeki ağ korunur.
 - HOME > SETTINGS > WIFI artık kayıtlı ağlar sayfasını açar: bağlantı bilgisi (sinyal, kanal, IP, MAC, kopma sayısı), kayıtlı ağlar, ADD, RECONNECT.

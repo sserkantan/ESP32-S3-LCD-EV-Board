@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v4.9 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v5.4 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -37,21 +37,24 @@ Sonra şu iki ayarı yapın (ikisi de HOME > SETTINGS altında):
 
 ## 2. Açılış ekranı (HOME)
 
-Cihaz her açılışta HOME ekranıyla başlar. Bir satıra dokunmak o bölümü açar. Bir moddan ötekine geçmek için önce o modun MENU > HOME düğmesiyle buraya dönün.
+Cihaz her açılışta HOME ekranıyla başlar. Bir kutuya dokunmak o bölümü açar. Bir moddan ötekine geçmek için önce o modun MENU > HOME düğmesiyle buraya dönün.
 
 <table><tr>
 <td align="center"><img src="img/manual/home.png" width="240" alt="HOME"><br>HOME</td>
 </tr></table>
 
-| Satır | Ne açar |
+| Kutu | Ne açar |
 |---|---|
-| AIRCRAFT RADAR | Çevredeki uçaklar |
-| APRS MAP | Harita üzerinde APRS istasyonları, mesajlar |
-| DMR MONITOR | BrandMeister'da kim, hangi grupta konuşuyor |
+| RADAR | Çevredeki uçaklar |
+| APRS | Harita üzerinde APRS istasyonları, mesajlar |
+| DMR | BrandMeister'da kim, hangi grupta konuşuyor |
 | SATELLITES | Amatör uyduların geçişleri |
-| MESH (MESHTASTIC) | Meshtastic ağındaki mesajlar ve düğümler |
-| HAM RADIO | Saat, işaret istasyonları, bant planı, röleler, yayılım |
+| MESH | Meshtastic ağındaki mesajlar ve düğümler |
+| HAM RADIO | İşaret istasyonları, bant planı, röleler, yayılım, araçlar, defter |
+| CLOCK | İstasyon saati: UTC ve yerel saat, lokator, gün doğumu ve batımı, gece-gündüz haritası ([HAM RADIO bölümünde](#clock) anlatılır) |
 | SETTINGS | Bütün modların ortak ayarları |
+
+Boş kutu ileride eklenecek bir özellik için ayrılmıştır; dokununca bir şey olmaz. APRS ve MESH kutularının sağ üst köşesinde okunmamış mesaj sayısı ("2 NEW"), arka planda bağlıyken "ON", acil durum alarmında "SOS" görünür.
 
 Altta WiFi durumu, tarih ve saat, konum adı, çağrı işareti ve yazılım sürümü yazar.
 
@@ -70,8 +73,8 @@ HOME > SETTINGS.
 | LOCATION | Konum adı, enlem, boylam |
 | CALLSIGN | Çağrı işareti (ör. TA1ABC ya da TA1ABC-7) |
 | UNITS | Uzaklık, irtifa ve hız birimleri |
-| ROTATION | Ekran yönü |
-| SCREEN & LED | Ekranın kendiliğinden kapanması, durum LED'i, dokunmatik testi (aşağıda) |
+| SCREEN & LED | Ekranın kendiliğinden kapanması, durum LED'i, ekran yönü, dokunmatik testi (aşağıda) |
+| SOUND | Ses düzeyi, mesaj sesleri, dokunma sesi, sessiz saatler (aşağıda) |
 | FACTORY RESET | Bütün ayarları, WiFi bilgisini, mesajları ve harita belleğini siler; onay ister |
 
 ### WIFI
@@ -86,6 +89,7 @@ Cihaz en çok üç ağı şifreleriyle saklar. Açılışta ve bağlantı kopunc
 - **Üst satırlar:** bağlı ağ, sinyal, kanal, IP adresi, MAC adresi ve açılıştan beri kopma sayısı.
 - **ADD:** çevredeki ağları listeler. Listenin son satırı **HIDDEN NETWORK**, adını yayınlamayan ağın adını elle yazmak içindir.
 - **RECONNECT:** yeniden tarar ve menzildeki en uygun kayıtlı ağa bağlanır.
+- **WEB:** web yönetim panelini açar (aşağıda).
 - **Kayıtlı ağa dokununca** seçenekleri açılır:
 
 | Satır | Açıklama |
@@ -100,6 +104,26 @@ Cihaz en çok üç ağı şifreleriyle saklar. Açılışta ve bağlantı kopunc
 - Kayıtlı ağlardan hiçbiri menzilde değilse cihaz 30 saniyede bir aramayı sürdürür.
 - Şifreler cihazın ayar belleğinde şifrelenmeden durur; kartı eline geçiren biri okuyabilir. FACTORY RESET hepsini siler.
 
+### WEB SETUP (web yönetim paneli)
+
+Uzun metinleri ekran klavyesi yerine telefondan ya da bilgisayardan girmek ve ayarları yedeklemek için. WIFI sayfasındaki **WEB** düğmesiyle açılır.
+
+<table><tr>
+<td align="center"><img src="img/manual/web-setup.png" width="240" alt="WEB SETUP sayfası"><br>Cihazdaki sayfa</td>
+<td align="center"><img src="img/manual/web-panel.png" width="200" alt="Tarayıcıdaki panel"><br>Tarayıcıdaki panel</td>
+</tr></table>
+
+1. Cihazda HOME > SETTINGS > WIFI > WEB'e dokunun. Ekranda bir adres ve 6 haneli bir PIN görünür.
+2. Aynı WiFi ağındaki telefonda ya da bilgisayarda tarayıcıya o adresi yazın, PIN'i girin.
+3. Değişiklikleri yapıp **SAVE TO DEVICE**'a basın. Hatalı bir alan varsa hiçbir şey kaydedilmez, sayfa nedenini yazar.
+
+- **Düzenlenebilenler:** konum, çağrı işareti, APRS beacon metinleri, hızlı alıcılar ve hızlı metinler, DMR grupları, kendi röleleriniz, MESH sunucu / kullanıcı adı / kök konu / kanal ve ses ayarları.
+- **LOGBOOK:** görüşme ekleme, son görüşmeler, **DOWNLOAD ADIF** (bütün görüşmeler `evboard-log.adi` dosyası olarak) ve **CLEAR LOGBOOK**. Bunlar SAVE gerektirmez, hemen uygulanır. [LOGBOOK bölümüne](#logbook) bakın.
+- **DOWNLOAD BACKUP / RESTORE BACKUP:** ayarları `evboard-backup.json` dosyası olarak indirir ve aynı dosyadan geri yükler.
+- **Şifreler** (WiFi, MQTT, DMR) panelde gösterilmez, oradan değiştirilemez ve yedeğe girmez; bunlar yalnızca cihazın klavyesinden girilir.
+- **Güvenlik:** panel yalnızca bu sayfa açıkken çalışır; sayfadan çıkınca kapanır. Her açılışta PIN değişir, beş yanlış denemede panel kilitlenir (sayfadan çıkıp yeniden girin). Bağlantı şifresiz HTTP'dir; yalnızca güvendiğiniz kendi ağınızda kullanın, ortak ağlarda açmayın.
+- Sayfa açıkken diğer modlar bekler ve ekran kendiliğinden kapanmaz.
+
 ### SCREEN & LED
 
 <table><tr>
@@ -112,7 +136,7 @@ Cihaz en çok üç ağı şifreleriyle saklar. Açılışta ve bağlantı kopunc
 | STATUS LED | Kart üzerindeki LED 5 saniyede bir kısa yanar: yeşil = çalışıyor, kırmızı = WiFi yok |
 | MESSAGE LED | Okunmamış mesaj varken LED yanıp söner: sarı = APRS, mavi = MESH |
 | LED BRIGHTNESS | LOW / MEDIUM / HIGH |
-| EMERGENCY ALARM | APRS acil durum alarmı ([APRS bölümüne](#acil-durum-alarmı) bakın) |
+| ROTATION | Ekran yönü; her dokunuş görüntüyü 90 derece çevirir |
 | TOUCH TEST | Dokunmatik ekran denemesi |
 
 - **Ekran kapalıyken** görüntü siyahtır ve çizim durur. Radar ve DMR veri çekmeyi bırakır; APRS ve MESH bağlantıları (kendi modlarında ya da STAY CONNECTED açıksa) sürer, mesajlar toplanır.
@@ -120,6 +144,30 @@ Cihaz en çok üç ağı şifreleriyle saklar. Açılışta ve bağlantı kopunc
 - Klavye ve dokunmatik testi açıkken ekran kapanmaz.
 - LED ekran açıkken de çalışır. Mesajı okuyunca yanıp sönme durur.
 - **Bu kartta ekranın arka ışığı yazılımla kapatılamaz.** Kapalı ekran karanlıkta hafifçe parlar ve güç tasarrufu sınırlıdır.
+
+### SOUND
+
+HOME > SETTINGS > SOUND. Kartın hoparlör bağlantısına bir hoparlör takılı olmalıdır. Satıra dokununca değer değişir ve yeni ses bir kez çalar.
+
+<table><tr>
+<td align="center"><img src="img/manual/sound.png" width="240" alt="Ses ayarları"><br>SOUND</td>
+</tr></table>
+
+| Satır | Açıklama |
+|---|---|
+| VOLUME | 1 - 6, ardından MUTED (sessiz). Bu sayfadaki bütün uyarı seslerini etkiler. DMR dinlemesinin ses düzeyi ayrıdır (DMR sayfasındaki - / + düğmeleri) |
+| APRS MESSAGE | Yeni APRS mesajının sesi: OFF / DOUBLE (çift) / SINGLE (tek) / TRIPLE (üçlü) |
+| MESH MESSAGE | Yeni MESH mesajının sesi; ikisi kulaktan ayırt edilsin diye ayrı seçilir |
+| SATELLITE ALARM | Kurulu geçiş uyarısının sesi: ON / OFF. Kapalıyken uyarı yine ekranı açar |
+| EMERGENCY ALARM | APRS acil durum alarmı ([APRS bölümüne](#acil-durum-alarmı) bakın): OFF / ON / ON + QUIET HRS |
+| KEY CLICK | Her dokunuşta kısa bir tık sesi: OFF / ON |
+| QUIET HOURS | Sessiz saatler: OFF / 22:00 - 07:00 / 23:00 - 07:00 / 00:00 - 08:00 (yerel saat) |
+
+- **Sessiz saatlerde** mesaj sesleri ve dokunma sesi çalmaz; LED ve ekrandaki sayılar çalışmayı sürdürür. Kurulu uydu uyarısı yine çalar, çünkü onu siz kurdunuz.
+- **Gece acil durum alarmı:** **ON** seçiliyken sessiz saatlerde ses vermez (ekran yine açılır, LED kırmızı yanıp söner, SOS görünür); **ON + QUIET HRS** seçiliyken her saatte çalar.
+- **MUTED** bu sayfadaki her şeyi susturur; acil durum alarmı da buna dahildir.
+- DMR modunda mesaj sesi çalmaz. Sessiz saatler saate bağlıdır; cihaz saati internetten almadan uygulanmaz.
+- 5.0'dan geçişte: "ALL MODES + SOUND" seçili bağlantının sesi korunur (DOUBLE); yalnızca "IN ALL MODES" seçili olan sessiz kalır (OFF).
 
 ## 4. Uçak radarı
 
@@ -171,12 +219,12 @@ OpenStreetMap haritası üzerinde çevrenizdeki APRS istasyonlarını gösterir.
 
 ### Acil durum alarmı
 
-APRS'te bir istasyon konumunu Mic-E "Emergency" durumuyla gönderirse (el telsizlerindeki acil durum seçeneği) cihaz uyarı verir: ekran kapalıysa açılır, LED hızlı kırmızı yanıp söner, hoparlörden dört ton çalar; ana menüde APRS satırında ve sayfaların sol üst köşesinde **SOS** ve çağrı işareti görünür, harita durum satırı kırmızıya döner. İstasyonun sayfasını açınca ya da 10 dakika sonra uyarı susar; aynı istasyon için yarım saat içinde yeniden çalmaz.
+APRS'te bir istasyon konumunu Mic-E "Emergency" durumuyla gönderirse (el telsizlerindeki acil durum seçeneği) cihaz uyarı verir: ekran kapalıysa açılır, LED hızlı kırmızı yanıp söner, hoparlörden dört ton çalar; ana menüde APRS kutusunda ve sayfaların sol üst köşesinde **SOS** ve çağrı işareti görünür, harita durum satırı kırmızıya döner. İstasyonun sayfasını açınca ya da 10 dakika sonra uyarı susar; aynı istasyon için yarım saat içinde yeniden çalmaz.
 
 <img src="img/manual/aprs-emergency.png" width="240" alt="Acil durum bildiren istasyon">
 
 - Yalnızca haritanın kapsadığı bölgedeki istasyonlar duyulur.
-- Deneme amaçlı gönderilen paketler de alarmı çaldırır. Kapatmak için: HOME > SETTINGS > SCREEN & LED > EMERGENCY ALARM.
+- Deneme amaçlı gönderilen paketler de alarmı çaldırır. Kapatmak ya da sessiz saatlerde çalıp çalmayacağını seçmek için: HOME > SETTINGS > SOUND > EMERGENCY ALARM.
 - Bu bir bilgilendirmedir; gerçek bir acil durumda yetkili kurumlara haber verin.
 
 ### APRS ayarları
@@ -196,7 +244,7 @@ MENU > APRS SETTINGS.
 | KEEP STATIONS | Duyulmayan istasyonun haritada kalma süresi |
 | CLEAR MESSAGES | Saklanan mesajları siler; ikinci dokunuş onaylar |
 | CLEAR MAP CACHE | Saklanan harita karolarını siler; doluluk oranını gösterir; ikinci dokunuş onaylar |
-| STAY CONNECTED | APRS bağlantısını başka modlarda da açık tutar (OFF / IN ALL MODES / ALL MODES + SOUND); ayrıntısı [MESH bölümünde](#8b-mesh-meshtastic) |
+| STAY CONNECTED | APRS bağlantısını başka modlarda da açık tutar (OFF / IN ALL MODES); ayrıntısı [MESH bölümünde](#8b-mesh-meshtastic) |
 
 ### Konum bildirme (BEACON)
 
@@ -321,7 +369,7 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 
 - **SHARE POSITION (konum paylaşımı):** MESH SETTINGS altındadır, varsayılan **OFF**. Satıra dokundukça OFF > APPROX. 3 km > EXACT sırasıyla değişir. Açıkken, MESH modunda bağlandıktan 30 sn sonra ve ardından 15 dakikada bir, ortak LOCATION ayarındaki konum ağa yayınlanır. APPROX. seçeneğinde konum yaklaşık 3 km'lik bir ızgara noktasına yuvarlanır. Yayınlanan konum ağdaki herkese ve MQTT'yi dinleyen harita sitelerine açıktır; ev adresinizi göstermek istemiyorsanız APPROX. kullanın.
 - **Ağdaki davranış:** cihaz, size doğrudan yazılan mesajlara alındı onayı gönderir, adınızı ya da konumunuzu soran düğümlere yanıt verir (konum yalnızca paylaşım açıksa). Konum paylaşımı açıkken ağ haritaları için harita raporu da yayınlanır; haritada duyarlık en çok yaklaşık 700 m'dir.
-- **STAY CONNECTED (arka planda bağlı kal):** MESH SETTINGS ve APRS SETTINGS altında ayrı ayrı bulunur, varsayılan **OFF**. Kapalıyken moddan çıkınca bağlantı kapanır ve o sırada gelen mesajlar kaçar. Satıra dokundukça OFF > IN ALL MODES > ALL MODES + SOUND sırasıyla değişir. **ALL MODES + SOUND** seçeneğinde yeni mesaj gelince iki kısa ses çalar (hoparlör takılıysa). **IN ALL MODES** seçilince bağlantı radar, uydu, HAM RADIO ve ana menüde de açık kalır; mesajlar toplanır, APRS beacon ve MESH konum yayını sürer. Yalnızca DMR modunda beklemeye alınır. Yeni mesaj gelince ana menüde ilgili satırda "2 NEW" gibi bir sayı, diğer sayfalarda sol üst köşede "APRS 2" / "MESH 2" görünür. Bağlantı açık ve yeni mesaj yokken ana menüde "ON" yazar.
+- **STAY CONNECTED (arka planda bağlı kal):** MESH SETTINGS ve APRS SETTINGS altında ayrı ayrı bulunur, varsayılan **OFF**. Kapalıyken moddan çıkınca bağlantı kapanır ve o sırada gelen mesajlar kaçar. Satıra dokununca OFF ile IN ALL MODES arasında değişir. Yeni mesajın sesi HOME > SETTINGS > SOUND altında seçilir. **IN ALL MODES** seçilince bağlantı radar, uydu, HAM RADIO ve ana menüde de açık kalır; mesajlar toplanır, APRS beacon ve MESH konum yayını sürer. Yalnızca DMR modunda beklemeye alınır. Yeni mesaj gelince ana menüde ilgili kutuda "2 NEW" gibi bir sayı, diğer sayfalarda sol üst köşede "APRS 2" / "MESH 2" görünür. Bağlantı açık ve yeni mesaj yokken ana menüde "ON" yazar.
 
 <img src="img/manual/home-new-messages.png" width="240" alt="Ana menüde yeni mesaj sayısı">
 
@@ -335,13 +383,15 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. Beş sayfa ve bir araçlar menüsü (TOOLS) içerir.
+HOME > HAM RADIO. Altı kutu: dört sayfa, bir araçlar menüsü (TOOLS) ve görüşme defteri (LOGBOOK). İstasyon saatinin HOME ekranında kendi kutusu vardır.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menüsü"><br>HAM RADIO</td>
 </tr></table>
 
-### STATION CLOCK
+### CLOCK
+
+HOME > CLOCK ile açılır; BACK ile HOME ekranına dönülür.
 
 UTC ve yerel saat, çağrı işareti, Maidenhead locator, gün doğumu ve batımı, gece-gündüz çizgili dünya haritası. Haritada sarı nokta güneşin tam tepede olduğu yer, artı işareti sizin konumunuzdur.
 
@@ -420,12 +470,43 @@ Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, g�
 - **GRID & BEARING:** kendi lokatorunuzu gösterir. TARGET LOCATOR satırına 4 ya da 6 karakterli bir lokator (ör. JO62, KM68ab) girince o karenin ortasına kısa yol ve uzun yol mesafesini ve yön açısını, ayrıca oradan size dönüş yönünü verir. Yönler gerçek kuzeye göredir.
 - **ANTENNA & RF CALCULATOR:** üç giriş vardır. FREQUENCY için dalga boyu, yarım dalga dipol, çeyrek dalga ve 5/8 dalga dikey anten boyları (uç etkisi için %5 kısaltılmış; uzun kesip SWR'a göre kısaltın). POWER için dBm ve dBW karşılığı. SWR için geri dönüş kaybı, yansıyan güç yüzdesi ve uyumsuzluk kaybı.
 - **PHONETIC ALPHABET, Q CODES, RST REPORT:** ITU/NATO heceleme alfabesi, sık kullanılan Q kodları ve RST tablosu. `<` ve `>` ile kartlar arasında geçilir.
+- **PREFIX LOOKUP:** bir çağrı işareti ya da yalnızca önek yazınca hangi ülkeye ait olduğunu ve önek bloğunu gösterir (ör. TA1ABC: Turkey, blok TA - TC). SSID ve /P, /MM gibi ekler dikkate alınmaz; DL/TA1ABC, DL olarak okunur. Tablo ITU çağrı işareti dizilerinden ve amatörlerin ayrı saydığı bazı bölgelerden (İskoçya, Kanarya Adaları, Hawaii, Asya Rusyası ve benzerleri) oluşur. Bir kılavuzdur: özel etkinlik çağrı işaretlerini ve DXCC istisnalarını kapsamaz.
+- **MORSE:** çalıştırıcı, kodlayıcı ve çözücü tek sayfadadır; sesler için hoparlör gerekir. SPEED (10 - 25 WPM) ve TONE (500 - 800 Hz) çalınan her şey için geçerlidir. Ses düzeyi HOME > SETTINGS > SOUND altındakidir; MUTED seçiliyse ses çıkmaz.
+  - **Çalıştırıcı:** PRACTICE ile içerik seçilir (harfler, rakamlar, ikisi birlikte, çağrı işaretleri, kısaltmalar ve Q kodları). **NEW** yeni bir rastgele metin çalar ve soru işaretleri gösterir; duyduğunuzu yazın, sonra **SHOW** ile metni ve nokta-çizgi karşılığını görün. **REPEAT** aynı metni yeniden çalar.
+  - **ENCODER: PLAY A TEXT (kodlayıcı):** en çok 60 karakter yazın (harf, rakam ve / ? . , =); metin Mors olarak çalınır ve nokta-çizgi karşılığıyla gösterilir. REPEAT yeniden çalar.
+  - **DECODER: MICROPHONE (çözücü):** kart üzerindeki mikrofonla dinler ve duyduğunu yazar. Kartı telsizin hoparlörüne yakın tutun. Yaklaşık 350 - 1150 Hz arasındaki tonları 8 - 40 WPM hızlarında izler; hızı kendisi öğrenir, bu yüzden ilk harfler yanlış çıkabilir. Çubuk ton düzeyini gösterir ve ton duyulurken sarıya döner; sağdaki sayı kestirilen hızdır. **GAIN** mikrofon kazancını değiştirir (18 / 24 / 30 / 36 dB): çubuk neredeyse hiç oynamıyorsa artırın, sessiz odada sürekli sarı kalıyorsa azaltın. **TEST** hoparlörden CQ TEST çalar; böylece bütün zinciri deneyebilirsiniz. **CLEAR** metni siler. `*` tanınmayan karakteri gösterir. Elle gönderilen düzensiz Mors, konuşma ve aynı frekanstaki gürültü doğruluğu düşürür.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-prefix.png" width="240" alt="Önekten ülke"><br>PREFIX LOOKUP</td>
+<td align="center"><img src="img/manual/ham-morse.png" width="240" alt="Mors"><br>MORSE</td>
+<td align="center"><img src="img/manual/ham-cw-decoder.png" width="240" alt="Mors çözücü"><br>MORSE DECODER</td>
+</tr></table>
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-phonetic.png" width="240" alt="Fonetik alfabe"><br>PHONETIC ALPHABET</td>
 <td align="center"><img src="img/manual/ham-qcodes.png" width="240" alt="Q kodları"><br>Q CODES</td>
 <td align="center"><img src="img/manual/ham-rst.png" width="240" alt="RST"><br>RST REPORT</td>
 </tr></table>
+
+### LOGBOOK
+
+Görüşmeleriniz (QSO) için küçük bir defter: en çok 500 kayıt, cihazda saklanır.
+
+<table><tr>
+<td align="center"><img src="img/manual/log-list.png" width="240" alt="Defter"><br>LOGBOOK</td>
+<td align="center"><img src="img/manual/log-contact.png" width="240" alt="Bir görüşme"><br>CONTACT</td>
+</tr></table>
+
+1. Görüşmeden sonra **NEW** düğmesine dokunup karşı istasyonun çağrı işaretini yazın.
+2. Kayıt o anki saatle (UTC) hemen saklanır. Frekans ve mod bir önceki kayıttan alınır; raporlar 59 olarak başlar (CW ve RTTY'de 599).
+3. CONTACT sayfasında farklı olanı düzeltin: FREQUENCY, MODE (her dokunuşta FM, SSB, CW, AM, DMR, C4FM, DSTAR, FT8, FT4, RTTY sırasıyla değişir), REPORT SENT (verilen rapor), REPORT RECEIVED (alınan rapor), NOTE.
+
+- Liste en yeni görüşmeyle başlar; **<** ve **>** sayfa çevirir, satıra dokunmak görüşmeyi açar.
+- **DELETE** 4 saniye içinde ikinci bir dokunuş ister.
+- Görüşmenin saati düzenlenemez. Cihaz henüz saati almadıysa (açıldığından beri internet yoksa) kayıt saatsiz saklanır.
+- **Defteri dışarı almak:** HOME > SETTINGS > WIFI > WEB, ardından tarayıcıda **DOWNLOAD ADIF**. Dosya, ADIF kabul eden log programlarına ve servislerine aktarılabilir. İçinde çağrı işareti, tarih, saat, bant, frekans, mod, raporlar, yorum olarak not, kendi çağrı işaretiniz ve lokatörünüz bulunur.
+- Defter dolunca (500) yeni kayıt alınmaz; ADIF dosyasını indirip web sayfasındaki CLEAR LOGBOOK ile boşaltın.
+- ADIF dosyası cihaza geri yüklenemez; defter ayar yedeğine de girmez.
 
 ## 10. BOOT tuşu
 

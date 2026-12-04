@@ -66,6 +66,7 @@ These images come from the host simulation: the same drawing code as on the devi
 - Station list sorted by distance or by last heard.
 - Optional position beacon and status text. Off by default.
 - Messaging: send, receive, acknowledgements and retries; quick stations and quick texts; messages are stored on the device.
+- Emergency alarm: a packet with the Mic-E "Emergency" status turns the screen on, flashes the LED red and sounds the speaker.
 
 **DMR monitor**
 - Shows who is talking right now, and who talked recently, on the BrandMeister talkgroups you choose.
@@ -76,13 +77,15 @@ These images come from the host simulation: the same drawing code as on the devi
 - Satellite page: listen and transmit frequencies, tone, where the satellite is right now and its upcoming passes.
 - Pass page: track across the sky, rise / peak / set times and directions, frequencies corrected for Doppler.
 - Optional alarm on the speaker before a pass.
+- Doppler table: which frequency to tune at which time during the pass, in 5 kHz steps.
 - Orbit propagation (SGP4) runs on the device; orbit data is refreshed every 12 hours and stored on the device.
 
 **MESH (Meshtastic)**
 - Follows a Meshtastic network through its MQTT server: channel messages, nodes (list and map), position, battery and signal information. Sends messages the same way. No extra hardware needed.
 - The default server is the Turkish TA Mesh community server; user name and password come from the network's membership page.
 - Optional position sharing (approximate or exact), a packet log; messages and nodes are stored on the device.
-- With STAY CONNECTED, APRS and MESH remain connected in other modes and new messages are announced on screen (optionally with a beep).
+- Delivery state for direct messages (DELIVERED / NO ACK).
+- With STAY CONNECTED, APRS and MESH remain connected in other modes; new messages are announced on screen, by the LED and with the chosen tone.
 
 **HAM RADIO**
 - Station clock: UTC and local time, locator, sunrise and sunset, day/night world map.
@@ -90,10 +93,16 @@ These images come from the host simulation: the same drawing code as on the devi
 - Turkey VHF and UHF band plan: segments, repeater and simplex channels, calling frequencies.
 - Repeaters in Turkey: nearest-first list, band and mode filters, province map, frequency / shift / tone details. The list is downloaded from `Code/repeaters.csv` in this repository; you can also add your own repeaters on the device.
 - Propagation indicators: solar flux, Kp, solar wind (NOAA SWPC).
+- Tools: distance and bearing to a locator, antenna and RF calculator, phonetic alphabet, Q codes, RST, prefix-to-country lookup; Morse trainer, encoder (speaker) and decoder (on-board microphone).
+- Logbook: up to 500 contacts (QSOs); downloaded as an ADIF file from the web panel.
 
 **General**
-- Starts on a HOME screen: four modes, HAM RADIO and the common settings.
+- Starts on a tiled HOME screen: five modes, HAM RADIO, the station clock and the common settings.
 - Everything is set up on the touch screen: WiFi network and password, location, callsign, units, screen rotation.
+- WiFi: three networks are stored with their passwords and the one in range is joined automatically; per-network location and data saver options.
+- Web panel: for typing long texts from a phone or computer, backing up the settings and downloading the logbook; opened with the PIN on the screen, never shows passwords.
+- Automatic screen-off, and status and message indication with the on-board RGB LED.
+- Sound settings: volume, separate message tones for APRS and MESH, key click, quiet hours.
 - Settings are stored on the device; HOME > SETTINGS > FACTORY RESET erases them all.
 
 ## Hardware
@@ -192,7 +201,7 @@ This project uses data from the services below. Each has its own terms; followin
 - **Coverage depends on volunteer receivers.** An aircraft or station visible on commercial services may not appear here.
 - **Route information can be wrong.** Records that contradict the aircraft's position and heading are hidden, but a wrong record that looks plausible can still be shown.
 - **DMR audio is not played.** The LISTEN button on the DMR screen logs in to BrandMeister with the Open Terminal protocol, but the audio arrives in DMR's own codec (AMBE), which the device cannot decode. The button is left in as experimental.
-- **The APRS station list and armed satellite alarms are lost at power-off.** APRS messages (the last 35) and MESH messages (the last 40) are kept.
+- **The APRS station list and armed satellite alarms are lost at power-off.** APRS messages (the last 35), MESH messages (the last 40) and the logbook are kept.
 - **The device does not know whether a satellite is switched on;** it only computes where it is in the sky. Some satellites work on a schedule or only in sunlight.
 - **The satellite list is fixed** (eight satellites); frequencies are written into the code.
 - **Message text** is limited to 64 characters, ASCII only.

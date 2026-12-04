@@ -1,6 +1,6 @@
 # User manual
 
-For EVBoard AirRadar v4.9. Button and row names are written as they appear on the screen.
+For EVBoard AirRadar v5.4. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -37,21 +37,24 @@ Then set these two (both under HOME > SETTINGS):
 
 ## 2. Start screen (HOME)
 
-The device always starts on the HOME screen. Tapping a row opens that section. To move from one mode to another, first return here with that mode's MENU > HOME button.
+The device always starts on the HOME screen. Tapping a tile opens that section. To move from one mode to another, first return here with that mode's MENU > HOME button.
 
 <table><tr>
 <td align="center"><img src="img/manual/home.png" width="240" alt="HOME"><br>HOME</td>
 </tr></table>
 
-| Row | Opens |
+| Tile | Opens |
 |---|---|
-| AIRCRAFT RADAR | Aircraft around you |
-| APRS MAP | APRS stations on a map, messages |
-| DMR MONITOR | Who is talking on which group on BrandMeister |
+| RADAR | Aircraft around you |
+| APRS | APRS stations on a map, messages |
+| DMR | Who is talking on which group on BrandMeister |
 | SATELLITES | Amateur satellite passes |
-| MESH (MESHTASTIC) | Messages and nodes on the Meshtastic network |
-| HAM RADIO | Clock, beacons, band plan, repeaters, propagation |
+| MESH | Messages and nodes on the Meshtastic network |
+| HAM RADIO | Beacons, band plan, repeaters, propagation, tools, logbook |
+| CLOCK | Station clock: UTC and local time, locator, sunrise and sunset, day/night map (described in the [HAM RADIO section](#clock)) |
 | SETTINGS | Settings shared by all modes |
+
+The empty tile is reserved for a future feature; tapping it does nothing. The top right corner of the APRS and MESH tiles shows the number of unread messages ("2 NEW"), "ON" while connected in the background, or "SOS" during an emergency alarm.
 
 The bottom lines show WiFi status, date and time, location name, callsign and firmware version.
 
@@ -70,8 +73,8 @@ HOME > SETTINGS.
 | LOCATION | Location name, latitude, longitude |
 | CALLSIGN | Callsign (e.g. TA1ABC or TA1ABC-7) |
 | UNITS | Distance, altitude and speed units |
-| ROTATION | Screen orientation |
-| SCREEN & LED | Automatic screen-off, status LED, touch test (below) |
+| SCREEN & LED | Automatic screen-off, status LED, screen rotation, touch test (below) |
+| SOUND | Volume, message tones, key click, quiet hours (below) |
 | FACTORY RESET | Erases all settings, WiFi details, messages and map storage; asks for confirmation |
 
 ### WIFI
@@ -86,6 +89,7 @@ The device stores up to three networks with their passwords. At start-up and whe
 - **Top lines:** connected network, signal, channel, IP address, MAC address and the number of drops since start-up.
 - **ADD:** lists the networks nearby. The last row, **HIDDEN NETWORK**, is for typing the name of a network that does not broadcast it.
 - **RECONNECT:** scans again and joins the best saved network in range.
+- **WEB:** opens the web panel (below).
 - **Tapping a saved network** opens its options:
 
 | Row | Description |
@@ -100,6 +104,26 @@ The device stores up to three networks with their passwords. At start-up and whe
 - If none of the saved networks is in range, the device keeps looking every 30 seconds.
 - Passwords are kept unencrypted in the device's settings storage; someone with the board in hand could read them. FACTORY RESET erases them all.
 
+### WEB SETUP (web panel)
+
+For typing long texts from a phone or computer instead of the on-screen keyboard, and for backing up the settings. It is opened with the **WEB** button on the WIFI page.
+
+<table><tr>
+<td align="center"><img src="img/manual/web-setup.png" width="240" alt="WEB SETUP page"><br>The page on the device</td>
+<td align="center"><img src="img/manual/web-panel.png" width="200" alt="The panel in a browser"><br>The panel in a browser</td>
+</tr></table>
+
+1. On the device tap HOME > SETTINGS > WIFI > WEB. An address and a 6-digit PIN appear.
+2. On a phone or computer on the same WiFi network, type that address into a browser and enter the PIN.
+3. Make your changes and press **SAVE TO DEVICE**. If one field is invalid nothing is saved and the page says why.
+
+- **Editable:** location, callsign, APRS beacon texts, quick recipients and quick texts, DMR talkgroups, your own repeaters, MESH server / user name / root topic / channel, and the sound settings.
+- **LOGBOOK:** add a contact, see the newest ones, **DOWNLOAD ADIF** (all contacts as `evboard-log.adi`) and **CLEAR LOGBOOK**. These act at once, without SAVE. See the [LOGBOOK section](#logbook).
+- **DOWNLOAD BACKUP / RESTORE BACKUP:** downloads the settings as `evboard-backup.json` and restores them from the same file.
+- **Passwords** (WiFi, MQTT, DMR) are never shown in the panel, cannot be changed there and are not in the backup; they are entered only on the device's keyboard.
+- **Security:** the panel runs only while this page is open and stops when you leave it. The PIN changes every time, and five wrong attempts lock the panel (leave the page and open it again). The connection is plain HTTP; use it only on your own trusted network, not on shared ones.
+- While the page is open the other modes are paused and the screen does not turn off.
+
 ### SCREEN & LED
 
 <table><tr>
@@ -112,7 +136,7 @@ The device stores up to three networks with their passwords. At start-up and whe
 | STATUS LED | The on-board LED flashes briefly every 5 seconds: green = running, red = no WiFi |
 | MESSAGE LED | The LED blinks while there are unread messages: yellow = APRS, blue = MESH |
 | LED BRIGHTNESS | LOW / MEDIUM / HIGH |
-| EMERGENCY ALARM | APRS emergency alarm (see the [APRS section](#emergency-alarm)) |
+| ROTATION | Screen orientation; every tap turns the picture 90 degrees |
 | TOUCH TEST | Touch screen test |
 
 - **While the screen is off** the picture is black and drawing stops. Radar and DMR stop fetching data; the APRS and MESH connections (in their own modes, or with STAY CONNECTED on) keep running and messages are collected.
@@ -120,6 +144,30 @@ The device stores up to three networks with their passwords. At start-up and whe
 - The screen does not turn off while the keyboard or the touch test is open.
 - The LED works with the screen on too. The blinking stops once you read the message.
 - **The backlight of this board cannot be switched off by software.** A turned-off screen glows faintly in the dark and the power saving is limited.
+
+### SOUND
+
+HOME > SETTINGS > SOUND. Needs a speaker on the board's speaker connector. Tapping a row changes the value and plays the new sound once.
+
+<table><tr>
+<td align="center"><img src="img/manual/sound.png" width="240" alt="Sound settings"><br>SOUND</td>
+</tr></table>
+
+| Row | Description |
+|---|---|
+| VOLUME | 1 to 6, then MUTED. Applies to all alert sounds on this page. DMR listening keeps its own volume (the - / + buttons on the DMR page) |
+| APRS MESSAGE | Tone for a new APRS message: OFF / DOUBLE / SINGLE / TRIPLE |
+| MESH MESSAGE | Tone for a new MESH message, chosen separately so the two can be told apart by ear |
+| SATELLITE ALARM | Sound of an armed pass alarm: ON / OFF. When off the alarm still wakes the screen |
+| EMERGENCY ALARM | APRS emergency alarm (see the [APRS section](#emergency-alarm)): OFF / ON / ON + QUIET HRS |
+| KEY CLICK | A short click on every touch: OFF / ON |
+| QUIET HOURS | OFF / 22:00 - 07:00 / 23:00 - 07:00 / 00:00 - 08:00 (local time) |
+
+- **During quiet hours** message tones and the key click are silent; the LED and the counts on the screen keep working. An armed satellite alarm still sounds, because you set it yourself.
+- **Emergency alarm at night:** with **ON** it is silent during quiet hours (the screen still turns on, the LED flashes red, SOS is shown); with **ON + QUIET HRS** it sounds at any hour.
+- **MUTED** silences everything on this page, the emergency alarm included.
+- Message tones are not played in DMR mode. Quiet hours need the clock, so they apply only after the device has got the time from the internet.
+- Upgrading from 5.0: a connection set to "ALL MODES + SOUND" keeps its sound (DOUBLE); one set to plain "IN ALL MODES" stays silent (OFF).
 
 ## 4. Aircraft radar
 
@@ -171,12 +219,12 @@ Shows the APRS stations around you on an OpenStreetMap map. If a callsign is set
 
 ### Emergency alarm
 
-If an APRS station sends its position with the Mic-E "Emergency" status (the emergency option on handheld radios), the device raises an alarm: the screen turns on if it was off, the LED flashes red quickly, the speaker plays four tones; **SOS** and the callsign appear on the APRS row of the home screen and in the top left corner of pages, and the map's status line turns red. Opening that station's page, or 10 minutes passing, silences it; it does not sound again for the same station within half an hour.
+If an APRS station sends its position with the Mic-E "Emergency" status (the emergency option on handheld radios), the device raises an alarm: the screen turns on if it was off, the LED flashes red quickly, the speaker plays four tones; **SOS** and the callsign appear on the APRS tile of the home screen and in the top left corner of pages, and the map's status line turns red. Opening that station's page, or 10 minutes passing, silences it; it does not sound again for the same station within half an hour.
 
 <img src="img/manual/aprs-emergency.png" width="240" alt="Station reporting an emergency">
 
 - Only stations in the area covered by the map are heard.
-- Packets sent as a test trigger the alarm too. To turn it off: HOME > SETTINGS > SCREEN & LED > EMERGENCY ALARM.
+- Packets sent as a test trigger the alarm too. To turn it off, or to choose whether it sounds during quiet hours: HOME > SETTINGS > SOUND > EMERGENCY ALARM.
 - This is information only; in a real emergency, notify the proper authorities.
 
 ### APRS settings
@@ -196,7 +244,7 @@ MENU > APRS SETTINGS.
 | KEEP STATIONS | How long a station that is no longer heard stays on the map |
 | CLEAR MESSAGES | Deletes stored messages; a second tap confirms |
 | CLEAR MAP CACHE | Deletes stored map tiles; shows how full the storage is; a second tap confirms |
-| STAY CONNECTED | Keeps the APRS connection open in other modes (OFF / IN ALL MODES / ALL MODES + SOUND); details in the [MESH section](#8b-mesh-meshtastic) |
+| STAY CONNECTED | Keeps the APRS connection open in other modes (OFF / IN ALL MODES); details in the [MESH section](#8b-mesh-meshtastic) |
 
 ### Position reporting (BEACON)
 
@@ -321,7 +369,7 @@ Shows the traffic that Meshtastic nodes forward to an MQTT server and sends mess
 
 - **SHARE POSITION:** under MESH SETTINGS, **OFF** by default. Each tap steps through OFF > APPROX. 3 km > EXACT. When on, the position from the common LOCATION setting is published to the network 30 seconds after connecting and then every 15 minutes. With APPROX. the position is rounded to a grid point about 3 km across. A published position is visible to everyone on the network and to map sites that listen to MQTT; use APPROX. if you do not want to show your home address.
 - **Behaviour on the network:** the device acknowledges messages sent directly to you and answers nodes that ask for your name or position (position only while sharing is on). While position sharing is on it also publishes a map report for network maps; on the map the precision is at most about 700 m.
-- **STAY CONNECTED:** found separately under MESH SETTINGS and APRS SETTINGS, **OFF** by default. When off, the connection closes as you leave the mode and messages arriving meanwhile are missed. Each tap steps through OFF > IN ALL MODES > ALL MODES + SOUND. With **IN ALL MODES** the connection stays open in radar, satellites, HAM RADIO and on the home screen; messages are collected, and the APRS beacon and MESH position keep being sent. Only DMR mode suspends it. With **ALL MODES + SOUND** a new message also plays two short beeps (if a speaker is fitted). When a message arrives, the home screen shows a count such as "2 NEW" on the relevant row, and other pages show "APRS 2" / "MESH 2" in the top left corner. While connected with no new messages, the home screen shows "ON".
+- **STAY CONNECTED:** found separately under MESH SETTINGS and APRS SETTINGS, **OFF** by default. When off, the connection closes as you leave the mode and messages arriving meanwhile are missed. A tap switches between OFF and IN ALL MODES. With **IN ALL MODES** the connection stays open in radar, satellites, HAM RADIO and on the home screen; messages are collected, and the APRS beacon and MESH position keep being sent. Only DMR mode suspends it. The sound of a new message is chosen under HOME > SETTINGS > SOUND. When a message arrives, the home screen shows a count such as "2 NEW" on the relevant tile, and other pages show "APRS 2" / "MESH 2" in the top left corner. While connected with no new messages, the home screen shows "ON".
 
 <img src="img/manual/home-new-messages.png" width="240" alt="New message count on the home screen">
 
@@ -335,13 +383,15 @@ Shows the traffic that Meshtastic nodes forward to an MQTT server and sends mess
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. It has five pages and a tools menu.
+HOME > HAM RADIO. Six tiles: four pages, a tools menu and the logbook. The station clock has its own tile on the HOME screen.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menu"><br>HAM RADIO</td>
 </tr></table>
 
-### STATION CLOCK
+### CLOCK
+
+Opened with HOME > CLOCK; BACK returns to HOME.
 
 UTC and local time, callsign, Maidenhead locator, sunrise and sunset, and a world map with the day/night line. The yellow dot on the map is where the sun is directly overhead; the plus sign is your location.
 
@@ -420,12 +470,43 @@ Offline calculators and reference cards.
 - **GRID & BEARING:** shows your own locator. Enter a 4 or 6 character locator (e.g. JO62, KM68ab) in the TARGET LOCATOR row to get the short-path and long-path distance and bearing to the centre of that square, and the bearing from there back to you. Bearings are true, not magnetic.
 - **ANTENNA & RF CALCULATOR:** three inputs. FREQUENCY gives the wavelength and the lengths of a half-wave dipole, quarter-wave and 5/8-wave verticals (shortened by 5 % for end effect; cut long and trim for best SWR). POWER gives dBm and dBW. SWR gives return loss, the percentage of power reflected and the mismatch loss.
 - **PHONETIC ALPHABET, Q CODES, RST REPORT:** the ITU/NATO spelling alphabet, the common Q codes and the RST table. `<` and `>` move between the cards.
+- **PREFIX LOOKUP:** type a callsign or just a prefix to see which country it belongs to and the prefix block (e.g. TA1ABC: Turkey, block TA - TC). An SSID and endings such as /P or /MM are ignored; DL/TA1ABC is read as DL. The table is built from the ITU call sign series plus some regions amateurs count separately (Scotland, Canary Islands, Hawaii, Asiatic Russia and others). It is a guide: special event calls and DXCC exceptions are not covered.
+- **MORSE:** trainer, encoder and decoder on one page; the sounds need a speaker. SPEED (10 - 25 WPM) and TONE (500 - 800 Hz) apply to everything that is played. The volume is the one under HOME > SETTINGS > SOUND; with MUTED nothing plays.
+  - **Trainer:** choose PRACTICE (letters, digits, both, callsigns, words and Q codes). **NEW** plays a new random text and shows question marks; write down what you hear, then tap **SHOW** to see the text with its dots and dashes. **REPEAT** plays the same text again.
+  - **ENCODER: PLAY A TEXT:** type up to 60 characters (letters, digits and / ? . , =); the text is played as Morse code and shown with its dots and dashes. REPEAT plays it again.
+  - **DECODER: MICROPHONE:** listens with the microphone on the board and writes what it hears. Hold the board near the radio's speaker. It follows tones between about 350 and 1150 Hz at 8 to 40 WPM and learns the speed by itself, so the first letters may be wrong. The bar shows the tone level and turns yellow while a tone is heard; the number on the right is the estimated speed. **GAIN** steps the microphone gain (18 / 24 / 30 / 36 dB): raise it if the bar hardly moves, lower it if it stays yellow in a quiet room. **TEST** plays CQ TEST through the speaker so you can check the whole chain. **CLEAR** empties the text. `*` marks a character that was not recognised. Hand-sent Morse with uneven timing, speech and noise on the same frequency reduce the accuracy.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-prefix.png" width="240" alt="Prefix lookup"><br>PREFIX LOOKUP</td>
+<td align="center"><img src="img/manual/ham-morse.png" width="240" alt="Morse"><br>MORSE</td>
+<td align="center"><img src="img/manual/ham-cw-decoder.png" width="240" alt="Morse decoder"><br>MORSE DECODER</td>
+</tr></table>
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-phonetic.png" width="240" alt="Phonetic alphabet"><br>PHONETIC ALPHABET</td>
 <td align="center"><img src="img/manual/ham-qcodes.png" width="240" alt="Q codes"><br>Q CODES</td>
 <td align="center"><img src="img/manual/ham-rst.png" width="240" alt="RST"><br>RST REPORT</td>
 </tr></table>
+
+### LOGBOOK
+
+A small logbook for your contacts (QSOs): up to 500, stored on the device.
+
+<table><tr>
+<td align="center"><img src="img/manual/log-list.png" width="240" alt="Logbook"><br>LOGBOOK</td>
+<td align="center"><img src="img/manual/log-contact.png" width="240" alt="A contact"><br>CONTACT</td>
+</tr></table>
+
+1. After a contact tap **NEW** and type the other station's callsign.
+2. The contact is saved at once with the current time (UTC). Frequency and mode are taken from the previous contact, reports start as 59 (599 for CW and RTTY).
+3. On the CONTACT page correct what differs: FREQUENCY, MODE (each tap steps through FM, SSB, CW, AM, DMR, C4FM, DSTAR, FT8, FT4, RTTY), REPORT SENT, REPORT RECEIVED, NOTE.
+
+- The list shows the newest contact first; **<** and **>** turn the pages, tapping a row opens the contact.
+- **DELETE** asks for a second tap within 4 seconds.
+- The time of a contact cannot be edited. If the device had no clock yet (no internet since power-on) the contact is stored without a time.
+- **Getting the log out:** HOME > SETTINGS > WIFI > WEB, then **DOWNLOAD ADIF** in the browser. The file can be imported into logging programs and services that accept ADIF. It contains callsign, date, time, band, frequency, mode, reports, the note as comment, your callsign and your locator.
+- When the logbook is full (500) new contacts are refused; download the ADIF file and use CLEAR LOGBOOK on the web page.
+- ADIF files cannot be imported into the device, and the logbook is not part of the settings backup.
 
 ## 10. BOOT button
 

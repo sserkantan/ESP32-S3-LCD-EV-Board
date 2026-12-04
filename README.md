@@ -66,6 +66,7 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 - Uzaklığa ya da son duyulma zamanına göre sıralı istasyon listesi.
 - İsteğe bağlı konum bildirme (beacon) ve durum yazısı. Varsayılan olarak kapalıdır.
 - Mesajlaşma: gönderme, alma, alındı onayları ve yeniden deneme; hızlı alıcılar ve hızlı metinler; mesajlar cihazda saklanır.
+- Acil durum alarmı: Mic-E "Emergency" durumlu bir paket gelince ekran açılır, LED kırmızı yanıp söner, hoparlörden uyarı çalar.
 
 **DMR izleme**
 - BrandMeister ağında, seçtiğiniz konuşma gruplarında o an kimin konuştuğunu ve son konuşanları gösterir.
@@ -76,13 +77,15 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 - Uydu sayfası: dinleme ve gönderme frekansı, ton, uydunun şu anki yönü ve sıradaki geçişleri.
 - Geçiş sayfası: gökyüzündeki yol, doğuş / en yüksek nokta / batış saatleri ve yönleri, Doppler'e göre ayarlanacak frekanslar.
 - Geçişten önce hoparlörden sesli uyarı (isteğe bağlı).
+- Doppler tablosu: geçiş boyunca 5 kHz adımlarla hangi saatte hangi frekansın ayarlanacağı.
 - Yörünge hesabı (SGP4) cihazda yapılır; yörünge verisi 12 saatte bir yenilenir ve cihazda saklanır.
 
 **MESH (Meshtastic)**
 - Meshtastic ağını MQTT sunucusu üzerinden izler: kanal mesajları, düğümler (liste ve harita), konum, pil ve sinyal bilgisi. Aynı yoldan mesaj gönderir. Ek donanım gerektirmez.
 - Varsayılan sunucu TA Mesh topluluk sunucusudur; kullanıcı adı ve şifre ağın üyelik sayfasından alınır.
 - İsteğe bağlı konum paylaşımı (yaklaşık ya da tam), paket günlüğü; mesajlar ve düğümler cihazda saklanır.
-- STAY CONNECTED ayarıyla APRS ve MESH başka modlarda da bağlı kalır, yeni mesajlar ekranda (istenirse sesle) bildirilir.
+- Özel mesajlarda teslim durumu (DELIVERED / NO ACK).
+- STAY CONNECTED ayarıyla APRS ve MESH başka modlarda da bağlı kalır; yeni mesajlar ekranda, LED ile ve seçilen tonla bildirilir.
 
 **HAM RADIO**
 - İstasyon saati: UTC ve yerel saat, locator, gün doğumu ve batımı, gece-gündüz dünya haritası.
@@ -90,10 +93,16 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 - Türkiye VHF ve UHF bant planı: bölümler, röle ve simplex kanalları, çağrı frekansları.
 - Türkiye röleleri: konuma en yakından başlayan liste, bant ve mod süzgeçleri, il haritası, frekans / kayma / ton ayrıntısı. Liste bu depodaki `Code/repeaters.csv` dosyasından indirilir; kendi rölenizi cihazda elle de ekleyebilirsiniz.
 - Yayılım göstergeleri: güneş akısı, Kp, güneş rüzgârı (NOAA SWPC).
+- Araçlar: lokatora mesafe ve yön, anten ve RF hesaplayıcı, fonetik alfabe, Q kodları, RST, önekten ülke bulma; Mors çalıştırıcı, kodlayıcı (hoparlör) ve çözücü (kart üzerindeki mikrofon).
+- Görüşme defteri (LOGBOOK): en çok 500 QSO; web panelinden ADIF dosyası olarak indirilir.
 
 **Genel**
-- Açılışta HOME ekranı: dört mod, HAM RADIO ve ortak ayarlar.
+- Açılışta kutu düzeninde HOME ekranı: beş mod, HAM RADIO, istasyon saati ve ortak ayarlar.
 - Kurulum tamamen dokunmatik ekrandan: WiFi ağı ve şifresi, konum, çağrı işareti, birimler, ekran yönü.
+- WiFi: üç ağ şifreleriyle saklanır, menzildekine kendiliğinden bağlanılır; ağa göre konum ve veri tasarrufu seçenekleri.
+- Web paneli: uzun metinleri telefondan ya da bilgisayardan yazmak, ayarları yedeklemek ve defteri indirmek için; ekrandaki PIN ile girilir, şifreleri göstermez.
+- Ekranın kendiliğinden kapanması, kart üzerindeki RGB LED ile durum ve mesaj bildirimi.
+- Ses ayarları: ses düzeyi, APRS ve MESH için ayrı mesaj tonu, dokunma sesi, sessiz saatler.
 - Ayarlar cihazın belleğinde saklanır; HOME > SETTINGS > FACTORY RESET hepsini siler.
 
 ## Donanım
@@ -192,7 +201,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 - **Kapsama gönüllü alıcılara bağlıdır.** Ticari servislerde görünen bir uçak ya da istasyon burada görünmeyebilir.
 - **Güzergâh bilgisi yanlış olabilir.** Uçağın konumu ve yönüyle bağdaşmayan kayıtlar gösterilmez, ama akla yatkın görünen yanlış bir kayıt yine çıkabilir.
 - **DMR sesi çalınmaz.** DMR ekranındaki LISTEN düğmesi BrandMeister'a Open Terminal protokolüyle giriş yapar, ancak ses DMR'ın kendi kodeğiyle (AMBE) gelir ve cihaz bunu çözemez. Düğme deneysel olarak bırakılmıştır.
-- **APRS istasyon listesi ve kurulan uydu uyarıları cihaz kapanınca silinir.** APRS mesajları (son 35) ve MESH mesajları (son 40) saklanır.
+- **APRS istasyon listesi ve kurulan uydu uyarıları cihaz kapanınca silinir.** APRS mesajları (son 35), MESH mesajları (son 40) ve görüşme defteri saklanır.
 - **Cihaz bir uydunun o an açık olup olmadığını bilmez;** yalnızca gökyüzündeki yerini hesaplar. Bazı uydular programla ya da yalnızca güneş ışığında çalışır.
 - **Uydu listesi sabittir** (sekiz uydu); frekanslar koda yazılıdır.
 - **Mesaj metni** en çok 64 karakter ve yalnızca ASCII'dir.

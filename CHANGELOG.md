@@ -2,6 +2,38 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 5.4
+- HAM RADIO > TOOLS > **MORSE** (eski MORSE TRAINER): çalıştırıcı, kodlayıcı ve çözücü tek sayfada.
+- **DECODER: MICROPHONE**: kart üzerindeki mikrofonla (ES7210) Mors çözücü. 350 - 1150 Hz arası ton, 8 - 40 WPM; hızı kendisi öğrenir. Düzey çubuğu, kestirilen hız, mikrofon kazancı (18 / 24 / 30 / 36 dB), hoparlörden CQ TEST çalan deneme düğmesi.
+- **ENCODER: PLAY A TEXT**: yazılan metni (60 karaktere kadar) hoparlörden Mors olarak çalar.
+- Ses yolu artık çift yönlü kuruluyor (hoparlör + mikrofon, GPIO15 giriş).
+
+## 5.3
+- HAM RADIO > TOOLS > **PREFIX LOOKUP**: çağrı işaretinden ya da önekten ülke ve önek bloğu. Tablo ITU çağrı işareti dizilerinden ve amatörlerin ayrı saydığı bazı bölgelerden oluşur; çevrimdışı çalışır.
+- HAM RADIO > TOOLS > **MORSE TRAINER**: rastgele harf, rakam, çağrı işareti ya da kısaltmaları hoparlörden Mors olarak çalar (10 - 25 WPM, 500 - 800 Hz); SHOW ile metin ve nokta-çizgi karşılığı görünür. Yazılan metin de çalınabilir.
+- TOOLS menüsü yedi satıra çıktı.
+
+## 5.2
+- HAM RADIO > **LOGBOOK**: küçük görüşme (QSO) defteri, en çok 500 kayıt. NEW ile çağrı işareti yazılır; saat o an (UTC), frekans ve mod bir önceki kayıttan gelir. Kayıt sayfasında frekans, mod, verilen / alınan rapor ve not düzenlenir; DELETE iki dokunuşla siler.
+- Web paneli: defterin tamamı ADIF dosyası olarak iner (`evboard-log.adi`); panelden görüşme eklenir, son görüşmeler görünür, defter boşaltılır.
+- Web paneli: ses ayarları (SOUND sayfasındakilerin tümü) düzenlenir ve ayar yedeğine girer.
+- README özellik listeleri 4.6 - 5.2 arasındaki eklemelerle güncellendi.
+
+## 5.1
+- HOME ve HAM RADIO menüleri satır yerine kutu düzeninde. HOME 3 x 3: yedi bölüm, CLOCK (istasyon saati; HAM RADIO menüsünden buraya taşındı) ve ileride eklenecek bir özellik için boş kutu; okunmamış mesaj sayısı / ON / SOS kutunun sağ üst köşesinde. HAM RADIO 3 x 2: beş kutu (simge, ad, kısa açıklama) ve bir boş kutu.
+- HOME > SETTINGS > **SOUND**: VOLUME (1 - 6, MUTED), APRS MESSAGE ve MESH MESSAGE için ayrı ton (OFF / DOUBLE / SINGLE / TRIPLE), SATELLITE ALARM sesi, EMERGENCY ALARM (OFF / ON / ON + QUIET HRS), KEY CLICK, QUIET HOURS (OFF / 22-07 / 23-07 / 00-08).
+- Sessiz saatlerde mesaj sesi ve dokunma sesi çalmaz; kurulu uydu uyarısı çalar; acil durum alarmı kendi ayarına göre çalar ya da yalnızca ekran ve LED ile uyarır.
+- Uyarı seslerinin düzeyi DMR dinlemesinden ayrıldı.
+- STAY CONNECTED artık iki seçenekli (OFF / IN ALL MODES); mesaj sesi SOUND sayfasından seçilir ve arka plan bağlantısına bağlı değildir. Eski "ALL MODES + SOUND" seçimi sesini korur.
+- ROTATION satırı SCREEN & LED sayfasına, EMERGENCY ALARM satırı SOUND sayfasına taşındı.
+
+## 5.0
+- Web yönetim paneli: HOME > SETTINGS > WIFI > **WEB**. Sayfa açıkken cihaz `http://<adres>` üzerinden küçük bir panel sunar; ekrandaki 6 haneli PIN ile girilir.
+- Panelden düzenlenenler: konum, çağrı işareti, APRS beacon metinleri, hızlı alıcılar ve hızlı metinler, DMR grupları, kendi röleleriniz, MESH sunucu / kullanıcı adı / kök konu / kanal.
+- Yedek: ayarlar JSON dosyası olarak indirilir ve geri yüklenir.
+- Güvenlik: panel yalnızca WEB SETUP sayfası açıkken çalışır; her açılışta yeni PIN, beş yanlış denemede kilit. Şifreler (WiFi, MQTT, DMR) panelde gösterilmez, değiştirilemez, yedeğe girmez. Bağlantı şifresiz HTTP'dir, kendi ağınız içindir.
+- Hatalı tek bir alan bütün isteği reddeder; yarım kayıt olmaz.
+
 ## 4.9
 - Uydular: geçiş sayfasına DOPPLER düğmesi. 5 kHz adımlı dinleme / gönderme tablosu (hangi saatte hangi frekans), geçiş sırasında geçerli satır işaretlenir; üstte uydunun o anki yönü ve yüksekliği büyük yazılır.
 - APRS: acil durum alarmı. Mic-E "Emergency" durumlu bir konum paketi gelince ekran açılır, LED kırmızı yanıp söner, hoparlörden uyarı çalar; ana menüde ve sayfa köşesinde SOS görünür. SETTINGS > SCREEN & LED > EMERGENCY ALARM ile kapatılır.

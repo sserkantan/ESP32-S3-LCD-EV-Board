@@ -3421,7 +3421,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_MODE, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -4324,7 +4324,7 @@ static void drawListPage() {
 // ============================================================================
 // [6] DOKUNMATİK ARAYÜZ: menü, WiFi kurulumu, ekran klavyesi  (480x480 ekran)
 // ============================================================================
-#define FW_VERSION "4.9"
+#define FW_VERSION "5.4"
 
 // ---------- Çalışma modu ve harita ayarları ----------
 // Cihaz üç moddan birinde çalışır: uçak radarı, APRS haritası ya da DMR izleme.
@@ -4345,12 +4345,19 @@ static int      sleepPrevScreen = -1;                     // uyanınca dönülec
 // APRS acil durum alarmı (SCREEN & LED > EMERGENCY ALARM): Mic-E "Emergency" durumlu bir konum paketi
 // gelince ekran açılır, LED kırmızı yanıp söner, hoparlörden uyarı çalar. İstasyonun sayfası açılınca
 // ya da 10 dakika sonra susar; aynı istasyon için yarım saat içinde yeniden çalmaz.
-static bool     emgAlarmOn = true;                        // NVS: emg
+static bool     emgAlarmOn = true;                        // NVS: emg (0 kapalı, 1 açık, 2 sessiz saatlerde de çalar)
+static bool     emgInQuiet = false;
+// Sesler (HOME > SETTINGS > SOUND)
+static uint8_t  sndVol = 4;                               // 0 sessiz, 1..6 (NVS: svol)
+static uint8_t  sndAprs = 1, sndMesh = 2;                 // mesaj sesi: 0 kapalı, 1..3 ton (NVS: sapr, smsh)
+static bool     sndSat = true;                            // uydu geçiş uyarısının sesi (NVS: ssat)
+static bool     sndClick = false;                         // dokunma sesi (NVS: sclk)
+static uint8_t  sndQuiet = 0;                             // sessiz saatler: 0 yok, 1..3 hazır aralık (NVS: sqh)
 static bool     emgActive = false;
 static char     emgCall[10] = "";
 static uint32_t emgStartMs = 0;
 static bool     meshStoreDirty = false;                   // MESH mesajları değişti, dosyaya yazılacak
-static uint8_t  bgAprs = 0, bgMesh = 0;                   // 0 kapalı, 1 bütün modlarda bağlı, 2 ayrıca sesli uyarı (NVS: bga, bgm)
+static uint8_t  bgAprs = 0, bgMesh = 0;                   // 0 kapalı, 1 bütün modlarda bağlı (NVS: bga, bgm)
 static int      uiTitledScreen = -1, uiBadgeKey = -1;     // başlıklı sayfalarda sol üstteki "yeni mesaj" etiketi
 
 const int MAP_ZOOM_MIN = 6, MAP_ZOOM_MAX = 13;
@@ -4819,7 +4826,7 @@ enum { SET_RANGE = 0, SET_LABELS, SET_TRAILS, SET_MOTION, RSET_ROWS };          
 enum { ASET_BEACON = 0, ASET_BRIGHT, ASET_LABELS, ASET_KEEP, ASET_CLEARMSG, ASET_MAPCACHE, ASET_BG, ASET_ROWS };
 static uint32_t aprsConfirmMs[2] = {0, 0};              // CLEAR satırlarına ilk dokunuşun anı (ikinci dokunuş onaylar)
 static int messageCountNow();                           // (mesaj sayısı; APRS bölümünde tanımlı)                                 // APRS
-enum { CSET_WIFI = 0, CSET_LOCATION, CSET_CALLSIGN, CSET_UNITS, CSET_ROTATION, CSET_TOUCH, CSET_RESET, CSET_ROWS };   // ortak ayarlar
+enum { CSET_WIFI = 0, CSET_LOCATION, CSET_CALLSIGN, CSET_UNITS, CSET_TOUCH, CSET_SOUND, CSET_RESET, CSET_ROWS };   // ortak ayarlar
 enum { MSET_HOST = 0, MSET_USER, MSET_PASS, MSET_ROOT, MSET_CHAN, MSET_POS, MSET_BG, MSET_ROWS };                                         // MESH
 enum { SSET_MINEL = 0, SSET_ALARM, SSET_SATS, SSET_ROWS };                                                // uydular
 enum { DSET_ACCOUNT = 0, DSET_TURKEY, DSET_TG1, DSET_TG2, DSET_TG3, DSET_TG4, DSET_TG5, DSET_ROWS };                            // DMR
@@ -4858,7 +4865,7 @@ static void drawSettingRow(int row) {
     else if (row == MSET_PASS) drawValueRow(row, "PASSWORD", meshPass[0] ? "(set) >" : "(not set) >");
     else if (row == MSET_ROOT) drawValueRow(row, "ROOT TOPIC", meshRoot);
     else if (row == MSET_CHAN) drawValueRow(row, "CHANNEL (SENDING)", meshChan);
-    else if (row == MSET_BG)   drawValueRow(row, "STAY CONNECTED", bgMesh == 2 ? "ALL MODES + SOUND" : bgMesh ? "IN ALL MODES" : "OFF");
+    else if (row == MSET_BG)   drawValueRow(row, "STAY CONNECTED", bgMesh ? "IN ALL MODES" : "OFF");
     else                       drawValueRow(row, "SHARE POSITION", meshPosMode == 0 ? "OFF" : meshPosMode == 1 ? "APPROX. 3 km" : "EXACT");
     return;
   }
@@ -4895,7 +4902,7 @@ static void drawSettingRow(int row) {
       case ASET_BRIGHT:   snprintf(v, sizeof(v), "%d %%", MAP_DIM[mapDimIdx]);                drawValueRow(row, "MAP BRIGHTNESS", v); break;
       case ASET_LABELS:   drawValueRow(row, "CALLSIGN LABELS", aprsLabels ? "ON" : "OFF");    break;
       case ASET_BEACON:   drawValueRow(row, "BEACON", beaconOn ? "ON >" : "OFF >");            break;
-      case ASET_BG:       drawValueRow(row, "STAY CONNECTED", bgAprs == 2 ? "ALL MODES + SOUND" : bgAprs ? "IN ALL MODES" : "OFF"); break;
+      case ASET_BG:       drawValueRow(row, "STAY CONNECTED", bgAprs ? "IN ALL MODES" : "OFF"); break;
       case ASET_CLEARMSG:
         if (aprsConfirmMs[0] && millis() - aprsConfirmMs[0] < 5000) snprintf(v, sizeof(v), "TAP AGAIN TO ERASE");
         else                                                        snprintf(v, sizeof(v), "%d stored", messageCountNow());
@@ -4942,8 +4949,8 @@ static void drawCommonRow(int row) {
     case CSET_LOCATION: snprintf(v, sizeof(v), "%.16s >", homeName);                        drawValueRow(row, "LOCATION", v); break;
     case CSET_CALLSIGN: snprintf(v, sizeof(v), "%s >", cfgCall[0] ? cfgCall : "(not set)"); drawValueRow(row, "CALLSIGN", v); break;
     case CSET_UNITS:    drawValueRow(row, "UNITS", unitPreset() >= 0 ? UNIT_PRESET_NAME[unitPreset()] : "custom");            break;
-    case CSET_ROTATION: snprintf(v, sizeof(v), "%d deg", displayRotation * 90);             drawValueRow(row, "ROTATION", v); break;
     case CSET_TOUCH:    drawValueRow(row, "SCREEN & LED", ">");                              break;
+    case CSET_SOUND:    drawValueRow(row, "SOUND", sndVol == 0 ? "MUTED >" : ">");           break;
     default:            drawValueRow(row, "FACTORY RESET", ">");                             break;
   }
 }
@@ -5335,7 +5342,7 @@ static bool meshActive() { return !wifiSetupActive && (appMode == MODE_MESH || (
 
 static void showScreen(int id);
 // ---------- Ekran uykusu ve LED (HOME > SETTINGS > SCREEN & LED) ----------
-enum { XSET_SLEEP = 0, XSET_STATUS, XSET_MSG, XSET_BRIGHT, XSET_EMG, XSET_TOUCH, XSET_ROWS };
+enum { XSET_SLEEP = 0, XSET_STATUS, XSET_MSG, XSET_BRIGHT, XSET_ROT, XSET_TOUCH, XSET_ROWS };
 
 static void drawScreenLedRow(int row) {
   char v[20];
@@ -5347,7 +5354,7 @@ static void drawScreenLedRow(int row) {
     case XSET_STATUS: drawValueRow(row, "STATUS LED", ledStatus ? "ON" : "OFF");   break;
     case XSET_MSG:    drawValueRow(row, "MESSAGE LED", ledMsg ? "ON" : "OFF");     break;
     case XSET_BRIGHT: drawValueRow(row, "LED BRIGHTNESS", ledBright == 0 ? "LOW" : ledBright == 1 ? "MEDIUM" : "HIGH"); break;
-    case XSET_EMG:    drawValueRow(row, "EMERGENCY ALARM", emgAlarmOn ? "ON" : "OFF"); break;
+    case XSET_ROT:    snprintf(v, sizeof(v), "%d deg", displayRotation * 90); drawValueRow(row, "ROTATION", v); break;
     default:          drawValueRow(row, "TOUCH TEST", ">");                        break;
   }
 }
@@ -5360,7 +5367,7 @@ static void drawScreenLed() {
   lcd.setTextColor(greenDim, TFT_BLACK);
   lcd.drawString("screen off: black (backlight stays on), radar + DMR paused - touch wakes", 240, SET_Y0 + XSET_ROWS * SET_DY + 4);
   lcd.drawString("LED: green/red = running / no WiFi - yellow = APRS, blue = MESH message", 240, SET_Y0 + XSET_ROWS * SET_DY + 18);
-  lcd.drawString("EMERGENCY ALARM: APRS Mic-E emergency packet - red LED, sound, screen on", 240, SET_Y0 + XSET_ROWS * SET_DY + 32);
+  lcd.drawString("ROTATION: turns the picture 90 degrees with every tap", 240, SET_Y0 + XSET_ROWS * SET_DY + 32);
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
 }
 
@@ -5371,7 +5378,6 @@ static void screenLedSave() {
   prefs.putUChar("lds", ledStatus ? 1 : 0);
   prefs.putUChar("ldm", ledMsg ? 1 : 0);
   prefs.putUChar("ldb", ledBright);
-  prefs.putUChar("emg", emgAlarmOn ? 1 : 0);
   prefs.end();
 }
 
@@ -5381,7 +5387,12 @@ static void screenLedTap(int row) {
     case XSET_STATUS: ledStatus = !ledStatus;                     break;
     case XSET_MSG:    ledMsg = !ledMsg;                           break;
     case XSET_BRIGHT: ledBright = (uint8_t)((ledBright + 1) % 3); break;
-    case XSET_EMG:    emgAlarmOn = !emgAlarmOn; if (!emgAlarmOn) emgActive = false; break;
+    case XSET_ROT:                                      // ekran hemen yeni yönde yeniden çizilir
+      displayRotation = (displayRotation + 1) & 3;
+      applyRotation();
+      saveSettings();
+      drawScreenLed();
+      return;
     default:          showScreen(SCR_TOUCH_TEST);                 return;
   }
   screenLedSave();
@@ -5409,7 +5420,7 @@ static void screenWake() {
 
 static void sleepService(uint32_t now) {
   if (SLEEP_MIN[sleepIdx] == 0 || screen == SCR_SLEEP || splitScreen || wifiSetupActive) return;
-  if (screen == SCR_KEYBOARD || screen == SCR_TOUCH_TEST) { lastActivityMs = now; return; }      // yazarken / test ederken kapanmaz
+  if (screen == SCR_KEYBOARD || screen == SCR_TOUCH_TEST || screen == SCR_WEB || screen == SCR_HAM_CWRX) { lastActivityMs = now; return; }      // yazarken / test ederken kapanmaz
   if (now - lastActivityMs >= (uint32_t)SLEEP_MIN[sleepIdx] * 60000UL) screenSleep();
 }
 
@@ -5426,7 +5437,8 @@ static void aprsEmergencyCheck(int index, uint32_t nowMs) {
   uiBadgeKey = -1;
   Serial.printf("APRS ACIL DURUM: %s (Mic-E Emergency)\n", emgCall);
   screenWake();
-  if (audioStart()) { audioBeep(1760, 300); audioBeep(1175, 300); audioBeep(1760, 300); audioBeep(1175, 300); }
+  if (!emgInQuiet && sndQuietNow()) Serial.println("APRS ACIL DURUM: sessiz saat, ses yok");
+  else if (sndBegin()) { audioBeep(1760, 300); audioBeep(1175, 300); audioBeep(1760, 300); audioBeep(1175, 300); }
 }
 
 // Durum LED'i. Okunmamış mesaj: 1,2 saniyede bir kısa yanış (APRS sarı, MESH mavi; ikisi de varsa sırayla).
@@ -5539,10 +5551,11 @@ static void drawWifiList() {
 // 27 DEL, 28 harf/rakam geçişi, 29 boşluk, 30 CANCEL, 31 OK
 const int KB_KEYS = 32;
 enum { KEY_NONE = 0, KEY_SHIFT = -1, KEY_DEL = -2, KEY_MODE = -3, KEY_CANCEL = -4, KEY_OK = -5 };
-enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR };   // klavyenin ne için açıldığı
+enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR, KB_LOG_CALL, KB_LOG_FREQ, KB_LOG_RSTS, KB_LOG_RSTR, KB_LOG_NOTE, KB_PREFIX, KB_MORSE_TEXT };   // klavyenin ne için açıldığı
 
 // ---------- WIFI sayfası: kayıtlı ağlar ----------
 const int WN_ROW_Y0 = 128, WN_ROW_H = 64;
+const int WP_ADD_X = 12, WP_ADD_W = 96, WP_REC_X = 116, WP_REC_W = 152, WP_WEB_X = 276, WP_WEB_W = 96, WP_BACK_X = 380, WP_BACK_W = 88;      // alt düğmeler
 static bool     selHidden = false;                      // klavyeden adı yazılan gizli ağ
 static int      wifiKbBack = SCR_WIFI_LIST;             // şifre klavyesinden vazgeçilince dönülecek sayfa
 static uint32_t wifiForgetMs = 0;                       // FORGET satırına ilk dokunuş
@@ -5613,9 +5626,10 @@ static void drawWifiPage() {
     lcd.drawString(buf, 22, y + 36);
     wifiBars(420, y + 42, rssi);
   }
-  uiButton(12,  WL_BTN_Y, 128, WL_BTN_H, "ADD", false);
-  uiButton(148, WL_BTN_Y, 184, WL_BTN_H, "RECONNECT", false);
-  uiButton(340, WL_BTN_Y, 128, WL_BTN_H, "BACK", false);
+  uiButton(WP_ADD_X,  WL_BTN_Y, WP_ADD_W,  WL_BTN_H, "ADD", false);
+  uiButton(WP_REC_X,  WL_BTN_Y, WP_REC_W,  WL_BTN_H, "RECONNECT", false);
+  uiButton(WP_WEB_X,  WL_BTN_Y, WP_WEB_W,  WL_BTN_H, "WEB", false);
+  uiButton(WP_BACK_X, WL_BTN_Y, WP_BACK_W, WL_BTN_H, "BACK", false);
 }
 
 enum { WNR_CONNECT = 0, WNR_PRIORITY, WNR_SAVER, WNR_LOC, WNR_PASS, WNR_FORGET, WNR_ROWS };
@@ -5726,13 +5740,16 @@ static void wifiReconnect() {
 }
 
 static void wifiPageTap(int x, int y) {
-  if (inRect(x, y, 12, WL_BTN_Y, 128, WL_BTN_H)) {              // ADD: tarama listesi
+  if (inRect(x, y, WP_ADD_X, WL_BTN_Y, WP_ADD_W, WL_BTN_H)) {   // ADD: tarama listesi
     wifiScan();
     wifiKbBack = SCR_WIFI_LIST;
     showScreen(SCR_WIFI_LIST);
-  } else if (inRect(x, y, 148, WL_BTN_Y, 184, WL_BTN_H)) {
+  } else if (inRect(x, y, WP_REC_X, WL_BTN_Y, WP_REC_W, WL_BTN_H)) {
     wifiReconnect();
-  } else if (inRect(x, y, 340, WL_BTN_Y, 128, WL_BTN_H)) {
+  } else if (inRect(x, y, WP_WEB_X, WL_BTN_Y, WP_WEB_W, WL_BTN_H)) {      // WEB: yönetim paneli (yalnızca o sayfa açıkken çalışır)
+    webStart();
+    showScreen(SCR_WEB);
+  } else if (inRect(x, y, WP_BACK_X, WL_BTN_Y, WP_BACK_W, WL_BTN_H)) {
     leaveWifiSetup();
   } else {
     for (int i = 0; i < wifiNetCount; i++) {
@@ -7390,10 +7407,10 @@ static void composeMessage(const char* to) {
 // bu kart için yayımladığı destek paketinden (esp-bsp) ve es8311 sürücüsünden alındı.
 #define I2C_ADDR_ES8311 0x18
 #define EXP_PA_CTRL     0x01              // TCA9554 IO0: yükselteci açar
-const int PIN_I2S_MCLK = 5, PIN_I2S_BCLK = 16, PIN_I2S_WS = 7, PIN_I2S_DOUT = 6;
+const int PIN_I2S_MCLK = 5, PIN_I2S_BCLK = 16, PIN_I2S_WS = 7, PIN_I2S_DOUT = 6, PIN_I2S_DIN = 15;      // DIN: ES7210 (mikrofon)
 const int AUDIO_RATE = 16000;             // örnek/saniye; kodeğin ana saati bunun 256 katı
 
-static i2s_chan_handle_t audioTx = nullptr;
+static i2s_chan_handle_t audioTx = nullptr, audioRx = nullptr;
 static bool audioTried = false, audioReady = false;
 static char audioStatus[28] = "";
 
@@ -7432,15 +7449,17 @@ static bool audioInit() {
       .bclk = (gpio_num_t)PIN_I2S_BCLK,
       .ws   = (gpio_num_t)PIN_I2S_WS,
       .dout = (gpio_num_t)PIN_I2S_DOUT,
-      .din  = I2S_GPIO_UNUSED,
+      .din  = (gpio_num_t)PIN_I2S_DIN,
       .invert_flags = { .mclk_inv = false, .bclk_inv = false, .ws_inv = false },
     },
   };
-  if (i2s_new_channel(&chan, &audioTx, nullptr) != ESP_OK || i2s_channel_init_std_mode(audioTx, &cfg) != ESP_OK ||
+  if (i2s_new_channel(&chan, &audioTx, &audioRx) != ESP_OK || i2s_channel_init_std_mode(audioTx, &cfg) != ESP_OK ||
       i2s_channel_enable(audioTx) != ESP_OK) {
     snprintf(audioStatus, sizeof(audioStatus), "I2S ERROR");
     return false;
   }
+  // Giriş kanalı aynı saatleri kullanır; mikrofon istenince açılır (micInit). Kurulamazsa hoparlör yine çalışır.
+  if (audioRx != nullptr && i2s_channel_init_std_mode(audioRx, &cfg) != ESP_OK) audioRx = nullptr;
   delay(20);
 
   // ES8311: Espressif sürücüsünün 16 kHz / 16 bit / saat MCLK ucundan ayarı
@@ -7517,9 +7536,110 @@ static bool audioTaskStep() {
   return true;
 }
 
+// ---- Mikrofon (ES7210, kart üzerindeki iki mikrofondan birincisi) ----
+// Ses görevi 20 ms'lik parçalar okur; her 4 ms'lik bölüm için 350-1150 Hz arasındaki tonun genliğini
+// ve sesin ne kadarının o ton olduğunu hesaplayıp küçük bir halkaya yazar. Mors çözücü bunu ana döngüde okur.
+// Ayar sırası Espressif'in es7210 sürücüsünden (16 kHz, 16 bit, saat MCLK ucundan 256 x).
+const int      MIC_BLOCK = 64;                          // örnek: 4 ms
+const int      MIC_FREQS = 5;
+const uint32_t MIC_RING = 512;                          // bölüm: yaklaşık 2 saniye (2'nin kuvveti)
+const int      MIC_GAINS = 4;
+static const uint8_t MIC_GAIN_REG[MIC_GAINS] = {6, 8, 10, 13};          // 18, 24, 30, 36 dB
+static const uint8_t MIC_GAIN_DB[MIC_GAINS] = {18, 24, 30, 36};
+static volatile bool     micOn = false;
+static bool              micTried = false, micReady = false;
+static uint8_t           micAddr = 0, micGainIdx = 2;   // NVS: mgain
+static char              micStatus[36] = "";
+static uint16_t          micRing[MIC_RING];             // bit 15: saf ton, 0-14: genlik
+static volatile uint32_t micHead = 0;
+static uint32_t          micTail = 0;
+
+static void micWrite(uint8_t reg, uint8_t val) {
+  Wire.beginTransmission(micAddr);
+  Wire.write(reg);
+  Wire.write(val);
+  Wire.endTransmission();
+}
+
+static void micSetGain() {
+  if (!micReady) return;
+  for (uint8_t reg = 0x43; reg <= 0x46; reg++) micWrite(reg, (uint8_t)(MIC_GAIN_REG[micGainIdx] | 0x10));
+}
+
+// Örnekleri 4 ms'lik bölümlere ayırır; her bölüm için beş frekansta Goertzel, en güçlüsü alınır
+static void micProcess(const int16_t* s, int n) {
+  static const float COEF[MIC_FREQS] = {1.9689f, 1.9447f, 1.9139f, 1.8763f, 1.8322f};      // 2 cos(2 pi f / 16000): 450, 600, 750, 900, 1050 Hz
+  static float s1[MIC_FREQS], s2[MIC_FREQS], energy = 0, dc = 0;
+  static int count = 0;
+  for (int i = 0; i < n; i++) {
+    dc += ((float)s[i] - dc) * (1.0f / 256.0f);
+    const float x = (float)s[i] - dc;
+    energy += x * x;
+    for (int k = 0; k < MIC_FREQS; k++) { const float s0 = x + COEF[k] * s1[k] - s2[k]; s2[k] = s1[k]; s1[k] = s0; }
+    if (++count < MIC_BLOCK) continue;
+    float best = 0;
+    for (int k = 0; k < MIC_FREQS; k++) {
+      const float pw = s1[k] * s1[k] + s2[k] * s2[k] - COEF[k] * s1[k] * s2[k];
+      if (pw > best) best = pw;
+      s1[k] = s2[k] = 0;
+    }
+    const float amp = 2.0f * sqrtf(best < 0 ? 0 : best) / MIC_BLOCK;               // tonun genliği (örnek birimi)
+    const bool pure = energy > 1.0f && (amp * amp * 0.5f) > 0.30f * (energy / MIC_BLOCK);    // sesin en az %30'u o ton
+    micRing[micHead & (MIC_RING - 1)] = (uint16_t)((amp > 32767.0f ? 32767 : (int)amp) | (pure ? 0x8000 : 0));
+    micHead = micHead + 1;
+    energy = 0;
+    count = 0;
+  }
+}
+
+// Mikrofonu ilk kullanımda kurar. Başarısızsa micStatus nedenini söyler.
+static bool micInit() {
+  if (micTried) return micReady;
+  micTried = true;
+  if (!audioStart() || audioRx == nullptr) { snprintf(micStatus, sizeof(micStatus), "NO SOUND INPUT (I2S)"); return false; }
+  micAddr = i2cProbe(0x41) ? 0x41 : i2cProbe(0x40) ? 0x40 : 0;
+  if (micAddr == 0) { snprintf(micStatus, sizeof(micStatus), "MICROPHONE CHIP NOT FOUND"); return false; }
+  micWrite(0x00, 0xFF);                                 // sıfırla
+  micWrite(0x00, 0x32);
+  micWrite(0x09, 0x30);                                 // açılış süreleri
+  micWrite(0x0A, 0x30);
+  micWrite(0x23, 0x2A);                                 // yüksek geçiren süzgeçler
+  micWrite(0x22, 0x0A);
+  micWrite(0x21, 0x2A);
+  micWrite(0x20, 0x0A);
+  micWrite(0x11, 0x60);                                 // I2S, 16 bit
+  micWrite(0x12, 0x00);                                 // TDM kapalı: ADC1 sol, ADC2 sağ kanal
+  micWrite(0x40, 0xC3);                                 // analog besleme
+  micWrite(0x41, 0x70);                                 // mikrofon ön gerilimi 2,87 V
+  micWrite(0x42, 0x70);
+  for (uint8_t reg = 0x43; reg <= 0x46; reg++) micWrite(reg, (uint8_t)(MIC_GAIN_REG[micGainIdx] | 0x10));
+  for (uint8_t reg = 0x47; reg <= 0x4A; reg++) micWrite(reg, 0x08);
+  micWrite(0x07, 0x20);                                 // 16 kHz, MCLK 4,096 MHz: OSR, bölücü + çiftleyici + DLL, LRCK
+  micWrite(0x02, 0xC1);
+  micWrite(0x04, 0x01);
+  micWrite(0x05, 0x00);
+  micWrite(0x06, 0x04);
+  micWrite(0x4B, 0x0F);                                 // mikrofon, ADC ve yükselteç beslemeleri
+  micWrite(0x4C, 0x0F);
+  micWrite(0x00, 0x71);                                 // çalıştır
+  micWrite(0x00, 0x41);
+  if (i2s_channel_enable(audioRx) != ESP_OK) { snprintf(micStatus, sizeof(micStatus), "SOUND INPUT ERROR (I2S)"); return false; }
+  micReady = true;
+  snprintf(micStatus, sizeof(micStatus), "microphone ready");
+  Serial.printf("Mikrofon: ES7210 (0x%02X) kuruldu, kazanc %d dB\n", micAddr, (int)MIC_GAIN_DB[micGainIdx]);
+  return true;
+}
+
 static void audioTask(void*) {
+  static int16_t in[320];                               // 20 ms
   for (;;) {
-    if (!audioTaskStep()) vTaskDelay(pdMS_TO_TICKS(10));
+    bool busy = audioTaskStep();
+    if (micOn && audioRx != nullptr) {                  // (okuma 20 ms'de dolar: görevi o tempoda tutar)
+      size_t got = 0;
+      i2s_channel_read(audioRx, in, sizeof(in), &got, pdMS_TO_TICKS(60));
+      if (got >= 2) { micProcess(in, (int)(got / 2)); busy = true; }
+    }
+    if (!busy) vTaskDelay(pdMS_TO_TICKS(10));
   }
 }
 
@@ -7589,6 +7709,121 @@ static bool     dmrFirstEvent = false;                  // bu bağlantıda ilk k
 static int      dmrEditIdx = 0;                         // klavyeyle düzenlenen grup satırı
 static bool     dmrListen = false;                      // LISTEN açık: ses bağlantısı kullanılır
 static char     dmrNote[32] = "";                       // ekranda gösterilecek uyarı (ör. sunucu reddetti)
+
+// ---------- Sesler (HOME > SETTINGS > SOUND) ----------
+// Ses düzeyi DMR dinlemesinden ayrıdır (o kendi sayfasındaki -/+ ile ayarlanır). Sessiz saatlerde mesaj
+// sesleri ve dokunma sesi çalmaz; kurulu uydu uyarısı çalar; acil durum alarmı kendi ayarına bakar.
+enum { NSET_VOL = 0, NSET_APRS, NSET_MESH, NSET_SAT, NSET_EMG, NSET_CLICK, NSET_QUIET, NSET_ROWS };
+static const uint8_t QH_FROM[4] = {0, 22, 23, 0}, QH_TO[4] = {0, 7, 7, 8};
+static const char* const QH_NAME[4] = {"OFF", "22:00 - 07:00", "23:00 - 07:00", "00:00 - 08:00"};
+static const char* const SND_TONE_NAME[4] = {"OFF", "DOUBLE", "SINGLE", "TRIPLE"};
+
+static bool sndQuietAt(int hour) {
+  if (sndQuiet == 0) return false;
+  const int from = QH_FROM[sndQuiet], to = QH_TO[sndQuiet];
+  return from < to ? (hour >= from && hour < to) : (hour >= from || hour < to);
+}
+
+// Şu an sessiz saat mi? Saat henüz alınmadıysa (internet yok) sessiz saat uygulanmaz.
+static bool sndQuietNow() {
+  if (sndQuiet == 0) return false;
+  const time_t t = time(nullptr);
+  struct tm tmv;
+  if (t < 1700000000 || !localtime_r(&t, &tmv)) return false;
+  return sndQuietAt(tmv.tm_hour);
+}
+
+// Uyarı sesi çalmadan önce: ses yolunu açar, ses düzeyini yazar. Sessizdeyse false döner.
+static bool sndBegin() {
+  if (sndVol == 0) return false;
+  const bool dmrBusy = dmrListen && appMode == MODE_DMR && screen != SCR_SLEEP;      // konuşma sesi sürüyor: düzeyine dokunma
+  if (!audioStart()) return false;
+  if (!dmrBusy) es8311Write(0x32, DMR_VOL[sndVol - 1]);
+  return true;
+}
+
+static void sndTone(int tone) {
+  if (tone == 1)      { audioBeep(1319, 90); audioBeep(1760, 130); }
+  else if (tone == 2) { audioBeep(988, 260); }
+  else if (tone == 3) { audioBeep(1047, 80); audioBeep(1319, 80); audioBeep(1568, 110); }
+}
+
+// Yeni mesaj sesi (badgeService'ten)
+static void sndMessage(bool mesh) {
+  const int tone = mesh ? sndMesh : sndAprs;
+  if (tone == 0 || sndVol == 0 || sndQuietNow()) return;
+  Serial.printf("Mesaj uyarisi: yeni mesaj, sesli uyari (%s, ton %d)\n", mesh ? "MESH" : "APRS", tone);
+  if (sndBegin()) sndTone(tone);
+}
+
+// Dokunma sesi: 10 ms'lik kısa bir tık
+static void sndKeyClick() {
+  if (!sndClick || sndVol == 0 || (dmrListen && appMode == MODE_DMR) || screen == SCR_HAM_CWRX || sndQuietNow()) return;
+  if (!sndBegin()) return;
+  int16_t chunk[160];
+  for (int i = 0; i < 160; i++) {
+    const float env = i < 8 ? i / 8.0f : (160 - i) / 152.0f;
+    chunk[i] = (int16_t)(sinf(2.0f * (float)M_PI * 2000.0f * i / AUDIO_RATE) * 5000.0f * env * env);
+  }
+  audioPush(chunk, 160);
+}
+
+static void sndSave() {
+  Preferences prefs;
+  prefs.begin("airradar", false);
+  prefs.putUChar("svol", sndVol);
+  prefs.putUChar("sapr", sndAprs);
+  prefs.putUChar("smsh", sndMesh);
+  prefs.putUChar("ssat", sndSat ? 1 : 0);
+  prefs.putUChar("sclk", sndClick ? 1 : 0);
+  prefs.putUChar("sqh", sndQuiet);
+  prefs.putUChar("emg", !emgAlarmOn ? 0 : emgInQuiet ? 2 : 1);
+  prefs.end();
+}
+
+static void drawSoundRow(int row) {
+  char v[20];
+  switch (row) {
+    case NSET_VOL:
+      if (sndVol == 0) snprintf(v, sizeof(v), "MUTED"); else snprintf(v, sizeof(v), "%d / 6", (int)sndVol);
+      drawValueRow(row, "VOLUME", v);
+      break;
+    case NSET_APRS:  drawValueRow(row, "APRS MESSAGE", SND_TONE_NAME[sndAprs]);  break;
+    case NSET_MESH:  drawValueRow(row, "MESH MESSAGE", SND_TONE_NAME[sndMesh]);  break;
+    case NSET_SAT:   drawValueRow(row, "SATELLITE ALARM", sndSat ? "ON" : "OFF"); break;
+    case NSET_EMG:   drawValueRow(row, "EMERGENCY ALARM", !emgAlarmOn ? "OFF" : emgInQuiet ? "ON + QUIET HRS" : "ON"); break;
+    case NSET_CLICK: drawValueRow(row, "KEY CLICK", sndClick ? "ON" : "OFF");    break;
+    default:         drawValueRow(row, "QUIET HOURS", QH_NAME[sndQuiet]);        break;
+  }
+}
+
+static void drawSound() {
+  uiTitle("SOUND");
+  for (int i = 0; i < NSET_ROWS; i++) drawSoundRow(i);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+}
+
+// Satıra dokunma: değeri değiştirir ve yeni sesi bir kez çalar (sessiz saatte de: kullanıcı kendisi istedi)
+static void soundTap(int row) {
+  switch (row) {
+    case NSET_VOL:
+      sndVol = (uint8_t)((sndVol + 1) % 7);
+      if (sndBegin()) audioBeep(1319, 120);
+      break;
+    case NSET_APRS:  sndAprs = (uint8_t)((sndAprs + 1) % 4); if (sndAprs && sndBegin()) sndTone(sndAprs); break;
+    case NSET_MESH:  sndMesh = (uint8_t)((sndMesh + 1) % 4); if (sndMesh && sndBegin()) sndTone(sndMesh); break;
+    case NSET_SAT:   sndSat = !sndSat; if (sndSat && sndBegin()) audioBeep(1175, 120); break;
+    case NSET_EMG:
+      if (!emgAlarmOn)      { emgAlarmOn = true; emgInQuiet = false; }
+      else if (!emgInQuiet) { emgInQuiet = true; }
+      else                  { emgAlarmOn = false; emgInQuiet = false; emgActive = false; }
+      break;
+    case NSET_CLICK: sndClick = !sndClick; break;
+    default:         sndQuiet = (uint8_t)((sndQuiet + 1) % 4); break;
+  }
+  sndSave();
+  drawSoundRow(row);
+}
 static bool     dmrButtonsDirty = false;
 // Bu konuşma grubu izleniyor mu: 286 ile başlayanlar (Türkiye) ya da listedekiler
 static bool dmrWanted(uint32_t tg) {
@@ -7932,6 +8167,7 @@ static void otService(uint32_t now) {
     return;
   }
   if (otState == OT_OFF) {                              // başlat: adresi çöz, girişe başla
+    if (audioReady) es8311Write(0x32, DMR_VOL[dmrVolIdx]);
     if (!WiFi.hostByName(dmrMaster, otAddr)) {
       snprintf(dmrNote, sizeof(dmrNote), "MASTER ADDRESS NOT FOUND");
       dmrListen = false;
@@ -8366,13 +8602,13 @@ static void satAlarmService(uint32_t unix) {
     if (satAlarmAos[i] == 0) continue;
     const uint32_t lead = (uint32_t)SAT_ALARM_MIN[satAlarmIdx] * 60UL;
     if (unix >= satAlarmAos[i]) {                       // doğuş anı: uzun tek ses
-      if (unix < satAlarmAos[i] + 60 && audioStart()) { audioBeep(1175, 250); audioBeep(1568, 500); }
+      if (unix < satAlarmAos[i] + 60 && sndSat && sndBegin()) { audioBeep(1175, 250); audioBeep(1568, 500); }
       Serial.printf("Uydu uyarisi: %s dogdu\n", SAT_LIST[satAlarmSat[i]].name);
       screenWake();
       satAlarmAos[i] = 0;
     } else if (satAlarmStage[i] == 0 && unix + lead >= satAlarmAos[i]) {      // ön uyarı: üç kısa ses
       satAlarmStage[i] = 1;
-      if (audioStart()) { audioBeep(880, 160); audioBeep(1175, 160); audioBeep(880, 160); }
+      if (sndSat && sndBegin()) { audioBeep(880, 160); audioBeep(1175, 160); audioBeep(880, 160); }
       Serial.printf("Uydu uyarisi: %s %lu sn sonra doguyor\n", SAT_LIST[satAlarmSat[i]].name, (unsigned long)(satAlarmAos[i] - unix));
       screenWake();
     }
@@ -9136,7 +9372,7 @@ static void satTap(int x, int y) {
         showScreen(SCR_SAT_DOPPLER);
       } else if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) {
         if (unix < satSelPass.aos) {
-          if (satAlarmToggle(satSelSat, satSelPass.aos) && audioStart()) audioBeep(1175, 120);    // kuruldu: hoparlör duyulsun
+          if (satAlarmToggle(satSelSat, satSelPass.aos) && sndSat && sndBegin()) audioBeep(1175, 120);    // kuruldu: hoparlör duyulsun
           drawSatAlarmButton();
         }
       } else if (y < 290 && x < 244) {
@@ -9378,43 +9614,104 @@ static void greatCircle(double lat1, double lon1, double lat2, double lon2, doub
 }
 
 // ----- Menü -----
-const int HAM_ITEMS = 6;
-const int HAM_X = 60, HAM_W = 360, HAM_H = 50, HAM_Y0 = 52, HAM_DY = 58;
-const int TOOL_ITEMS = 5;
+const int HAM_ITEMS = 6;                  // (saat HOME ekranındadır)
+const int HAM_COLS = 3, HAM_X0 = 13, HAM_W = 146, HAM_DX = 154, HAM_Y0 = 50, HAM_H = 165, HAM_DY = 173;
+const int TOOL_ITEMS = 7, TOOL_X = 60, TOOL_W = 360, TOOL_H = 44, TOOL_Y0 = 52, TOOL_DY = 50;
+static int hamTileX(int i) { return HAM_X0 + (i % HAM_COLS) * HAM_DX; }
+static int hamTileY(int i) { return HAM_Y0 + (i / HAM_COLS) * HAM_DY; }
+
+// Kutuların simgeleri; (cx, cy) simgenin ortası
+static void drawHamIcon(int item, int cx, int cy, uint16_t c) {
+  switch (item) {
+    case 0:                                             // saat
+      lcd.drawCircle(cx, cy, 18, c);
+      lcd.drawCircle(cx, cy, 17, c);
+      lcd.drawLine(cx, cy, cx, cy - 12, c);
+      lcd.drawLine(cx, cy, cx + 9, cy + 5, c);
+      lcd.fillCircle(cx, cy, 2, c);
+      break;
+    case 1:                                             // işaret vericisi: nokta ve yayılan halkalar
+      lcd.fillCircle(cx, cy, 4, c);
+      lcd.drawCircle(cx, cy, 10, c);
+      lcd.drawCircle(cx, cy, 17, c);
+      break;
+    case 2: {                                           // bant planı: çubuklar
+      static const int8_t BAR[6] = {8, 20, 14, 28, 10, 22};
+      lcd.drawFastHLine(cx - 19, cy + 16, 38, c);
+      for (int k = 0; k < 6; k++) lcd.fillRect(cx - 17 + k * 6, cy + 15 - BAR[k], 4, BAR[k], c);
+      break;
+    }
+    case 3:                                             // röle: anten direği ve dalgalar
+      lcd.drawLine(cx, cy - 6, cx - 9, cy + 18, c);
+      lcd.drawLine(cx, cy - 6, cx + 9, cy + 18, c);
+      lcd.drawFastHLine(cx - 4, cy + 4, 9, c);
+      lcd.drawFastHLine(cx - 7, cy + 12, 15, c);
+      lcd.fillCircle(cx, cy - 7, 3, c);
+      lcd.drawArc(cx, cy - 7, 9, 8, 300, 60, c);
+      lcd.drawArc(cx, cy - 7, 9, 8, 120, 240, c);
+      lcd.drawArc(cx, cy - 7, 15, 14, 310, 50, c);
+      lcd.drawArc(cx, cy - 7, 15, 14, 130, 230, c);
+      break;
+    case 4:                                             // yayılım: güneş
+      lcd.fillCircle(cx, cy, 8, c);
+      for (int k = 0; k < 8; k++) {
+        const float a = k * (float)M_PI / 4.0f;
+        lcd.drawLine(cx + (int)lroundf(cosf(a) * 12), cy + (int)lroundf(sinf(a) * 12), cx + (int)lroundf(cosf(a) * 18), cy + (int)lroundf(sinf(a) * 18), c);
+      }
+      break;
+    case 6:                                             // defter: açık kitap
+      lcd.drawRect(cx - 19, cy - 14, 19, 28, c);
+      lcd.drawRect(cx, cy - 14, 19, 28, c);
+      for (int k = 0; k < 4; k++) {
+        lcd.drawFastHLine(cx - 15, cy - 8 + k * 6, 11, c);
+        lcd.drawFastHLine(cx + 4, cy - 8 + k * 6, 11, c);
+      }
+      break;
+    default:                                            // araçlar: hesap makinesi
+      lcd.drawRoundRect(cx - 14, cy - 19, 28, 38, 3, c);
+      lcd.fillRect(cx - 10, cy - 15, 20, 8, c);
+      for (int r = 0; r < 3; r++)
+        for (int k = 0; k < 3; k++) lcd.fillRect(cx - 10 + k * 8, cy - 3 + r * 7, 4, 4, c);
+      break;
+  }
+}
 
 static void drawHam() {
-  static const char* const NAMES[HAM_ITEMS] = {"STATION CLOCK", "BEACONS", "BAND PLAN", "REPEATERS", "PROPAGATION", "TOOLS"};
-  static const char* const HINTS[HAM_ITEMS] = {"UTC, locator, sunrise and sunset, day/night map", "NCDXF/IARU beacons: who is transmitting now", "Turkey 144-146 and 430-440 MHz", "Turkey: nearest first, map, frequencies and tones", "solar flux, K index, solar wind (NOAA)", "grid and bearing, antenna and RF calculator, reference cards"};
+  static const char* const NAMES[HAM_ITEMS] = {"BEACONS", "BAND PLAN", "REPEATERS", "PROPAGATION", "TOOLS", "LOGBOOK"};
+  static const char* const HINT1[HAM_ITEMS] = {"NCDXF / IARU beacons:", "Turkey 144-146 MHz", "Turkey: nearest first,", "solar flux, K index,", "grid and bearing,", "your contacts (QSOs),"};
+  static const char* const HINT2[HAM_ITEMS] = {"who is on the air now", "and 430-440 MHz", "map, tones and shift", "solar wind (NOAA)", "calculator, references", "ADIF from the web page"};
   uiTitle("HAM RADIO");
   for (int i = 0; i < HAM_ITEMS; i++) {
-    const int y = HAM_Y0 + i * HAM_DY;
-    uiButton(HAM_X, y, HAM_W, HAM_H, "", false);
+    const int x = hamTileX(i), y = hamTileY(i);
+    lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenBright);
+    drawHamIcon(i + 1, x + HAM_W / 2, y + 44, greenBright);       // (simge 0: saat, HOME'da kullanılır)
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(greenBright, TFT_BLACK);
-    lcd.drawString(NAMES[i], 240, y + 17);
+    lcd.drawString(NAMES[i], x + HAM_W / 2, y + 92);
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
-    lcd.drawString(HINTS[i], 240, y + 38);
+    lcd.drawString(HINT1[i], x + HAM_W / 2, y + 120);
+    lcd.drawString(HINT2[i], x + HAM_W / 2, y + 136);
   }
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "HOME", false);
 }
 
 // ----- TOOLS: çevrimdışı hesaplayıcılar ve başvuru kartları -----
 static void drawHamTools() {
-  static const char* const NAMES[TOOL_ITEMS] = {"GRID & BEARING", "ANTENNA & RF CALCULATOR", "PHONETIC ALPHABET", "Q CODES", "RST REPORT"};
-  static const char* const HINTS[TOOL_ITEMS] = {"distance and direction to a locator, short and long path", "antenna lengths, watts to dBm, SWR to return loss", "ITU / NATO spelling alphabet", "the common Q codes", "readability, strength, tone"};
+  static const char* const NAMES[TOOL_ITEMS] = {"GRID & BEARING", "ANTENNA & RF CALCULATOR", "PHONETIC ALPHABET", "Q CODES", "RST REPORT", "PREFIX LOOKUP", "MORSE"};
+  static const char* const HINTS[TOOL_ITEMS] = {"distance and direction to a locator, short and long path", "antenna lengths, watts to dBm, SWR to return loss", "ITU / NATO spelling alphabet", "the common Q codes", "readability, strength, tone", "which country a callsign belongs to", "trainer, encoder (speaker) and decoder (microphone)"};
   uiTitle("HAM TOOLS");
   for (int i = 0; i < TOOL_ITEMS; i++) {
-    const int y = HAM_Y0 + i * HAM_DY;
-    uiButton(HAM_X, y, HAM_W, HAM_H, "", false);
+    const int y = TOOL_Y0 + i * TOOL_DY;
+    uiButton(TOOL_X, y, TOOL_W, TOOL_H, "", false);
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(greenBright, TFT_BLACK);
-    lcd.drawString(NAMES[i], 240, y + 17);
+    lcd.drawString(NAMES[i], 240, y + 15);
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
-    lcd.drawString(HINTS[i], 240, y + 38);
+    lcd.drawString(HINTS[i], 240, y + 34);
   }
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
 }
@@ -10082,25 +10379,1011 @@ static void drawBandSeg() {
   uiButton(SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H, ">", false);
 }
 
+// ---------- TOOLS: PREFIX LOOKUP (çağrı işaretinden ülke) ----------
+// ITU'nun uluslararası çağrı işareti dizileri. Önce amatörlerin ayrı saydığı bazı bölgeler (daha özel olan
+// önce gelir), sonra ülke blokları. Kısa uçlar doldurulur: "TA".."TC" = TA0..TCZ.
+struct PfxRow { const char* from; const char* to; const char* name; };
+static const PfxRow PFX[] = {
+  // --- özel bölgeler
+  {"1A", "1A", "Sov. Mil. Order of Malta (unofficial)"}, {"1B", "1B", "Northern Cyprus (unofficial)"},
+  {"GD", "GD", "Isle of Man"}, {"GI", "GI", "Northern Ireland"}, {"GJ", "GJ", "Jersey"}, {"GM", "GM", "Scotland"}, {"GU", "GU", "Guernsey"}, {"GW", "GW", "Wales"},
+  {"MD", "MD", "Isle of Man"}, {"MI", "MI", "Northern Ireland"}, {"MJ", "MJ", "Jersey"}, {"MM", "MM", "Scotland"}, {"MU", "MU", "Guernsey"}, {"MW", "MW", "Wales"},
+  {"EA6", "EA6", "Balearic Islands (Spain)"}, {"EA8", "EA8", "Canary Islands (Spain)"}, {"EA9", "EA9", "Ceuta and Melilla (Spain)"},
+  {"CT3", "CT3", "Madeira (Portugal)"}, {"CU", "CU", "Azores (Portugal)"}, {"IS0", "IS0", "Sardinia (Italy)"}, {"TK", "TK", "Corsica (France)"},
+  {"OH0", "OH0", "Aland Islands (Finland)"}, {"OX", "OX", "Greenland"}, {"OY", "OY", "Faroe Islands"}, {"JW", "JW", "Svalbard (Norway)"}, {"JX", "JX", "Jan Mayen (Norway)"},
+  {"SV5", "SV5", "Dodecanese (Greece)"}, {"SV9", "SV9", "Crete (Greece)"}, {"HB0", "HB0", "Liechtenstein"}, {"ZB", "ZB", "Gibraltar"}, {"ZC4", "ZC4", "UK bases on Cyprus"},
+  {"KH6", "KH6", "Hawaii (USA)"}, {"KL", "KL", "Alaska (USA)"}, {"KP4", "KP4", "Puerto Rico"}, {"KP2", "KP2", "US Virgin Islands"}, {"KH2", "KH2", "Guam"}, {"KG4", "KG4", "Guantanamo Bay"},
+  {"AH6", "AH6", "Hawaii (USA)"}, {"NH6", "NH6", "Hawaii (USA)"}, {"WH6", "WH6", "Hawaii (USA)"}, {"AL", "AL", "Alaska (USA)"}, {"NL", "NL", "Alaska (USA)"}, {"WL", "WL", "Alaska (USA)"},
+  {"NP4", "NP4", "Puerto Rico"}, {"WP4", "WP4", "Puerto Rico"},
+  {"FG", "FG", "Guadeloupe"}, {"FH", "FH", "Mayotte"}, {"FK", "FK", "New Caledonia"}, {"FM", "FM", "Martinique"}, {"FO", "FO", "French Polynesia"}, {"FP", "FP", "St Pierre and Miquelon"},
+  {"FR", "FR", "Reunion"}, {"FS", "FS", "Saint Martin"}, {"FW", "FW", "Wallis and Futuna"}, {"FY", "FY", "French Guiana"},
+  {"PJ2", "PJ2", "Curacao"}, {"PJ4", "PJ4", "Bonaire"}, {"PJ7", "PJ7", "Sint Maarten"}, {"VP8", "VP8", "Falkland Islands"}, {"VP9", "VP9", "Bermuda"}, {"ZD7", "ZD7", "St Helena"}, {"ZD8", "ZD8", "Ascension Island"}, {"ZF", "ZF", "Cayman Islands"},
+  {"UA0", "UA0", "Russia (Asiatic)"}, {"UA8", "UA9", "Russia (Asiatic)"}, {"RA0", "RA0", "Russia (Asiatic)"}, {"RA8", "RA9", "Russia (Asiatic)"}, {"R0", "R0", "Russia (Asiatic)"}, {"R8", "R9", "Russia (Asiatic)"},
+  {"BM", "BQ", "Taiwan"}, {"BU", "BX", "Taiwan"}, {"JD1", "JD1", "Ogasawara / Minami Torishima (Japan)"}, {"9M6", "9M6", "East Malaysia"}, {"9M8", "9M8", "East Malaysia"},
+  {"3D0", "3D9", "Fiji"}, {"3DA", "3DM", "Eswatini"}, {"3DN", "3DZ", "Fiji"}, {"SSA", "SSM", "Egypt"}, {"SSN", "STZ", "Sudan"},
+  // --- ITU blokları
+  {"AA", "AL", "United States"}, {"AM", "AO", "Spain"}, {"AP", "AS", "Pakistan"}, {"AT", "AW", "India"}, {"AX", "AX", "Australia"}, {"AY", "AZ", "Argentina"},
+  {"A2", "A2", "Botswana"}, {"A3", "A3", "Tonga"}, {"A4", "A4", "Oman"}, {"A5", "A5", "Bhutan"}, {"A6", "A6", "United Arab Emirates"}, {"A7", "A7", "Qatar"}, {"A8", "A8", "Liberia"}, {"A9", "A9", "Bahrain"},
+  {"B", "B", "China"},
+  {"CA", "CE", "Chile"}, {"CF", "CK", "Canada"}, {"CL", "CM", "Cuba"}, {"CN", "CN", "Morocco"}, {"CO", "CO", "Cuba"}, {"CP", "CP", "Bolivia"}, {"CQ", "CU", "Portugal"}, {"CV", "CX", "Uruguay"}, {"CY", "CZ", "Canada"},
+  {"C2", "C2", "Nauru"}, {"C3", "C3", "Andorra"}, {"C4", "C4", "Cyprus"}, {"C5", "C5", "Gambia"}, {"C6", "C6", "Bahamas"}, {"C8", "C9", "Mozambique"},
+  {"DA", "DR", "Germany"}, {"DS", "DT", "South Korea"}, {"DU", "DZ", "Philippines"}, {"D2", "D3", "Angola"}, {"D4", "D4", "Cape Verde"}, {"D5", "D5", "Liberia"}, {"D6", "D6", "Comoros"}, {"D7", "D9", "South Korea"},
+  {"EA", "EH", "Spain"}, {"EI", "EJ", "Ireland"}, {"EK", "EK", "Armenia"}, {"EL", "EL", "Liberia"}, {"EM", "EO", "Ukraine"}, {"EP", "EQ", "Iran"}, {"ER", "ER", "Moldova"}, {"ES", "ES", "Estonia"}, {"ET", "ET", "Ethiopia"},
+  {"EU", "EW", "Belarus"}, {"EX", "EX", "Kyrgyzstan"}, {"EY", "EY", "Tajikistan"}, {"EZ", "EZ", "Turkmenistan"}, {"E2", "E2", "Thailand"}, {"E3", "E3", "Eritrea"}, {"E4", "E4", "Palestine"}, {"E5", "E5", "Cook Islands"}, {"E6", "E6", "Niue"}, {"E7", "E7", "Bosnia and Herzegovina"},
+  {"F", "F", "France"}, {"G", "G", "England (United Kingdom)"},
+  {"HA", "HA", "Hungary"}, {"HB", "HB", "Switzerland"}, {"HC", "HD", "Ecuador"}, {"HE", "HE", "Switzerland"}, {"HF", "HF", "Poland"}, {"HG", "HG", "Hungary"}, {"HH", "HH", "Haiti"}, {"HI", "HI", "Dominican Republic"},
+  {"HJ", "HK", "Colombia"}, {"HL", "HL", "South Korea"}, {"HM", "HM", "North Korea"}, {"HN", "HN", "Iraq"}, {"HO", "HP", "Panama"}, {"HQ", "HR", "Honduras"}, {"HS", "HS", "Thailand"}, {"HT", "HT", "Nicaragua"},
+  {"HU", "HU", "El Salvador"}, {"HV", "HV", "Vatican City"}, {"HW", "HY", "France"}, {"HZ", "HZ", "Saudi Arabia"}, {"H2", "H2", "Cyprus"}, {"H3", "H3", "Panama"}, {"H4", "H4", "Solomon Islands"}, {"H6", "H7", "Nicaragua"}, {"H8", "H9", "Panama"},
+  {"I", "I", "Italy"},
+  {"JA", "JS", "Japan"}, {"JT", "JV", "Mongolia"}, {"JW", "JX", "Norway"}, {"JY", "JY", "Jordan"}, {"JZ", "JZ", "Indonesia"}, {"J2", "J2", "Djibouti"}, {"J3", "J3", "Grenada"}, {"J4", "J4", "Greece"},
+  {"J5", "J5", "Guinea-Bissau"}, {"J6", "J6", "Saint Lucia"}, {"J7", "J7", "Dominica"}, {"J8", "J8", "St Vincent and the Grenadines"},
+  {"K", "K", "United States"},
+  {"LA", "LN", "Norway"}, {"LO", "LW", "Argentina"}, {"LX", "LX", "Luxembourg"}, {"LY", "LY", "Lithuania"}, {"LZ", "LZ", "Bulgaria"}, {"L2", "L9", "Argentina"},
+  {"M", "M", "England (United Kingdom)"}, {"N", "N", "United States"},
+  {"OA", "OC", "Peru"}, {"OD", "OD", "Lebanon"}, {"OE", "OE", "Austria"}, {"OF", "OJ", "Finland"}, {"OK", "OL", "Czech Republic"}, {"OM", "OM", "Slovakia"}, {"ON", "OT", "Belgium"}, {"OU", "OZ", "Denmark"},
+  {"PA", "PI", "Netherlands"}, {"PJ", "PJ", "Dutch Caribbean"}, {"PK", "PO", "Indonesia"}, {"PP", "PY", "Brazil"}, {"PZ", "PZ", "Suriname"}, {"P2", "P2", "Papua New Guinea"}, {"P3", "P3", "Cyprus"}, {"P4", "P4", "Aruba"}, {"P5", "P9", "North Korea"},
+  {"R", "R", "Russia"},
+  {"SA", "SM", "Sweden"}, {"SN", "SR", "Poland"}, {"SU", "SU", "Egypt"}, {"SV", "SZ", "Greece"}, {"S2", "S3", "Bangladesh"}, {"S5", "S5", "Slovenia"}, {"S6", "S6", "Singapore"}, {"S7", "S7", "Seychelles"}, {"S8", "S8", "South Africa"}, {"S9", "S9", "Sao Tome and Principe"},
+  {"TA", "TC", "Turkey"}, {"TD", "TD", "Guatemala"}, {"TE", "TE", "Costa Rica"}, {"TF", "TF", "Iceland"}, {"TG", "TG", "Guatemala"}, {"TH", "TH", "France"}, {"TI", "TI", "Costa Rica"}, {"TJ", "TJ", "Cameroon"},
+  {"TL", "TL", "Central African Republic"}, {"TM", "TM", "France"}, {"TN", "TN", "Republic of the Congo"}, {"TO", "TQ", "France"}, {"TR", "TR", "Gabon"}, {"TS", "TS", "Tunisia"}, {"TT", "TT", "Chad"}, {"TU", "TU", "Ivory Coast"},
+  {"TV", "TX", "France"}, {"TY", "TY", "Benin"}, {"TZ", "TZ", "Mali"}, {"T2", "T2", "Tuvalu"}, {"T3", "T3", "Kiribati"}, {"T4", "T4", "Cuba"}, {"T5", "T5", "Somalia"}, {"T6", "T6", "Afghanistan"}, {"T7", "T7", "San Marino"}, {"T8", "T8", "Palau"},
+  {"UA", "UI", "Russia"}, {"UJ", "UM", "Uzbekistan"}, {"UN", "UQ", "Kazakhstan"}, {"UR", "UZ", "Ukraine"},
+  {"VA", "VG", "Canada"}, {"VH", "VN", "Australia"}, {"VO", "VO", "Canada"}, {"VP", "VQ", "United Kingdom (overseas)"}, {"VR", "VR", "Hong Kong"}, {"VS", "VS", "United Kingdom (overseas)"}, {"VT", "VW", "India"}, {"VX", "VY", "Canada"}, {"VZ", "VZ", "Australia"},
+  {"V2", "V2", "Antigua and Barbuda"}, {"V3", "V3", "Belize"}, {"V4", "V4", "St Kitts and Nevis"}, {"V5", "V5", "Namibia"}, {"V6", "V6", "Micronesia"}, {"V7", "V7", "Marshall Islands"}, {"V8", "V8", "Brunei"},
+  {"W", "W", "United States"},
+  {"XA", "XI", "Mexico"}, {"XJ", "XO", "Canada"}, {"XP", "XP", "Denmark"}, {"XQ", "XR", "Chile"}, {"XS", "XS", "China"}, {"XT", "XT", "Burkina Faso"}, {"XU", "XU", "Cambodia"}, {"XV", "XV", "Vietnam"}, {"XW", "XW", "Laos"}, {"XX", "XX", "Macau"}, {"XY", "XZ", "Myanmar"},
+  {"YA", "YA", "Afghanistan"}, {"YB", "YH", "Indonesia"}, {"YI", "YI", "Iraq"}, {"YJ", "YJ", "Vanuatu"}, {"YK", "YK", "Syria"}, {"YL", "YL", "Latvia"}, {"YM", "YM", "Turkey"}, {"YN", "YN", "Nicaragua"}, {"YO", "YR", "Romania"},
+  {"YS", "YS", "El Salvador"}, {"YT", "YU", "Serbia"}, {"YV", "YY", "Venezuela"}, {"Y2", "Y9", "Germany"},
+  {"ZA", "ZA", "Albania"}, {"ZB", "ZJ", "United Kingdom (overseas)"}, {"ZK", "ZM", "New Zealand"}, {"ZN", "ZO", "United Kingdom (overseas)"}, {"ZP", "ZP", "Paraguay"}, {"ZQ", "ZQ", "United Kingdom (overseas)"}, {"ZR", "ZU", "South Africa"}, {"ZV", "ZZ", "Brazil"},
+  {"Z2", "Z2", "Zimbabwe"}, {"Z3", "Z3", "North Macedonia"}, {"Z6", "Z6", "Kosovo (unofficial)"}, {"Z8", "Z8", "South Sudan"},
+  {"2", "2", "United Kingdom"}, {"3A", "3A", "Monaco"}, {"3B", "3B", "Mauritius"}, {"3C", "3C", "Equatorial Guinea"}, {"3E", "3F", "Panama"}, {"3G", "3G", "Chile"}, {"3H", "3U", "China"}, {"3V", "3V", "Tunisia"},
+  {"3W", "3W", "Vietnam"}, {"3X", "3X", "Guinea"}, {"3Y", "3Y", "Norway"}, {"3Z", "3Z", "Poland"},
+  {"4A", "4C", "Mexico"}, {"4D", "4I", "Philippines"}, {"4J", "4K", "Azerbaijan"}, {"4L", "4L", "Georgia"}, {"4M", "4M", "Venezuela"}, {"4O", "4O", "Montenegro"}, {"4P", "4S", "Sri Lanka"}, {"4T", "4T", "Peru"},
+  {"4U", "4U", "United Nations"}, {"4V", "4V", "Haiti"}, {"4W", "4W", "Timor-Leste"}, {"4X", "4X", "Israel"}, {"4Z", "4Z", "Israel"},
+  {"5A", "5A", "Libya"}, {"5B", "5B", "Cyprus"}, {"5C", "5G", "Morocco"}, {"5H", "5I", "Tanzania"}, {"5J", "5K", "Colombia"}, {"5L", "5M", "Liberia"}, {"5N", "5O", "Nigeria"}, {"5P", "5Q", "Denmark"}, {"5R", "5S", "Madagascar"},
+  {"5T", "5T", "Mauritania"}, {"5U", "5U", "Niger"}, {"5V", "5V", "Togo"}, {"5W", "5W", "Samoa"}, {"5X", "5X", "Uganda"}, {"5Y", "5Z", "Kenya"},
+  {"6A", "6B", "Egypt"}, {"6C", "6C", "Syria"}, {"6D", "6J", "Mexico"}, {"6K", "6N", "South Korea"}, {"6O", "6O", "Somalia"}, {"6P", "6S", "Pakistan"}, {"6T", "6U", "Sudan"}, {"6V", "6W", "Senegal"}, {"6X", "6X", "Madagascar"}, {"6Y", "6Y", "Jamaica"}, {"6Z", "6Z", "Liberia"},
+  {"7A", "7I", "Indonesia"}, {"7J", "7N", "Japan"}, {"7O", "7O", "Yemen"}, {"7P", "7P", "Lesotho"}, {"7Q", "7Q", "Malawi"}, {"7R", "7R", "Algeria"}, {"7S", "7S", "Sweden"}, {"7T", "7Y", "Algeria"}, {"7Z", "7Z", "Saudi Arabia"},
+  {"8A", "8I", "Indonesia"}, {"8J", "8N", "Japan"}, {"8O", "8O", "Botswana"}, {"8P", "8P", "Barbados"}, {"8Q", "8Q", "Maldives"}, {"8R", "8R", "Guyana"}, {"8S", "8S", "Sweden"}, {"8T", "8Y", "India"}, {"8Z", "8Z", "Saudi Arabia"},
+  {"9A", "9A", "Croatia"}, {"9B", "9D", "Iran"}, {"9E", "9F", "Ethiopia"}, {"9G", "9G", "Ghana"}, {"9H", "9H", "Malta"}, {"9I", "9J", "Zambia"}, {"9K", "9K", "Kuwait"}, {"9L", "9L", "Sierra Leone"}, {"9M", "9M", "Malaysia"}, {"9N", "9N", "Nepal"},
+  {"9O", "9T", "DR Congo"}, {"9U", "9U", "Burundi"}, {"9V", "9V", "Singapore"}, {"9W", "9W", "Malaysia"}, {"9X", "9X", "Rwanda"}, {"9Y", "9Z", "Trinidad and Tobago"}};
+const int PFX_COUNT = sizeof(PFX) / sizeof(PFX[0]);
+static char pfxInput[12] = "";
+
+// Çağrı işaretinin ülkeyi belirleyen parçası: "DL/TA1ABC" -> DL, "TA1ABC/P" -> TA1ABC, "TA1ABC-7" -> TA1ABC
+static void pfxCore(const char* call, char* out, size_t cap) {
+  char tmp[16];
+  size_t n = 0;
+  for (const char* s = call; *s && n < sizeof(tmp) - 1; s++) if (*s != ' ') tmp[n++] = (char)toupper((unsigned char)*s);
+  tmp[n] = 0;
+  char* dash = strchr(tmp, '-');
+  if (dash) *dash = 0;
+  const char* pick = tmp;
+  char* slash = strchr(tmp, '/');
+  if (slash) {
+    *slash = 0;
+    char* last = slash + 1;
+    char* more = strchr(last, '/');
+    if (more) *more = 0;
+    const size_t a = strlen(tmp), b = strlen(last);
+    const bool suffix = b <= 1 || !strcmp(last, "MM") || !strcmp(last, "AM") || !strcmp(last, "QRP");     // /P, /M, /5 ...
+    if (a == 0 || (!suffix && b < a)) pick = last;            // "TA1ABC/DL" gibi: kısa olan önek
+  }
+  snprintf(out, cap, "%s", pick);
+}
+
+// Ülke adını döner (yoksa nullptr); block'a eşleşen dizi yazılır ("TA - TC")
+static const char* pfxLookup(const char* call, char* block, size_t bn) {
+  char core[16], key[4], lo[4], hi[4];
+  pfxCore(call, core, sizeof(core));
+  if (block && bn) block[0] = 0;
+  if (!core[0]) return nullptr;
+  snprintf(key, sizeof(key), "%.3s", core);
+  for (size_t i = strlen(key); i < 3; i++) key[i] = '0';
+  key[3] = 0;
+  for (int i = 0; i < PFX_COUNT; i++) {
+    snprintf(lo, sizeof(lo), "%s", PFX[i].from);
+    snprintf(hi, sizeof(hi), "%s", PFX[i].to);
+    for (size_t k = strlen(lo); k < 3; k++) lo[k] = '0';
+    for (size_t k = strlen(hi); k < 3; k++) hi[k] = 'Z';
+    lo[3] = hi[3] = 0;
+    if (strcmp(key, lo) < 0 || strcmp(key, hi) > 0) continue;
+    if (block && bn) { if (strcmp(PFX[i].from, PFX[i].to) == 0) snprintf(block, bn, "%s", PFX[i].from); else snprintf(block, bn, "%s - %s", PFX[i].from, PFX[i].to); }
+    return PFX[i].name;
+  }
+  return nullptr;
+}
+
+static void drawHamPrefix() {
+  char v[24], block[12];
+  uiTitle("PREFIX LOOKUP");
+  snprintf(v, sizeof(v), "%s >", pfxInput[0] ? pfxInput : "(tap to type)");
+  drawValueRow(0, "CALLSIGN OR PREFIX", v);
+  if (pfxInput[0]) {
+    const char* name = pfxLookup(pfxInput, block, sizeof(block));
+    lcd.setTextDatum(middle_center);
+    if (name) {
+      lcd.setTextSize(strlen(name) <= 24 ? 3 : 2);
+      lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+      lcd.drawString(name, 240, 190);
+      lcd.setTextSize(2);
+      lcd.setTextColor(greenBright, TFT_BLACK);
+      snprintf(v, sizeof(v), "block  %s", block);
+      lcd.drawString(v, 240, 240);
+    } else {
+      lcd.setTextSize(2);
+      lcd.setTextColor(lcd.color565(255, 80, 80), TFT_BLACK);
+      lcd.drawString("NOT IN THE TABLE", 240, 200);
+    }
+  }
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("from the ITU call sign series plus some regions amateurs count separately", 240, 330);
+  lcd.drawString("a guide only: special event calls and DXCC exceptions are not covered", 240, 346);
+  lcd.drawString("DL/TA1ABC is read as DL - TA1ABC/P and TA1ABC-7 as TA1ABC", 240, 362);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+}
+
+// ---------- TOOLS: MORSE TRAINER ----------
+// Rastgele harf / rakam / çağrı işareti / kısaltma ya da yazılan metin hoparlörden Mors olarak çalınır.
+// Ses parça parça üretilir (morseService): halka tampon 1 saniyelik olduğu için tümü birden yazılamaz.
+enum { MSE_SPEED = 0, MSE_TONE, MSE_CONTENT, MSE_TEXT, MSE_RX, MSE_ROWS };
+const int MORSE_SPEEDS = 6, MORSE_TONES = 4, MORSE_CONTENTS = 5;
+static const uint8_t  MORSE_WPM[MORSE_SPEEDS] = {10, 12, 15, 18, 20, 25};
+static const uint16_t MORSE_HZ[MORSE_TONES] = {500, 600, 700, 800};
+static const char* const MORSE_CONTENT[MORSE_CONTENTS] = {"LETTERS", "DIGITS", "LETTERS + DIGITS", "CALLSIGNS", "WORDS + Q CODES"};
+const int MB_Y = 404, MB_H = 60, MB_NEW_X = 12, MB_NEW_W = 100, MB_REP_X = 120, MB_REP_W = 124, MB_SHOW_X = 252, MB_SHOW_W = 108, MB_BACK_X = 368, MB_BACK_W = 100;
+static uint8_t  morseSpeedIdx = 2, morseToneIdx = 1, morseContent = 0;       // NVS: mwpm, mhz, mcon
+static char     morseText[62] = "";
+static bool     morseShown = false, morsePlaying = false;
+static int      morsePos = 0, morseSym = 0, morseSegLen = 0, morseSegAt = 0;  // çalınan harf, işaret, bölümün boyu ve konumu (örnek)
+static bool     morseSegTone = false, morseGapNext = false;
+static uint32_t morseSamples = 0;                                             // bu çalmada üretilen örnek (sınama için)
+
+static const char* morseCode(char ch) {
+  static const char* const LET[26] = {".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---", "-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.", "...", "-", "..-", "...-", ".--", "-..-", "-.--", "--.."};
+  static const char* const DIG[10] = {"-----", ".----", "..---", "...--", "....-", ".....", "-....", "--...", "---..", "----."};
+  ch = (char)toupper((unsigned char)ch);
+  if (ch >= 'A' && ch <= 'Z') return LET[ch - 'A'];
+  if (ch >= '0' && ch <= '9') return DIG[ch - '0'];
+  switch (ch) {
+    case '/': return "-..-.";  case '?': return "..--..";  case '.': return ".-.-.-";  case ',': return "--..--";  case '=': return "-...-";
+    default:  return nullptr;                              // (boşluk ve bilinmeyen: kelime arası)
+  }
+}
+
+static void morseLoad() {
+  Preferences prefs;
+  prefs.begin("airradar", true);
+  morseSpeedIdx = prefs.getUChar("mwpm", 2) % MORSE_SPEEDS;
+  morseToneIdx  = prefs.getUChar("mhz", 1) % MORSE_TONES;
+  morseContent  = prefs.getUChar("mcon", 0) % MORSE_CONTENTS;
+  prefs.end();
+}
+
+static void morseSave() {
+  Preferences prefs;
+  prefs.begin("airradar", false);
+  prefs.putUChar("mwpm", morseSpeedIdx);
+  prefs.putUChar("mhz", morseToneIdx);
+  prefs.putUChar("mcon", morseContent);
+  prefs.end();
+}
+
+// Seçili türe göre yeni bir alıştırma metni üretir
+static void morseNewText() {
+  static const char* const PRE[16] = {"TA", "TB", "DL", "G", "F", "I", "K", "W", "JA", "SP", "OK", "UR", "LZ", "YO", "SV", "EA"};
+  static const char* const WORD[24] = {"CQ", "DE", "73", "TNX", "RST", "NAME", "QTH", "PSE", "AGN", "FB", "OM", "599", "ES", "HW", "CPY", "QRZ", "QSL", "QRM", "QSB", "QRP", "QSY", "QRT", "QRX", "QRV"};
+  const uint32_t r = esp_random();
+  size_t n = 0;
+  if (morseContent == 3) {
+    n = (size_t)snprintf(morseText, sizeof(morseText), "%s%d", PRE[r % 16], (int)((r >> 4) % 10));
+    const int letters = 2 + (int)((r >> 8) % 2);
+    for (int i = 0; i < letters; i++) morseText[n++] = (char)('A' + (esp_random() % 26));
+    morseText[n] = 0;
+  } else if (morseContent == 4) {
+    snprintf(morseText, sizeof(morseText), "%s %s", WORD[r % 24], WORD[(r >> 8) % 24]);
+  } else {
+    for (int i = 0; i < 5; i++) {
+      const uint32_t q = esp_random();
+      const bool digit = morseContent == 1 || (morseContent == 2 && (q & 0x300) == 0);
+      morseText[n++] = digit ? (char)('0' + (q % 10)) : (char)('A' + (q % 26));
+    }
+    morseText[n] = 0;
+  }
+  morseShown = false;
+}
+
+// Metni baştan çalmaya başlar (ses kapalıysa false)
+static bool morseStart() {
+  morsePlaying = false;
+  if (!morseText[0] || !sndBegin()) return false;
+  morsePos = morseSym = morseSegLen = morseSegAt = 0;
+  morseSegTone = morseGapNext = false;
+  morseSamples = 0;
+  morsePlaying = true;
+  return true;
+}
+
+// Sıradaki bölümü hazırlar: ton (nokta 1, çizgi 3 birim) ya da sessizlik (işaret arası 1, harf arası 3, kelime arası 7)
+static bool morseNextSeg() {
+  const int unit = AUDIO_RATE * 12 / (10 * (int)MORSE_WPM[morseSpeedIdx]);     // 1,2 / WPM saniye
+  for (;;) {
+    const char ch = morseText[morsePos];
+    if (ch == 0) return false;
+    const char* code = morseCode(ch);
+    if (code == nullptr) {                                // boşluk: önceki harfin 3 birimi çalındı, 4 daha
+      morsePos++; morseSym = 0; morseGapNext = false;
+      morseSegTone = false; morseSegLen = unit * 4; morseSegAt = 0;
+      return true;
+    }
+    if (morseGapNext) {                                   // az önce bir işaret çalındı: arkasından sessizlik
+      morseGapNext = false;
+      morseSegTone = false; morseSegAt = 0;
+      if (code[morseSym] != 0) { morseSegLen = unit; return true; }          // aynı harfin sıradaki işareti
+      morsePos++; morseSym = 0;
+      morseSegLen = unit * 3;                             // harf arası
+      return true;
+    }
+    if (code[morseSym] == 0) { morsePos++; morseSym = 0; continue; }
+    morseSegTone = true;
+    morseSegLen = unit * (code[morseSym] == '-' ? 3 : 1);
+    morseSegAt = 0;
+    morseSym++;
+    morseGapNext = true;
+    return true;
+  }
+}
+
+// Ana döngüden: tamponda yer oldukça sıradaki sesi yazar
+static void morseService() {
+  if (!morsePlaying) return;
+  if (screen != SCR_HAM_MORSE && screen != SCR_HAM_CWRX) { morsePlaying = false; return; }
+  int16_t chunk[160];
+  const float w = 2.0f * (float)M_PI * (float)MORSE_HZ[morseToneIdx] / AUDIO_RATE;
+  for (int guard = 0; guard < 24; guard++) {              // tur başına en çok 0,24 s
+    if (AUDIO_RING - (audioHead - audioTail) < 160) return;
+    if (morseSegAt >= morseSegLen && !morseNextSeg()) {
+      morsePlaying = false;
+      if (screen == SCR_HAM_MORSE) drawHamMorseButtons();
+      return;
+    }
+    const int n = morseSegLen - morseSegAt < 160 ? morseSegLen - morseSegAt : 160;
+    for (int i = 0; i < n; i++) {
+      const int k = morseSegAt + i;
+      float env = 1.0f;                                   // 5 ms yumuşak başlangıç ve bitiş: tık sesi olmasın
+      if (k < 80) env = k / 80.0f; else if (k > morseSegLen - 80) env = (morseSegLen - k) / 80.0f;
+      chunk[i] = morseSegTone ? (int16_t)(sinf(w * k) * 6000.0f * (env < 0 ? 0 : env)) : (int16_t)0;
+    }
+    audioPush(chunk, n);
+    morseSegAt += n;
+    morseSamples += (uint32_t)n;
+  }
+}
+
+static void drawHamMorseRow(int row) {
+  char v[28];
+  switch (row) {
+    case MSE_SPEED:   snprintf(v, sizeof(v), "%d WPM", (int)MORSE_WPM[morseSpeedIdx]); drawValueRow(row, "SPEED", v);   break;
+    case MSE_TONE:    snprintf(v, sizeof(v), "%d Hz", (int)MORSE_HZ[morseToneIdx]);    drawValueRow(row, "TONE", v);    break;
+    case MSE_CONTENT: drawValueRow(row, "PRACTICE", MORSE_CONTENT[morseContent]);      break;
+    case MSE_TEXT:    drawValueRow(row, "ENCODER: PLAY A TEXT", ">");                  break;
+    default:          drawValueRow(row, "DECODER: MICROPHONE", ">");                   break;
+  }
+}
+
+static void drawHamMorseButtons() {
+  uiButton(MB_NEW_X, MB_Y, MB_NEW_W, MB_H, "NEW", morsePlaying);
+  uiButton(MB_REP_X, MB_Y, MB_REP_W, MB_H, "REPEAT", false);
+  uiButton(MB_SHOW_X, MB_Y, MB_SHOW_W, MB_H, morseShown ? "HIDE" : "SHOW", false);
+  uiButton(MB_BACK_X, MB_Y, MB_BACK_W, MB_H, "BACK", false);
+}
+
+// Alıştırma alanı: gizliyken soru işaretleri, SHOW ile metin ve nokta-çizgi karşılığı
+static void drawHamMorseText() {
+  char line[72];
+  lcd.fillRect(10, 300, 460, 100, TFT_BLACK);
+  lcd.setTextDatum(middle_center);
+  if (!morseText[0]) {
+    lcd.setTextSize(2);
+    lcd.setTextColor(green, TFT_BLACK);
+    lcd.drawString(sndVol == 0 ? "SOUND IS MUTED (SETTINGS > SOUND)" : "Tap NEW, listen, write it down,", 240, 330);
+    if (sndVol != 0) lcd.drawString("then tap SHOW to check.", 240, 356);
+    return;
+  }
+  size_t n = 0;
+  if (morseShown) n = (size_t)snprintf(line, sizeof(line), "%s", morseText);
+  else { for (const char* s = morseText; *s && n < sizeof(line) - 1; s++) line[n++] = *s == ' ' ? ' ' : '?'; line[n] = 0; }
+  lcd.setTextSize(n <= 12 ? 4 : n <= 18 ? 3 : n <= 36 ? 2 : 1);
+  lcd.setTextColor(morseShown ? (uint16_t)TFT_YELLOW : greenBright, TFT_BLACK);
+  lcd.drawString(line, 240, 324);
+  if (morseShown) {                                       // nokta-çizgi karşılığı (uzunsa iki satır, fazlası gösterilmez)
+    n = 0;
+    int row = 0;
+    lcd.setTextSize(2);
+    lcd.setTextColor(green, TFT_BLACK);
+    for (const char* s = morseText; ; s++) {
+      const char* code = *s ? morseCode(*s) : nullptr;
+      const size_t add = *s == 0 ? 0 : code ? strlen(code) + 1 : 2;
+      if (*s == 0 || n + add > 36) { line[n] = 0; lcd.drawString(line, 240, 362 + row * 22); row++; n = 0; if (*s == 0 || row >= 2) break; }
+      if (code) n += (size_t)snprintf(line + n, sizeof(line) - n, "%s ", code); else n += (size_t)snprintf(line + n, sizeof(line) - n, "/ ");
+    }
+  } else if (sndVol == 0) {
+    lcd.setTextSize(1);
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    lcd.drawString("SOUND IS MUTED - set a volume under HOME > SETTINGS > SOUND", 240, 370);
+  }
+}
+
+static void drawHamMorse() {
+  static bool loaded = false;
+  if (!loaded) { loaded = true; morseLoad(); }
+  uiTitle("MORSE");
+  for (int i = 0; i < MSE_ROWS; i++) drawHamMorseRow(i);
+  drawHamMorseText();
+  drawHamMorseButtons();
+}
+
+// ---------- TOOLS: MORSE DECODER (mikrofon) ----------
+// Mikrofonun duyduğu ton açık / kapalı sürelerine çevrilir (birim: 4 ms'lik bölüm). Nokta süresi son
+// sürelerin en kısalarından öğrenilir; harf, aradaki boşluk iki noktayı geçince çözülür.
+const int CW_TEXT_MAX = 324, CW_COLS = 36, CW_LINES = 9, CW_HIST = 16, CW_MARKS = 8;
+const int CWB_Y = 404, CWB_H = 60;
+static char     cwText[CW_TEXT_MAX + 1] = "";
+static int      cwLen = 0;
+static uint16_t cwMark[CW_MARKS], cwGap[CW_MARKS];      // çözülmeyi bekleyen işaretlerin süreleri ve her birinden önceki boşluk
+static int      cwMarks = 0, cwLastGap = 0;
+static uint16_t cwHist[CW_HIST];                        // son süreler (işaret ve kısa boşluk)
+static int      cwHistN = 0, cwHistAt = 0;
+static float    cwDit = 20.0f, cwFloor = 60.0f, cwPeak = 0.0f;       // nokta süresi (bölüm), gürültü tabanı, tepe
+static bool     cwTone = false, cwCharOpen = false, cwSpaceDue = false, cwDirty = false;
+static int      cwRun = 0, cwPend = 0;
+static uint16_t cwLevel = 0;
+static uint32_t cwDrawMs = 0, cwMeterMs = 0;
+
+static void cwReset() {
+  cwText[0] = 0;
+  cwLen = cwMarks = cwLastGap = cwHistN = cwHistAt = cwRun = cwPend = 0;
+  cwDit = 20.0f;                                        // 80 ms: 15 WPM
+  cwFloor = 60.0f;
+  cwPeak = 0.0f;
+  cwTone = cwCharOpen = cwSpaceDue = false;
+  cwDirty = true;
+}
+
+static void cwAppend(char ch) {
+  if (cwLen >= CW_TEXT_MAX) {                           // dolu: en eski satır düşer
+    memmove(cwText, cwText + CW_COLS, (size_t)(cwLen - CW_COLS));
+    cwLen -= CW_COLS;
+  }
+  cwText[cwLen++] = ch;
+  cwText[cwLen] = 0;
+  cwDirty = true;
+}
+
+// Yeni bir süreyi geçmişe ekler ve nokta süresini yeniden kestirir: ikinci en kısa süreye yakın olanların ortalaması
+static void cwLearn(int len) {
+  if (len < 3) return;                                  // 12 ms'den kısa: parazit
+  cwHist[cwHistAt] = (uint16_t)len;
+  cwHistAt = (cwHistAt + 1) % CW_HIST;
+  if (cwHistN < CW_HIST) cwHistN++;
+  if (cwHistN < 3) return;
+  int lo1 = 100000, lo2 = 100000, hi = 0;
+  for (int i = 0; i < cwHistN; i++) {
+    const int v = cwHist[i];
+    if (v < lo1) { lo2 = lo1; lo1 = v; } else if (v < lo2) lo2 = v;
+    if (v > hi) hi = v;
+  }
+  if (cwHistN < 6) lo2 = lo1;                           // (az veri varken en kısası; sonra parazite karşı ikinci en kısası)
+  if (hi < lo2 * 2) return;                             // hepsi aynı boyda: nokta mı çizgi mi belli değil, kestirim değişmez
+  float sum = 0;
+  int cnt = 0;
+  for (int i = 0; i < cwHistN; i++) if (cwHist[i] >= lo2 && cwHist[i] <= lo2 * 1.7f) { sum += cwHist[i]; cnt++; }
+  if (cnt > 0) cwDit = sum / cnt;
+  if (cwDit < 5.0f) cwDit = 5.0f;                       // 60 WPM
+  if (cwDit > 60.0f) cwDit = 60.0f;                     // 5 WPM
+}
+
+// Bir nokta-çizgi dizisini harf olarak yazar
+static void cwEmit(const char* code, bool over) {
+  char out = '*';                                       // tanınmayan
+  if (!over && code[0]) {
+    static const char SET[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,=";
+    for (const char* c = SET; *c; c++) if (strcmp(morseCode(*c), code) == 0) { out = *c; break; }
+  }
+  if (cwSpaceDue && cwLen > 0 && cwText[cwLen - 1] != ' ') cwAppend(' ');
+  cwSpaceDue = false;
+  cwAppend(out);
+}
+
+// Biriken işaretleri harfe çevirir. Hız henüz öğrenilmemişken iki harf tek harf gibi birikmiş olabilir:
+// işaretlerin arasındaki boşluk (artık bilinen) iki noktadan uzunsa orada bölünür.
+static void cwDecodeChar() {
+  char code[CW_MARKS + 1];
+  int n = 0;
+  cwCharOpen = false;
+  const int marks = cwMarks < CW_MARKS ? cwMarks : CW_MARKS;
+  const bool over = cwMarks > 7;
+  cwMarks = 0;
+  for (int i = 0; i < marks; i++) {
+    if (i > 0 && cwGap[i] > cwDit * 2.0f) {
+      code[n] = 0;
+      cwEmit(code, false);
+      n = 0;
+      if (cwGap[i] > cwDit * 5.0f) cwSpaceDue = true;
+    }
+    code[n++] = cwMark[i] > cwDit * 2.0f ? '-' : '.';
+  }
+  code[n] = 0;
+  if (n > 0) cwEmit(code, over && n > 7);
+}
+
+// 4 ms'lik bir bölüm: ton var mı, süreler, harf ve kelime sonları
+static void cwBlock(int amp, bool pure) {
+  float thr = cwFloor * 3.0f;
+  if (cwPeak * 0.35f > thr) thr = cwPeak * 0.35f;
+  if (thr < 120.0f) thr = 120.0f;
+  const bool raw = pure && amp > thr;
+  if (!raw) cwFloor += ((float)amp - cwFloor) * 0.01f;
+  if (pure && amp > cwPeak) cwPeak = (float)amp; else cwPeak *= 0.9992f;      // tepe yaklaşık 3 saniyede yarıya iner
+  cwLevel = (uint16_t)amp;
+  cwRun++;
+  if (raw != cwTone) {
+    if (++cwPend >= 2) {                                // iki bölüm üst üste: durum değişti
+      const int len = cwRun - 2;
+      if (cwTone) {                                     // işaret bitti
+        if (cwMarks < CW_MARKS) { cwMark[cwMarks] = (uint16_t)len; cwGap[cwMarks] = (uint16_t)(cwMarks > 0 ? cwLastGap : 0); }
+        if (len >= 3) { cwMarks++; cwCharOpen = true; }
+        cwLearn(len);
+      } else {                                          // boşluk bitti (uzun sessizlikler öğrenmeye girmez)
+        cwLastGap = len > 60000 ? 60000 : len;
+        if (len <= cwDit * 10.0f) cwLearn(len);
+      }
+      cwTone = raw;
+      cwRun = 2;
+      cwPend = 0;
+    }
+  } else {
+    cwPend = 0;
+  }
+  if (!cwTone) {
+    if (cwCharOpen && cwRun > cwDit * 2.0f) cwDecodeChar();                   // harf arası
+    if (!cwCharOpen && cwLen > 0 && cwRun > cwDit * 5.0f) cwSpaceDue = true;      // kelime arası
+  }
+}
+
+// Mikrofon halkasında bekleyen bölümleri işler
+static void cwDrain() {
+  while (micTail != micHead) {
+    if (micHead - micTail > MIC_RING) micTail = micHead - MIC_RING;           // geride kaldıysa eskileri atla
+    const uint16_t v = micRing[micTail & (MIC_RING - 1)];
+    micTail++;
+    cwBlock(v & 0x7FFF, (v & 0x8000) != 0);
+  }
+}
+
+static void drawCwMeter() {
+  char buf[24];
+  const int w = cwLevel >= 4000 ? 250 : (int)((long)cwLevel * 250 / 4000);
+  lcd.fillRect(20, 56, w, 16, cwTone ? (uint16_t)TFT_YELLOW : green);
+  lcd.fillRect(20 + w, 56, 250 - w, 16, TFT_BLACK);
+  lcd.drawRect(19, 55, 252, 18, greenDim);
+  lcd.fillCircle(292, 64, 8, cwTone ? (uint16_t)TFT_YELLOW : TFT_BLACK);
+  lcd.drawCircle(292, 64, 9, green);
+  lcd.setTextDatum(middle_right);
+  lcd.setTextSize(2);
+  lcd.setTextPadding(150);
+  lcd.setTextColor(greenBright, TFT_BLACK);
+  if (cwLen > 0 || cwMarks > 0) snprintf(buf, sizeof(buf), "%d WPM", (int)lroundf(300.0f / cwDit)); else snprintf(buf, sizeof(buf), "-- WPM");
+  lcd.drawString(buf, 462, 64);
+  lcd.setTextPadding(0);
+}
+
+static void drawCwText() {
+  char line[CW_COLS + 1];
+  lcd.fillRect(12, 102, 456, 274, TFT_BLACK);
+  lcd.setTextDatum(top_left);
+  lcd.setTextSize(2);
+  if (!micReady) {
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    lcd.drawString(micStatus, 24, 120);
+    return;
+  }
+  if (cwLen == 0) {
+    lcd.setTextColor(green, TFT_BLACK);
+    lcd.drawString("Listening...", 24, 120);
+    lcd.drawString("Hold the microphone side of the", 24, 160);
+    lcd.drawString("board near the radio's speaker.", 24, 186);
+    lcd.drawString("Tone 350 - 1150 Hz, 8 - 40 WPM.", 24, 226);
+    lcd.drawString("The first letters may be wrong", 24, 266);
+    lcd.drawString("until the speed is learned.", 24, 292);
+    return;
+  }
+  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+  for (int row = 0; row * CW_COLS < cwLen && row < CW_LINES; row++) {
+    snprintf(line, sizeof(line), "%.*s", CW_COLS, cwText + row * CW_COLS);
+    lcd.drawString(line, 24, 110 + row * 29);
+  }
+}
+
+static void drawCwButtons() {
+  char g[12];
+  snprintf(g, sizeof(g), "GAIN %d", (int)MIC_GAIN_DB[micGainIdx]);
+  uiButton(MB_NEW_X, CWB_Y, MB_NEW_W, CWB_H, "TEST", morsePlaying);
+  uiButton(MB_REP_X, CWB_Y, MB_REP_W, CWB_H, g, false);
+  uiButton(MB_SHOW_X, CWB_Y, MB_SHOW_W, CWB_H, "CLEAR", false);
+  uiButton(MB_BACK_X, CWB_Y, MB_BACK_W, CWB_H, "BACK", false);
+}
+
+static void drawHamCwRx() {
+  static bool loaded = false;
+  if (!loaded) {
+    Preferences prefs;
+    loaded = true;
+    prefs.begin("airradar", true);
+    micGainIdx = prefs.getUChar("mgain", 2) % MIC_GAINS;
+    prefs.end();
+  }
+  uiTitle("MORSE DECODER");
+  if (micInit() && !micOn) {                            // dinlemeye başla: eski bölümler atılır
+    cwReset();
+    micTail = micHead;
+    micOn = true;
+  }
+  lcd.drawRect(10, 100, 460, 278, greenDim);
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("bar: tone level (yellow = tone heard) - GAIN: dB - TEST: plays CQ TEST", 240, 84);
+  lcd.drawString("* = not recognised", 240, 386);
+  drawCwMeter();
+  drawCwText();
+  drawCwButtons();
+}
+
+// Ana döngüden: sayfa açıkken mikrofonu dinler ve ekranı tazeler; sayfadan çıkılınca dinleme durur
+static void cwService(uint32_t now) {
+  if (screen != SCR_HAM_CWRX) { micOn = false; return; }
+  if (!micReady) return;
+  const bool wasPlaying = morsePlaying;
+  cwDrain();
+  if (now - cwMeterMs >= 100) { cwMeterMs = now; drawCwMeter(); }
+  if (cwDirty && now - cwDrawMs >= 200) { cwDrawMs = now; cwDirty = false; drawCwText(); }
+  static bool lastPlaying = false;
+  if (wasPlaying != lastPlaying) { lastPlaying = wasPlaying; drawCwButtons(); }
+}
+
+static void cwTap(int x, int y) {
+  if (inRect(x, y, MB_BACK_X, CWB_Y, MB_BACK_W, CWB_H)) { micOn = false; morsePlaying = false; showScreen(SCR_HAM_MORSE); return; }
+  if (inRect(x, y, MB_SHOW_X, CWB_Y, MB_SHOW_W, CWB_H)) { cwReset(); drawCwText(); return; }
+  if (inRect(x, y, MB_REP_X, CWB_Y, MB_REP_W, CWB_H)) {
+    micGainIdx = (uint8_t)((micGainIdx + 1) % MIC_GAINS);
+    micSetGain();
+    Preferences prefs;
+    prefs.begin("airradar", false);
+    prefs.putUChar("mgain", micGainIdx);
+    prefs.end();
+    cwPeak = 0.0f;                                      // düzey değişti: eşik yeniden öğrenilir
+    drawCwButtons();
+    return;
+  }
+  if (inRect(x, y, MB_NEW_X, CWB_Y, MB_NEW_W, CWB_H)) { // hoparlörden bilinen bir metin: hoparlör + mikrofon zincirinin denemesi
+    snprintf(morseText, sizeof(morseText), "CQ TEST");
+    morseShown = true;
+    morseStart();
+    drawCwButtons();
+  }
+}
+
+static void tools2KeyboardDone(bool ok) {
+  if (kbPurpose == KB_PREFIX) {
+    if (ok) {
+      char core[16];
+      pfxCore(kbText, core, sizeof(core));
+      for (const char* s = core; *s; s++) if (!isalnum((unsigned char)*s)) { kbShowError("LETTERS AND DIGITS ONLY"); return; }
+      snprintf(pfxInput, sizeof(pfxInput), "%.11s", kbText);
+      for (char* s = pfxInput; *s; s++) *s = (char)toupper((unsigned char)*s);
+    }
+    showScreen(SCR_HAM_PREFIX);
+    return;
+  }
+  if (ok && kbText[0]) {                                  // kendi metni: hemen çalınır, açık gösterilir
+    snprintf(morseText, sizeof(morseText), "%.60s", kbText);
+    for (char* s = morseText; *s; s++) *s = (char)toupper((unsigned char)*s);
+    morseShown = true;
+    morseStart();
+  }
+  showScreen(SCR_HAM_MORSE);
+}
+
+static void tools2Tap(int x, int y) {
+  if (screen == SCR_HAM_PREFIX) {
+    if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) showScreen(SCR_HAM_TOOLS);
+    else if (inRect(x, y, SET_X, SET_Y0, SET_W, SET_H)) openKeyboard(KB_PREFIX, "CALLSIGN OR PREFIX", "e.g. TA1ABC, DL, 9A", "", 11, 1);
+    return;
+  }
+  if (screen == SCR_HAM_CWRX) { cwTap(x, y); return; }
+  if (inRect(x, y, MB_BACK_X, MB_Y, MB_BACK_W, MB_H)) { morsePlaying = false; showScreen(SCR_HAM_TOOLS); return; }
+  if (inRect(x, y, MB_NEW_X, MB_Y, MB_NEW_W, MB_H))   { morseNewText(); morseStart(); drawHamMorseText(); drawHamMorseButtons(); return; }
+  if (inRect(x, y, MB_REP_X, MB_Y, MB_REP_W, MB_H))   { if (morseText[0]) { morseStart(); drawHamMorseButtons(); } return; }
+  if (inRect(x, y, MB_SHOW_X, MB_Y, MB_SHOW_W, MB_H)) { if (morseText[0]) { morseShown = !morseShown; drawHamMorseText(); drawHamMorseButtons(); } return; }
+  for (int row = 0; row < MSE_ROWS; row++) {
+    if (!inRect(x, y, SET_X, SET_Y0 + row * SET_DY, SET_W, SET_H)) continue;
+    if (row == MSE_TEXT) { morsePlaying = false; openKeyboard(KB_MORSE_TEXT, "TEXT TO PLAY", "letters, digits, / ? . , =", "", 60, 1); return; }
+    if (row == MSE_RX)   { morsePlaying = false; showScreen(SCR_HAM_CWRX); return; }
+    if (row == MSE_SPEED)        morseSpeedIdx = (uint8_t)((morseSpeedIdx + 1) % MORSE_SPEEDS);
+    else if (row == MSE_TONE)    morseToneIdx = (uint8_t)((morseToneIdx + 1) % MORSE_TONES);
+    else                         morseContent = (uint8_t)((morseContent + 1) % MORSE_CONTENTS);
+    morsePlaying = false;                                 // (ayar değişince çalan metin durur)
+    morseSave();
+    drawHamMorseRow(row);
+    drawHamMorseButtons();
+    return;
+  }
+}
+
+// ---------- LOGBOOK: küçük QSO defteri (HAM RADIO > LOGBOOK) ----------
+// Görüşmeler /qso.dat dosyasında saklanır (en çok 500). NEW ile çağrı işareti yazılır; saat o an (UTC),
+// frekans ve mod bir önceki kayıttan gelir. Web panelinden ADIF dosyası olarak indirilir.
+const int QSO_MAX = 500, QSO_MODES = 10, QSO_RECENT = 12;
+const int LOG_ROWS = 8, LOG_Y0 = 66, LOG_H = 41;
+const int LOG_BTN_Y = 404, LOG_BTN_H = 60, LOG_PREV_X = 20, LOG_NEXT_X = 390, LOG_PN_W = 70, LOG_NEW_X = 100, LOG_BACK_X = 250, LOG_MID_W = 130;
+const int LQ_DEL_X = 20, LQ_BACK_X = 260, LQ_BTN_W = 200;
+const uint32_t QSO_MAGIC = 0x314F5351UL;                // "QSO1"
+enum { LQ_CALL = 0, LQ_TIME, LQ_FREQ, LQ_MODE, LQ_RSTS, LQ_RSTR, LQ_NOTE, LQ_ROWS };
+struct Qso { uint32_t utc; uint32_t freqHz; char call[12]; char rstS[4]; char rstR[4]; char note[25]; uint8_t mode; uint8_t pad[2]; };
+struct QsoHead { uint32_t magic; uint16_t recSize; uint16_t count; };
+static const char* const QSO_MODE[QSO_MODES] = {"FM", "SSB", "CW", "AM", "DMR", "C4FM", "DSTAR", "FT8", "FT4", "RTTY"};
+static Qso*     qsoLog = nullptr;                       // PSRAM
+static int      qsoCount = 0, qsoPage = 0, qsoSel = -1;
+static bool     qsoLoaded = false, qsoDirty = false, qsoSaveFailed = false;
+static uint32_t qsoDelMs = 0;                           // DELETE'e ilk dokunuşun anı (ikinci dokunuş onaylar)
+
+static void qsoLoad() {
+  if (qsoLoaded) return;
+  qsoLoaded = true;
+  qsoCount = 0;
+  if (qsoLog == nullptr) qsoLog = (Qso*)ps_malloc(sizeof(Qso) * QSO_MAX);
+  if (qsoLog == nullptr || !meshFsReady()) return;
+  File f = FFat.open("/qso.dat", "r");
+  if (!f) return;
+  QsoHead h;
+  if (f.read((uint8_t*)&h, sizeof(h)) == sizeof(h) && h.magic == QSO_MAGIC && h.recSize == sizeof(Qso) && h.count <= QSO_MAX &&
+      f.read((uint8_t*)qsoLog, sizeof(Qso) * h.count) == sizeof(Qso) * h.count) qsoCount = h.count;
+  f.close();
+  for (int i = 0; i < qsoCount; i++) {
+    Qso& q = qsoLog[i];
+    q.call[sizeof(q.call) - 1] = q.rstS[sizeof(q.rstS) - 1] = q.rstR[sizeof(q.rstR) - 1] = q.note[sizeof(q.note) - 1] = 0;
+    if (q.mode >= QSO_MODES) q.mode = 0;
+  }
+  Serial.printf("Defter: %d kayit yuklendi\n", qsoCount);
+}
+
+static bool qsoSave() {
+  qsoDirty = false;
+  qsoSaveFailed = true;
+  if (qsoLog == nullptr || !meshFsReady()) return false;
+  File f = FFat.open("/qso.dat", "w");
+  if (!f) return false;
+  QsoHead h = {QSO_MAGIC, (uint16_t)sizeof(Qso), (uint16_t)qsoCount};
+  bool ok = f.write((const uint8_t*)&h, sizeof(h)) == sizeof(h);
+  if (ok && qsoCount > 0) ok = f.write((const uint8_t*)qsoLog, sizeof(Qso) * qsoCount) == sizeof(Qso) * qsoCount;
+  f.close();
+  if (!ok) FFat.remove("/qso.dat");                     // yarım dosya bırakma
+  qsoSaveFailed = !ok;
+  Serial.printf("Defter: %d kayit %s\n", qsoCount, ok ? "saklandi" : "SAKLANAMADI");
+  return ok;
+}
+
+static bool qsoRstDefault(const char* rst) { return strcmp(rst, "59") == 0 || strcmp(rst, "599") == 0; }
+static const char* qsoRstFor(int mode) { return (mode == 2 || mode == 9) ? "599" : "59"; }      // CW ve RTTY: üç haneli
+
+// Çağrı işareti: 3-11 karakter, harf / rakam / eğik çizgi, en az bir harf ve bir rakam. Büyük harfe çevrilir.
+static bool qsoCallOk(const char* text, char* out, size_t cap) {
+  const size_t n = strlen(text);
+  bool letter = false, digit = false;
+  if (n < 3 || n >= cap) return false;
+  for (size_t i = 0; i < n; i++) {
+    const unsigned char ch = (unsigned char)text[i];
+    if (isalpha(ch)) letter = true; else if (isdigit(ch)) digit = true; else if (ch != '/' && ch != '-') return false;
+    out[i] = (char)toupper(ch);
+  }
+  out[n] = 0;
+  return letter && digit;
+}
+
+// Rapor: 1-3 karakter; rakam, + ve - (FT8 raporları için)
+static bool qsoRstOk(const char* text) {
+  const size_t n = strlen(text);
+  if (n < 1 || n > 3) return false;
+  for (size_t i = 0; i < n; i++) if (!isdigit((unsigned char)text[i]) && text[i] != '+' && text[i] != '-') return false;
+  return true;
+}
+
+// Yeni kayıt ekler; sırasını döner (yer yoksa ya da bilgi hatalıysa -1, nedeni err'de)
+static int qsoAdd(const char* call, double mhz, int mode, const char* sent, const char* rcvd, const char* note, char* err, size_t en) {
+  qsoLoad();
+  char c[12];
+  if (qsoLog == nullptr)                         { snprintf(err, en, "no memory for the logbook"); return -1; }
+  if (qsoCount >= QSO_MAX)                       { snprintf(err, en, "logbook full: download the ADIF file, then clear"); return -1; }
+  if (!qsoCallOk(call, c, sizeof(c)))            { snprintf(err, en, "callsign: 3-11 letters and digits"); return -1; }
+  if (!(mhz >= 0.1 && mhz <= 4000.0))            { snprintf(err, en, "frequency: 0.1 .. 4000 MHz"); return -1; }
+  if (mode < 0 || mode >= QSO_MODES)             { snprintf(err, en, "mode: unknown"); return -1; }
+  if (!qsoRstOk(sent) || !qsoRstOk(rcvd))        { snprintf(err, en, "report: 1-3 digits, e.g. 59, 599 or -12"); return -1; }
+  if (strlen(note) > 24)                         { snprintf(err, en, "note: at most 24 characters"); return -1; }
+  for (const char* s = note; *s; s++) if ((unsigned char)*s < 32 || (unsigned char)*s > 126) { snprintf(err, en, "note: plain characters only"); return -1; }
+  Qso& q = qsoLog[qsoCount];
+  memset(&q, 0, sizeof(q));
+  const time_t t = time(nullptr);
+  q.utc = t > 1700000000 ? (uint32_t)t : 0;              // saat alınmadıysa boş kalır
+  q.freqHz = (uint32_t)llround(mhz * 1e6);
+  q.mode = (uint8_t)mode;
+  snprintf(q.call, sizeof(q.call), "%s", c);
+  snprintf(q.rstS, sizeof(q.rstS), "%s", sent);
+  snprintf(q.rstR, sizeof(q.rstR), "%s", rcvd);
+  snprintf(q.note, sizeof(q.note), "%s", note);
+  qsoDirty = true;
+  return qsoCount++;
+}
+
+// Tarih ve saat (UTC). full: "04.12.2026 11:40 UTC", değilse "04.12 11:40"
+static void qsoTimeText(uint32_t utc, bool full, char* out, size_t n) {
+  struct tm u;
+  const time_t t = (time_t)utc;
+  if (utc == 0 || !gmtime_r(&t, &u)) { snprintf(out, n, full ? "(clock was not set)" : "--.-- --:--"); return; }
+  if (full) snprintf(out, n, "%02d.%02d.%04d %02d:%02d UTC", u.tm_mday, u.tm_mon + 1, u.tm_year + 1900, u.tm_hour, u.tm_min);
+  else      snprintf(out, n, "%02d.%02d %02d:%02d", u.tm_mday, u.tm_mon + 1, u.tm_hour, u.tm_min);
+}
+
+// ADIF bant adı; amatör bandı dışındaysa nullptr
+static const char* qsoBand(uint32_t hz) {
+  static const struct { uint32_t lo, hi; const char* name; } B[] = {
+    {1800000, 2000000, "160m"}, {3500000, 4000000, "80m"}, {5060000, 5450000, "60m"}, {7000000, 7300000, "40m"}, {10100000, 10150000, "30m"},
+    {14000000, 14350000, "20m"}, {18068000, 18168000, "17m"}, {21000000, 21450000, "15m"}, {24890000, 24990000, "12m"}, {28000000, 29700000, "10m"},
+    {50000000, 54000000, "6m"}, {70000000, 71000000, "4m"}, {144000000, 148000000, "2m"}, {222000000, 225000000, "1.25m"},
+    {420000000, 450000000, "70cm"}, {1240000000, 1300000000, "23cm"}, {2300000000UL, 2450000000UL, "13cm"}};
+  for (const auto& b : B) if (hz >= b.lo && hz <= b.hi) return b.name;
+  return nullptr;
+}
+
+static size_t adifField(char* out, size_t cap, const char* name, const char* val) {
+  if (val == nullptr || !val[0] || cap < 2) return 0;
+  const int n = snprintf(out, cap, "<%s:%u>%s ", name, (unsigned)strlen(val), val);
+  return (n < 0 || (size_t)n >= cap) ? 0 : (size_t)n;
+}
+
+// Dosyanın başlığı (i < 0) ya da i. kaydın ADIF satırı; uzunluğu döner
+static size_t qsoAdif(int i, char* out, size_t cap) {
+  size_t n = 0;
+  char v[32];
+  if (i < 0) {
+    n = (size_t)snprintf(out, cap, "ADIF export from EVBoard AirRadar\r\n");
+    n += adifField(out + n, cap - n, "ADIF_VER", "3.1.4");
+    n += adifField(out + n, cap - n, "PROGRAMID", "EVBoard AirRadar");
+    n += adifField(out + n, cap - n, "PROGRAMVERSION", FW_VERSION);
+    n += (size_t)snprintf(out + n, cap - n, "<EOH>\r\n");
+    return n;
+  }
+  const Qso& q = qsoLog[i];
+  struct tm u;
+  const time_t t = (time_t)q.utc;
+  n += adifField(out + n, cap - n, "CALL", q.call);
+  if (q.utc != 0 && gmtime_r(&t, &u)) {
+    snprintf(v, sizeof(v), "%04d%02d%02d", u.tm_year + 1900, u.tm_mon + 1, u.tm_mday);
+    n += adifField(out + n, cap - n, "QSO_DATE", v);
+    snprintf(v, sizeof(v), "%02d%02d%02d", u.tm_hour, u.tm_min, u.tm_sec);
+    n += adifField(out + n, cap - n, "TIME_ON", v);
+  }
+  n += adifField(out + n, cap - n, "BAND", qsoBand(q.freqHz));
+  snprintf(v, sizeof(v), "%.4f", q.freqHz / 1e6);
+  n += adifField(out + n, cap - n, "FREQ", v);
+  if (q.mode >= 4 && q.mode <= 6) {                       // DMR, C4FM, D-STAR: sayısal ses alt modları
+    n += adifField(out + n, cap - n, "MODE", "DIGITALVOICE");
+    n += adifField(out + n, cap - n, "SUBMODE", QSO_MODE[q.mode]);
+  } else if (q.mode == 8) {                               // FT4, MFSK'nın alt modudur
+    n += adifField(out + n, cap - n, "MODE", "MFSK");
+    n += adifField(out + n, cap - n, "SUBMODE", "FT4");
+  } else {
+    n += adifField(out + n, cap - n, "MODE", QSO_MODE[q.mode]);
+  }
+  n += adifField(out + n, cap - n, "RST_SENT", q.rstS);
+  n += adifField(out + n, cap - n, "RST_RCVD", q.rstR);
+  n += adifField(out + n, cap - n, "COMMENT", q.note);
+  if (cfgCall[0]) {                                       // kendi çağrı işaretimiz (SSID'siz) ve lokatörümüz
+    snprintf(v, sizeof(v), "%.9s", cfgCall);
+    char* dash = strchr(v, '-');
+    if (dash) *dash = 0;
+    n += adifField(out + n, cap - n, "STATION_CALLSIGN", v);
+  }
+  maidenhead(homeLat, homeLon, v);
+  n += adifField(out + n, cap - n, "MY_GRIDSQUARE", v);
+  n += (size_t)snprintf(out + n, cap - n, "<EOR>\r\n");
+  return n;
+}
+
+static void drawLog() {
+  char buf[96], tm[48];
+  qsoLoad();
+  const int pages = qsoCount > 0 ? (qsoCount + LOG_ROWS - 1) / LOG_ROWS : 1;
+  if (qsoPage >= pages) qsoPage = pages - 1;
+  if (qsoPage < 0) qsoPage = 0;
+  uiTitle("LOGBOOK");
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  lcd.setTextColor(qsoSaveFailed ? (uint16_t)TFT_YELLOW : greenDim, TFT_BLACK);
+  if (qsoSaveFailed) snprintf(buf, sizeof(buf), "COULD NOT STORE THE LOGBOOK - it is kept until power off");
+  else               snprintf(buf, sizeof(buf), "%d of %d contacts - newest first - UTC - page %d / %d", qsoCount, QSO_MAX, qsoPage + 1, pages);
+  lcd.drawString(buf, 240, 50);
+  if (qsoCount == 0) {
+    uiCenterText("No contacts yet.", 170, TFT_WHITE);
+    uiCenterText("After a QSO tap NEW and", 210, green);
+    uiCenterText("type the callsign.", 234, green);
+  }
+  for (int r = 0; r < LOG_ROWS; r++) {
+    const int i = qsoCount - 1 - (qsoPage * LOG_ROWS + r);
+    if (i < 0) break;
+    const Qso& q = qsoLog[i];
+    const int y = LOG_Y0 + r * LOG_H;
+    lcd.drawFastHLine(10, y + LOG_H - 1, 460, greenDim);
+    lcd.setTextDatum(middle_left);
+    lcd.setTextSize(2);
+    qsoTimeText(q.utc, false, tm, sizeof(tm));
+    lcd.setTextColor(green, TFT_BLACK);
+    lcd.drawString(tm, 10, y + LOG_H / 2);
+    snprintf(buf, sizeof(buf), "%-10.10s%8.3f %s", q.call, q.freqHz / 1e6, QSO_MODE[q.mode]);
+    lcd.setTextColor(greenBright, TFT_BLACK);
+    lcd.drawString(buf, 154, y + LOG_H / 2);
+  }
+  uiButton(LOG_PREV_X, LOG_BTN_Y, LOG_PN_W, LOG_BTN_H, "<", false);
+  uiButton(LOG_NEW_X, LOG_BTN_Y, LOG_MID_W, LOG_BTN_H, "NEW", true);
+  uiButton(LOG_BACK_X, LOG_BTN_Y, LOG_MID_W, LOG_BTN_H, "BACK", false);
+  uiButton(LOG_NEXT_X, LOG_BTN_Y, LOG_PN_W, LOG_BTN_H, ">", false);
+}
+
+static void drawLogQsoRow(int row) {
+  char v[48];
+  const Qso& q = qsoLog[qsoSel];
+  switch (row) {
+    case LQ_CALL: snprintf(v, sizeof(v), "%s >", q.call);                    drawValueRow(row, "CALLSIGN", v);  break;
+    case LQ_TIME: qsoTimeText(q.utc, true, v, sizeof(v));                    drawValueRow(row, "TIME", v);      break;
+    case LQ_FREQ: snprintf(v, sizeof(v), "%.4f MHz >", q.freqHz / 1e6);      drawValueRow(row, "FREQUENCY", v); break;
+    case LQ_MODE: drawValueRow(row, "MODE", QSO_MODE[q.mode]);               break;
+    case LQ_RSTS: snprintf(v, sizeof(v), "%s >", q.rstS);                    drawValueRow(row, "REPORT SENT", v); break;
+    case LQ_RSTR: snprintf(v, sizeof(v), "%s >", q.rstR);                    drawValueRow(row, "REPORT RECEIVED", v); break;
+    default:      snprintf(v, sizeof(v), "%.24s >", q.note[0] ? q.note : "(none)"); drawValueRow(row, "NOTE", v); break;
+  }
+}
+
+static void drawLogQsoButtons() {
+  const bool sure = qsoDelMs != 0 && millis() - qsoDelMs < 4000;
+  uiButton(LQ_DEL_X, LOG_BTN_Y, LQ_BTN_W, LOG_BTN_H, sure ? "TAP AGAIN" : "DELETE", sure);
+  uiButton(LQ_BACK_X, LOG_BTN_Y, LQ_BTN_W, LOG_BTN_H, "BACK", false);
+}
+
+static void drawLogQso() {
+  if (qsoLog == nullptr || qsoSel < 0 || qsoSel >= qsoCount) { screen = SCR_LOG; drawLog(); return; }
+  uiTitle("CONTACT");
+  for (int i = 0; i < LQ_ROWS; i++) drawLogQsoRow(i);
+  drawLogQsoButtons();
+}
+
+static void logKeyboardDone(bool ok) {
+  if (kbPurpose == KB_LOG_CALL && qsoSel < 0) {           // yeni kayıt: frekans ve mod bir öncekinden
+    if (!ok || !kbText[0]) { showScreen(SCR_LOG); return; }
+    char err[64] = "";
+    const double mhz = qsoCount > 0 ? qsoLog[qsoCount - 1].freqHz / 1e6 : 145.5;
+    const int mode = qsoCount > 0 ? qsoLog[qsoCount - 1].mode : 0;
+    const int i = qsoAdd(kbText, mhz, mode, qsoRstFor(mode), qsoRstFor(mode), "", err, sizeof(err));
+    if (i < 0) { snprintf(err, sizeof(err), "%.28s", qsoCount >= QSO_MAX ? "LOGBOOK FULL (500)" : "INVALID: e.g. TA1ABC"); kbShowError(err); return; }
+    qsoSel = i;
+    qsoPage = 0;
+    qsoDelMs = 0;
+    showScreen(SCR_LOG_QSO);
+    return;
+  }
+  if (qsoLog == nullptr || qsoSel < 0 || qsoSel >= qsoCount) { showScreen(SCR_LOG); return; }
+  Qso& q = qsoLog[qsoSel];
+  if (ok) {
+    if (kbPurpose == KB_LOG_CALL) {
+      char c[12];
+      if (!qsoCallOk(kbText, c, sizeof(c))) { kbShowError("INVALID: e.g. TA1ABC"); return; }
+      snprintf(q.call, sizeof(q.call), "%s", c);
+    } else if (kbPurpose == KB_LOG_FREQ) {
+      double mhz = 0;
+      if (!calcParse(kbText, 0.1, 4000.0, mhz)) { kbShowError("INVALID: 0.1 .. 4000 MHz"); return; }
+      q.freqHz = (uint32_t)llround(mhz * 1e6);
+    } else if (kbPurpose == KB_LOG_RSTS || kbPurpose == KB_LOG_RSTR) {
+      if (!qsoRstOk(kbText)) { kbShowError("INVALID: e.g. 59, 599, -12"); return; }
+      snprintf(kbPurpose == KB_LOG_RSTS ? q.rstS : q.rstR, 4, "%.3s", kbText);
+    } else {
+      snprintf(q.note, sizeof(q.note), "%.24s", kbText);
+    }
+    qsoDirty = true;
+  }
+  showScreen(SCR_LOG_QSO);
+}
+
+static void logTap(int x, int y) {
+  char v[16];
+  if (screen == SCR_LOG) {
+    if (y >= LOG_BTN_Y - 4) {
+      const int pages = qsoCount > 0 ? (qsoCount + LOG_ROWS - 1) / LOG_ROWS : 1;
+      if (inRect(x, y, LOG_BACK_X, LOG_BTN_Y, LOG_MID_W, LOG_BTN_H))      showScreen(SCR_HAM);
+      else if (inRect(x, y, LOG_NEW_X, LOG_BTN_Y, LOG_MID_W, LOG_BTN_H)) { qsoSel = -1; openKeyboard(KB_LOG_CALL, "CALLSIGN WORKED", "new contact: time is taken now", "", 11, 1); }
+      else if (inRect(x, y, LOG_PREV_X, LOG_BTN_Y, LOG_PN_W, LOG_BTN_H)) { if (qsoPage > 0) { qsoPage--; showScreen(SCR_LOG); } }
+      else if (inRect(x, y, LOG_NEXT_X, LOG_BTN_Y, LOG_PN_W, LOG_BTN_H)) { if (qsoPage + 1 < pages) { qsoPage++; showScreen(SCR_LOG); } }
+      return;
+    }
+    if (y >= LOG_Y0 && y < LOG_Y0 + LOG_ROWS * LOG_H) {
+      const int i = qsoCount - 1 - (qsoPage * LOG_ROWS + (y - LOG_Y0) / LOG_H);
+      if (i >= 0) { qsoSel = i; qsoDelMs = 0; showScreen(SCR_LOG_QSO); }
+    }
+    return;
+  }
+  // SCR_LOG_QSO
+  if (qsoLog == nullptr || qsoSel < 0 || qsoSel >= qsoCount) { showScreen(SCR_LOG); return; }
+  Qso& q = qsoLog[qsoSel];
+  if (inRect(x, y, LQ_BACK_X, LOG_BTN_Y, LQ_BTN_W, LOG_BTN_H)) { showScreen(SCR_LOG); return; }
+  if (inRect(x, y, LQ_DEL_X, LOG_BTN_Y, LQ_BTN_W, LOG_BTN_H)) {
+    if (qsoDelMs != 0 && millis() - qsoDelMs < 4000) {      // ikinci dokunuş: sil
+      memmove(&qsoLog[qsoSel], &qsoLog[qsoSel + 1], sizeof(Qso) * (size_t)(qsoCount - 1 - qsoSel));
+      qsoCount--;
+      qsoSel = -1;
+      qsoDelMs = 0;
+      qsoDirty = true;
+      showScreen(SCR_LOG);
+    } else {
+      qsoDelMs = millis() ? millis() : 1;
+      drawLogQsoButtons();
+    }
+    return;
+  }
+  for (int row = 0; row < LQ_ROWS; row++) {
+    if (!inRect(x, y, SET_X, SET_Y0 + row * SET_DY, SET_W, SET_H)) continue;
+    switch (row) {
+      case LQ_CALL: openKeyboard(KB_LOG_CALL, "CALLSIGN WORKED", "", q.call, 11, 1); break;
+      case LQ_FREQ: snprintf(v, sizeof(v), "%.4f", q.freqHz / 1e6); openKeyboard(KB_LOG_FREQ, "FREQUENCY MHz", "e.g. 145.500 or 14.074", v, 10, 2); break;
+      case LQ_MODE: {
+        const bool ds = qsoRstDefault(q.rstS), dr = qsoRstDefault(q.rstR);
+        q.mode = (uint8_t)((q.mode + 1) % QSO_MODES);
+        if (ds) snprintf(q.rstS, sizeof(q.rstS), "%s", qsoRstFor(q.mode));      // dokunulmamış rapor moda uyar (59 / 599)
+        if (dr) snprintf(q.rstR, sizeof(q.rstR), "%s", qsoRstFor(q.mode));
+        qsoDirty = true;                                  // (sayfadan çıkınca saklanır)
+        drawLogQsoRow(LQ_MODE); drawLogQsoRow(LQ_RSTS); drawLogQsoRow(LQ_RSTR);
+        break;
+      }
+      case LQ_RSTS: openKeyboard(KB_LOG_RSTS, "REPORT SENT", "e.g. 59, 599 or -12", q.rstS, 3, 2); break;
+      case LQ_RSTR: openKeyboard(KB_LOG_RSTR, "REPORT RECEIVED", "e.g. 59, 599 or -12", q.rstR, 3, 2); break;
+      case LQ_NOTE: openKeyboard(KB_LOG_NOTE, "NOTE", "name, place, rig ...", q.note, 24, 0); break;
+      default: break;
+    }
+    return;
+  }
+}
+
 // HAM RADIO ekranlarındaki dokunmalar
 static void hamTap(int x, int y) {
   switch (screen) {
     case SCR_HAM:
       if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { showScreen(SCR_HOME); break; }
       for (int i = 0; i < HAM_ITEMS; i++) {
-        if (!inRect(x, y, HAM_X, HAM_Y0 + i * HAM_DY, HAM_W, HAM_H)) continue;
-        if (i == 3) { openRepeaters(); break; }
-        if (i == 4) { showScreen(SCR_HAM_PROP); break; }
-        if (i == 5) { showScreen(SCR_HAM_TOOLS); break; }
-        if (i == 2) { bpPage = 0; }
-        showScreen(i == 0 ? SCR_HAM_CLOCK : i == 1 ? SCR_HAM_BEACONS : SCR_HAM_BAND);
+        if (!inRect(x, y, hamTileX(i), hamTileY(i), HAM_W, HAM_H)) continue;
+        if (i == 2) { openRepeaters(); break; }
+        if (i == 3) { showScreen(SCR_HAM_PROP); break; }
+        if (i == 4) { showScreen(SCR_HAM_TOOLS); break; }
+        if (i == 5) { qsoPage = 0; showScreen(SCR_LOG); break; }
+        if (i == 1) { bpPage = 0; }
+        showScreen(i == 0 ? SCR_HAM_BEACONS : SCR_HAM_BAND);
         break;
       }
       break;
     case SCR_HAM_TOOLS:
       if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { showScreen(SCR_HAM); break; }
       for (int i = 0; i < TOOL_ITEMS; i++) {
-        if (!inRect(x, y, HAM_X, HAM_Y0 + i * HAM_DY, HAM_W, HAM_H)) continue;
+        if (!inRect(x, y, TOOL_X, TOOL_Y0 + i * TOOL_DY, TOOL_W, TOOL_H)) continue;
+        if (i == 5) { showScreen(SCR_HAM_PREFIX); break; }
+        if (i == 6) { showScreen(SCR_HAM_MORSE); break; }
         if (i >= 2) refPage = i - 2;
         showScreen(i == 0 ? SCR_HAM_GRID : i == 1 ? SCR_HAM_CALC : SCR_HAM_REF);
         break;
@@ -10121,7 +11404,9 @@ static void hamTap(int x, int y) {
       else if (inRect(x, y, SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H)) { refPage = (refPage + 2) % 3; drawHamRef(); }
       else if (inRect(x, y, SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H)) { refPage = (refPage + 1) % 3; drawHamRef(); }
       break;
-    case SCR_HAM_CLOCK:
+    case SCR_HAM_CLOCK:                                 // (saat HOME ekranından açılır)
+      if (y >= 404) showScreen(SCR_HOME);
+      break;
     case SCR_HAM_BEACONS:
       if (y >= 404) showScreen(SCR_HAM);
       break;
@@ -12021,6 +13306,7 @@ static void bgSave() {
   prefs.putUChar("bga", bgAprs);
   prefs.putUChar("bgm", bgMesh);
   prefs.end();
+  sndSave();                                            // (eski "+ SOUND" seçiminden gelen ton kalıcı olsun)
 }
 
 // Başka bir moddayken gelen mesajların sayısı. Başlıklı sayfalarda sol üst köşeye, ana menüde ilgili satıra
@@ -12035,9 +13321,9 @@ static void badgeService(uint32_t now) {
   lastMs = now;
   const int a = unreadAprs(), m = unreadMesh();
   static int lastA = -1, lastM = -1;
-  if (lastA >= 0 && ((a > lastA && bgAprs == 2) || (m > lastM && bgMesh == 2)) && appMode != MODE_DMR) {      // yeni mesaj: iki kısa ses
-    Serial.println("Mesaj uyarisi: yeni mesaj, sesli uyari");
-    if (audioStart()) { audioBeep(1319, 90); audioBeep(1760, 130); }
+  if (lastA >= 0 && appMode != MODE_DMR) {              // yeni mesaj: seçilen ton (SETTINGS > SOUND)
+    if (a > lastA)      sndMessage(false);
+    else if (m > lastM) sndMessage(true);
   }
   lastA = a;
   lastM = m;
@@ -12071,13 +13357,20 @@ static void meshLoadSettings() {
   prefs.getString("mroot", meshRoot, sizeof(meshRoot));
   prefs.getString("mchan", meshChan, sizeof(meshChan));
   meshPosMode = prefs.getUChar("mpos", 0) % 3;
-  bgAprs = prefs.getUChar("bga", 0) % 3;
-  bgMesh = prefs.getUChar("bgm", 0) % 3;
+  const uint8_t oldA = prefs.getUChar("bga", 0) % 3, oldM = prefs.getUChar("bgm", 0) % 3;      // (5.0 ve öncesi: 2 = sesli)
+  bgAprs = oldA ? 1 : 0;
+  bgMesh = oldM ? 1 : 0;
+  sndVol   = prefs.getUChar("svol", 4) % 7;
+  sndAprs  = prefs.getUChar("sapr", oldA == 1 ? 0 : 1) % 4;                    // eski "sessiz bağlı kal" seçimi sessiz kalır
+  sndMesh  = prefs.getUChar("smsh", oldM == 1 ? 0 : oldM == 2 ? 1 : 2) % 4;
+  sndSat   = prefs.getUChar("ssat", 1) != 0;
+  sndClick = prefs.getUChar("sclk", 0) != 0;
+  sndQuiet = prefs.getUChar("sqh", 0) % 4;
   sleepIdx = prefs.getUChar("slp", 0) % 5;
   ledStatus = prefs.getUChar("lds", 1) != 0;
   ledMsg = prefs.getUChar("ldm", 1) != 0;
   ledBright = prefs.getUChar("ldb", 0) % 3;
-  emgAlarmOn = prefs.getUChar("emg", 1) != 0;
+  { const uint8_t e = prefs.getUChar("emg", 1); emgAlarmOn = e != 0; emgInQuiet = e == 2; }
   prefs.end();
   if (!meshChan[0]) snprintf(meshChan, sizeof(meshChan), MESH_DEFAULT_CHAN);
   if (!meshHost[0]) snprintf(meshHost, sizeof(meshHost), MESH_DEFAULT_HOST);
@@ -12110,9 +13403,13 @@ static void meshKeyboardDone(bool ok) {
 }
 
 // ---------- Açılış ekranı (HOME) ----------
-const int HOME_X = 40, HOME_W = 400, HOME_H = 44, HOME_Y0 = 50, HOME_DY = 49, HOME_ROWS = 7;
+// Üçer kutuluk üç sıra. Bir kutu ileride eklenecek özellikler için boş durur.
+const int HOME_COLS = 3, HOME_TILES = 9, HOME_X0 = 13, HOME_W = 146, HOME_DX = 154, HOME_Y0 = 50, HOME_H = 108, HOME_DY = 114;
+enum { HT_RADAR = 0, HT_APRS, HT_DMR, HT_SAT, HT_MESH, HT_HAM, HT_CLOCK, HT_FREE, HT_SETTINGS };
+static int homeTileX(int i) { return HOME_X0 + (i % HOME_COLS) * HOME_DX; }
+static int homeTileY(int i) { return HOME_Y0 + (i / HOME_COLS) * HOME_DY; }
 
-// Satırların solundaki simgeler; (cx, cy) simgenin ortası
+// Kutuların simgeleri; (cx, cy) simgenin ortası
 static void drawHomeIcon(int item, int cx, int cy, uint16_t c) {
   switch (item) {
     case MODE_RADAR:                                    // radar: halkalar, tarama çizgisi, bir hedef
@@ -12204,36 +13501,39 @@ static void drawHomeStatus() {
   lcd.drawString("EV-Board  v" FW_VERSION, 240, 452);
 }
 
+// APRS ve MESH kutularının sağ üst köşesi: okunmamış mesaj sayısı, bağlıysa "ON", acil durumda "SOS"
 static void drawHomeCounts() {
   char t[12];
   for (int k = 0; k < 2; k++) {
-    const int row = k == 0 ? 1 : 4, n = k == 0 ? unreadAprs() : unreadMesh();
+    const int tile = k == 0 ? HT_APRS : HT_MESH, n = k == 0 ? unreadAprs() : unreadMesh();
     const bool on = k == 0 ? (bgAprs && aprsState == APRS_ONLINE) : (bgMesh && meshState == MESH_ONLINE);
-    const int y = HOME_Y0 + row * HOME_DY;
     const bool sos = k == 0 && emgActive;                 // APRS acil durum alarmı
     if (sos) snprintf(t, sizeof(t), "SOS");
     else if (n > 0) snprintf(t, sizeof(t), "%d NEW", n > 99 ? 99 : n); else snprintf(t, sizeof(t), on ? "ON" : "");
-    lcd.setTextDatum(middle_right);
+    lcd.setTextDatum(top_right);
     lcd.setTextSize(2);
-    lcd.setTextPadding(84);
+    lcd.setTextPadding(76);
     lcd.setTextColor(sos ? lcd.color565(255, 60, 60) : n > 0 ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
-    lcd.drawString(t, HOME_X + HOME_W - 10, y + HOME_H / 2);
+    lcd.drawString(t, homeTileX(tile) + HOME_W - 10, homeTileY(tile) + 8);
     lcd.setTextPadding(0);
   }
 }
 
 static void drawHome() {
-  static const char* const NAMES[HOME_ROWS] = {"AIRCRAFT RADAR", "APRS MAP", "DMR MONITOR", "SATELLITES", "MESH (MESHTASTIC)", "HAM RADIO", "SETTINGS"};
+  static const char* const NAMES[HOME_TILES] = {"RADAR", "APRS", "DMR", "SATELLITES", "MESH", "HAM RADIO", "CLOCK", "", "SETTINGS"};
+  static const int8_t ICON[HOME_TILES] = {MODE_RADAR, MODE_APRS, MODE_DMR, MODE_SAT, 7, 4, 10, -1, 9};      // 7: mesh, 4: HAM RADIO, 10: saat, 9: ayarlar
   uiTitle("HOME");
-  for (int i = 0; i < HOME_ROWS; i++) {
-    const int y = HOME_Y0 + i * HOME_DY;
-    const uint16_t c = (i == HOME_ROWS - 1) ? green : greenBright;      // ayarlar satırı biraz daha sönük
-    lcd.drawRect(HOME_X, y, HOME_W, HOME_H, c);
-    drawHomeIcon(i == 4 ? 7 : i == 5 ? 4 : i == 6 ? 9 : i, HOME_X + 44, y + HOME_H / 2, c);       // 7: mesh, 4: HAM RADIO, 9: ayarlar
-    lcd.setTextDatum(middle_left);
+  for (int i = 0; i < HOME_TILES; i++) {
+    const int x = homeTileX(i), y = homeTileY(i);
+    if (ICON[i] < 0) { lcd.drawRoundRect(x, y, HOME_W, HOME_H, 8, greenDim); continue; }      // boş kutu
+    const uint16_t c = (i == HT_SETTINGS) ? green : greenBright;        // ayarlar kutusu biraz daha sönük
+    lcd.drawRoundRect(x, y, HOME_W, HOME_H, 8, c);
+    if (ICON[i] == 10) drawHamIcon(0, x + HOME_W / 2, y + 46, c);
+    else               drawHomeIcon(ICON[i], x + HOME_W / 2, y + 46, c);
+    lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(c, TFT_BLACK);
-    lcd.drawString(NAMES[i], HOME_X + 96, y + HOME_H / 2);
+    lcd.drawString(NAMES[i], x + HOME_W / 2, y + 88);
   }
   drawHomeCounts();
   drawHomeStatus();
@@ -12252,12 +13552,566 @@ static void drawModePage() {
 // ---------- Ekranlar arası geçiş ve dokunma olayları ----------
 static uint32_t lastFetchReqMs = 0;       // son veri isteğinin zamanı
 
+static const char WEB_PAGE[] PROGMEM =
+  "<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>EVBoard AirRadar</title>\n"
+  "<style>\n"
+  "body{background:#000;color:#3f6;font:15px monospace;padding:12px;max-width:760px;margin:auto}\n"
+  "h1{font-size:18px;border-bottom:1px solid #063;padding-bottom:6px}\n"
+  "h2{font-size:15px;color:#ff0;margin:20px 0 4px}\n"
+  "input,select{background:#010;color:#ff0;border:1px solid #063;font:15px monospace;padding:6px;box-sizing:border-box;width:100%}\n"
+  "label{display:block;color:#3a5;font-size:12px;margin-top:6px}\n"
+  ".r{display:flex;gap:6px}.r>div{flex:1}\n"
+  "button{background:#010;color:#3f6;border:1px solid #3f6;font:15px monospace;padding:10px 14px;margin:10px 6px 0 0}\n"
+  "#m{color:#ff0;min-height:20px;margin:12px 0}\n"
+  "small{color:#285}\n"
+  "table{border-collapse:collapse;width:100%;font-size:13px;margin-top:10px}td{border-bottom:1px solid #032;padding:3px 4px}\n"
+  "</style></head><body>\n"
+  "<h1>EVBoard AirRadar - web setup</h1>\n"
+  "<div id=L><label>PIN shown on the device screen</label><input id=pin inputmode=numeric maxlength=6 autocomplete=off><button onclick='login()'>SIGN IN</button></div>\n"
+  "<div id=A style='display:none'></div><div id=m></div>\n"
+  "<script>\n"
+  "var T='',C=null;\n"
+  "function $(i){return document.getElementById(i)}\n"
+  "function msg(s){$('m').textContent=s}\n"
+  "function gone(){msg('Device not reachable. Is the WEB SETUP page still open on its screen?')}\n"
+  "function api(p,o){o=o||{};o.headers={'X-Token':T};return fetch(p,o).then(function(r){return r.json()})}\n"
+  "function login(){fetch('/api/login',{method:'POST',body:$('pin').value}).then(function(r){return r.json()}).then(function(j){if(!j.ok){msg(j.error);return}T=j.token;msg('');load()}).catch(gone)}\n"
+  "function load(){api('/api/config').then(function(j){if(j.ok===false){msg(j.error);return}C=j;draw()}).catch(gone)}\n"
+  "function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/'/g,'&#39;').replace(/</g,'&lt;')}\n"
+  "function inp(id,label,val,max){return '<label>'+label+'</label><input id='+id+' maxlength='+max+\" value='\"+esc(val)+\"'>\"}\n"
+  "function sel(id,label,opts,val){var s='<label>'+label+'</label><select id='+id+'>',i;for(i=0;i<opts.length;i++)s+='<option value='+i+(i==val?' selected':'')+'>'+opts[i]+'</option>';return s+'</select>'}\n"
+  "function draw(){var h='',i,S=C.sound,G=C.log,TN=['off','double','single','triple'],OO=['off','on'];\n"
+  "h+='<h2>LOCATION</h2>'+inp('ln','name',C.location.name,16)+'<div class=r><div>'+inp('la','latitude (south is negative)',C.location.lat,12)+'</div><div>'+inp('lo','longitude (west is negative)',C.location.lon,12)+'</div></div>';\n"
+  "h+='<h2>CALLSIGN</h2>'+inp('cs','your own callsign, e.g. TA1ABC or TA1ABC-7',C.callsign,9);\n"
+  "h+='<h2>APRS BEACON TEXTS</h2>'+inp('bc','comment',C.beacon.comment,36)+inp('bs','status (empty: not sent)',C.beacon.status,40);\n"
+  "h+='<h2>APRS QUICK RECIPIENTS</h2><small>The prefix is put in front of every message to that station; keep its trailing space.</small>';\n"
+  "for(i=0;i<C.quickTo.length;i++)h+='<div class=r><div>'+inp('qc'+i,'callsign '+(i+1),C.quickTo[i].call,9)+'</div><div>'+inp('qp'+i,'prefix',C.quickTo[i].prefix,21)+'</div></div>';\n"
+  "h+='<h2>APRS QUICK TEXTS</h2>';\n"
+  "for(i=0;i<C.quickText.length;i++)h+=inp('qt'+i,'text '+(i+1),C.quickText[i],43);\n"
+  "h+=\"<h2>DMR TALKGROUPS</h2><label><input type=checkbox id=dt style='width:auto'\"+(C.dmr.turkey?' checked':'')+'> all groups starting with 286 (Turkey)</label><div class=r>';\n"
+  "for(i=0;i<C.dmr.groups.length;i++)h+='<div>'+inp('dg'+i,'group '+(i+1),C.dmr.groups[i]||'',8)+'</div>';\n"
+  "h+='</div><h2>YOUR OWN REPEATERS</h2><small>Listen frequency in MHz (144-146 or 430-440), tone in Hz or empty. An empty name removes the row.</small>';\n"
+  "for(i=0;i<C.repeaterSlots;i++){var r=C.repeaters[i]||{};h+='<div class=r><div>'+inp('rn'+i,'name '+(i+1),r.name,19)+'</div><div>'+inp('rf'+i,'MHz',r.rx,9)+'</div><div>'+inp('rt'+i,'tone',r.tone||'',5)+'</div></div>'}\n"
+  "h+='<h2>MESH (MQTT)</h2>'+inp('mh','server',C.mesh.host,39)+inp('mu','user name',C.mesh.user,31)+'<div class=r><div>'+inp('mr','root topic',C.mesh.root,23)+'</div><div>'+inp('mc','channel',C.mesh.channel,13)+'</div></div>';\n"
+  "h+='<h2>SOUND</h2><div class=r><div>'+sel('sv','volume',['muted',1,2,3,4,5,6],S.volume)+'</div><div>'+sel('sa','APRS message',TN,S.aprs)+'</div><div>'+sel('sm','MESH message',TN,S.mesh)+'</div></div><div class=r><div>'+sel('ss','satellite alarm',OO,S.satellite?1:0)+'</div><div>'+sel('se','emergency alarm',['off','on','on, also in quiet hours'],S.emergency)+'</div></div><div class=r><div>'+sel('sk','key click',OO,S.click?1:0)+'</div><div>'+sel('sq','quiet hours',['off','22:00 - 07:00','23:00 - 07:00','00:00 - 08:00'],S.quiet)+'</div></div>';\n"
+  "h+='<p><small>Saved WiFi networks: '+esc(C.wifi.join(', ')||'none')+'. Passwords (WiFi, MQTT, DMR) are never shown here, cannot be changed here and are not part of the backup.</small></p>';\n"
+  "h+=\"<button onclick='save()'>SAVE TO DEVICE</button><button onclick='bk()'>DOWNLOAD BACKUP</button><button onclick=\\\"$('f').click()\\\">RESTORE BACKUP</button><input type=file id=f style='display:none' onchange='rs(this)'>\";\n"
+  "h+='<h2>LOGBOOK</h2><small>'+G.count+' of '+G.max+' contacts on the device. Times are UTC; a new contact gets the current time. These buttons act at once, without SAVE.</small><div class=r><div>'+inp('gc','callsign worked','',11)+'</div><div>'+inp('gf','MHz',G.lastFreq,10)+'</div><div>'+sel('gm','mode',G.modes,G.lastMode)+'</div></div><div class=r><div>'+inp('gs','RST sent','59',3)+'</div><div>'+inp('gr','RST received','59',3)+'</div><div>'+inp('gn','note','',24)+'</div></div>';\n"
+  "h+=\"<button onclick='addq()'>ADD CONTACT</button><button onclick='adif()'>DOWNLOAD ADIF</button><button onclick='clr()'>CLEAR LOGBOOK</button>\";\n"
+  "if(G.recent.length){h+='<table>';for(i=0;i<G.recent.length;i++){var q=G.recent[i];h+='<tr><td>'+esc(q.time)+'<td>'+esc(q.call)+'<td>'+esc(q.freq)+'<td>'+esc(q.mode)+'<td>'+esc(q.sent)+' / '+esc(q.rcvd)+'<td>'+esc(q.note)}h+='</table><small>The newest '+G.recent.length+'. The ADIF file has them all. Edit or delete a contact on the device.</small>'}\n"
+  "$('A').innerHTML=h;$('A').style.display='';$('L').style.display='none'}\n"
+  "function v(i){return $(i).value.trim()}\n"
+  "function num(i){var s=v(i).replace(',','.');return s===''?null:parseFloat(s)}\n"
+  "function collect(){var i,o={location:{name:v('ln'),lat:num('la'),lon:num('lo')},callsign:v('cs'),beacon:{comment:v('bc'),status:v('bs')},quickTo:[],quickText:[],dmr:{turkey:$('dt').checked,groups:[]},repeaters:[],mesh:{host:v('mh'),user:v('mu'),root:v('mr'),channel:v('mc')},sound:{volume:+$('sv').value,aprs:+$('sa').value,mesh:+$('sm').value,satellite:$('ss').value=='1',emergency:+$('se').value,click:$('sk').value=='1',quiet:+$('sq').value}};\n"
+  "for(i=0;i<C.quickTo.length;i++)o.quickTo.push({call:v('qc'+i),prefix:$('qp'+i).value});\n"
+  "for(i=0;i<C.quickText.length;i++)o.quickText.push(v('qt'+i));\n"
+  "for(i=0;i<C.dmr.groups.length;i++)o.dmr.groups.push(parseInt(v('dg'+i))||0);\n"
+  "for(i=0;i<C.repeaterSlots;i++){if(!v('rn'+i))continue;var old=C.repeaters[i]||{};o.repeaters.push({name:v('rn'+i),rx:num('rf'+i),tone:num('rt'+i)||0,lat:old.lat,lon:old.lon})}\n"
+  "return o}\n"
+  "function post(body,okText){msg('saving...');api('/api/config',{method:'POST',body:body}).then(function(j){if(j.ok){msg(okText);load()}else msg('NOT saved: '+j.error)}).catch(gone)}\n"
+  "function save(){post(JSON.stringify(collect()),'Saved to the device.')}\n"
+  "function act(p,body,okText){msg('working...');api(p,{method:'POST',body:body}).then(function(j){if(j.ok){msg(okText);load()}else msg('NOT done: '+j.error)}).catch(gone)}\n"
+  "function addq(){act('/api/log',JSON.stringify({call:v('gc'),freq:num('gf'),mode:+$('gm').value,sent:v('gs'),rcvd:v('gr'),note:v('gn')}),'Contact added.')}\n"
+  "function adif(){location='/api/log.adi?t='+T}\n"
+  "function clr(){if(confirm('Erase ALL contacts on the device? Download the ADIF file first.'))act('/api/log/clear','CLEAR','Logbook cleared.')}\n"
+  "function bk(){location='/api/backup?t='+T}\n"
+  "function rs(e){if(!e.files.length)return;var r=new FileReader();r.onload=function(){post(r.result,'Backup restored.')};r.readAsText(e.files[0]);e.value=''}\n"
+  "</script></body></html>\n";
+
+// ============================================================================
+// Web yönetim paneli (HOME > SETTINGS > WIFI > WEB)
+// ============================================================================
+// Yalnızca WEB SETUP sayfası açıkken çalışan küçük bir HTTP sunucusu: uzun metinleri telefondan ya da
+// bilgisayardan girmek ve ayarları yedeklemek için. Ekranda gösterilen tek kullanımlık PIN ile girilir;
+// beş yanlış denemede kilitlenir. Şifreler (WiFi, MQTT, DMR) panelde gösterilmez, değiştirilemez ve
+// yedeğe girmez. Bağlantı şifresiz HTTP'dir; kendi ağınız içindir.
+static WiFiServer webServer(80);
+static bool     webOn = false, webLocked = false, webNoteDirty = false;
+static char     webPin[8] = "", webToken[20] = "";
+static int      webFails = 0;
+static uint32_t webRequests = 0, webSaves = 0;
+static char     webNote[48] = "";
+static char*    webBuf = nullptr;                         // PSRAM: istek ve yanıt gövdesi
+const size_t    WEB_BUF = 16384, WEB_BODY_MAX = 12000;
+
+static void webStop() {
+  if (!webOn) return;
+  webServer.end();
+  webOn = false;
+  webToken[0] = webPin[0] = 0;
+  Serial.println("Web paneli: kapatildi");
+}
+
+static bool webStart() {
+  if (webOn) return true;
+  if (WiFi.status() != WL_CONNECTED) return false;
+  if (webBuf == nullptr) webBuf = (char*)ps_malloc(WEB_BUF);
+  if (webBuf == nullptr) return false;
+  snprintf(webPin, sizeof(webPin), "%06lu", (unsigned long)(esp_random() % 1000000UL));
+  webToken[0] = 0;
+  webFails = 0;
+  webLocked = false;
+  webRequests = webSaves = 0;
+  snprintf(webNote, sizeof(webNote), "waiting for a browser...");
+  webServer.begin();
+  webOn = true;
+  Serial.printf("Web paneli: acildi, http://%s\n", WiFi.localIP().toString().c_str());      // (PIN seri porta yazılmaz)
+  return true;
+}
+
+static void webSetNote(const char* text) {
+  snprintf(webNote, sizeof(webNote), "%s", text);
+  webNoteDirty = true;
+}
+
+static void webSend(WiFiClient& c, int code, const char* ctype, const char* body, size_t len, const char* extra) {
+  char head[224];
+  const int hn = snprintf(head, sizeof(head), "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %u\r\nConnection: close\r\nCache-Control: no-store\r\n%s\r\n",
+                          code, code == 200 ? "OK" : "Error", ctype, (unsigned)len, extra ? extra : "");
+  c.write((const uint8_t*)head, (size_t)hn);
+  for (size_t off = 0; off < len; off += 1024) c.write((const uint8_t*)body + off, len - off > 1024 ? 1024 : len - off);
+}
+
+static void webError(WiFiClient& c, int code, const char* message) {
+  char body[160];
+  const int n = snprintf(body, sizeof(body), "{\"ok\":false,\"error\":\"%s\"}", message);
+  webSend(c, code, "application/json", body, (size_t)n, nullptr);
+}
+
+// İstek başlığından bir alanı okur (ad büyük-küçük harfe duyarsız); yoksa boş
+static void webHeader(const char* head, const char* name, char* out, size_t cap) {
+  out[0] = 0;
+  const size_t nl = strlen(name);
+  for (const char* p = strstr(head, "\r\n"); p != nullptr; p = strstr(p + 2, "\r\n")) {
+    if (strncasecmp(p + 2, name, nl) != 0 || p[2 + nl] != ':') continue;
+    const char* v = p + 3 + nl;
+    while (*v == ' ') v++;
+    size_t k = 0;
+    while (v[k] && v[k] != '\r' && k + 1 < cap) { out[k] = v[k]; k++; }
+    out[k] = 0;
+    return;
+  }
+}
+
+// Düz ASCII metni sınırıyla kopyalar; fazla uzunsa ya da yazdırılamayan karakter varsa false
+static bool webText(const char* s, char* out, size_t cap) {
+  if (s == nullptr) return false;
+  const size_t n = strlen(s);
+  if (n >= cap) return false;
+  for (size_t i = 0; i < n; i++) if ((unsigned char)s[i] < 32 || (unsigned char)s[i] > 126) return false;
+  memcpy(out, s, n + 1);
+  return true;
+}
+
+// Düzenlenebilir ayarları JSON olarak webBuf'a yazar; uzunluğu döner. Şifre içermez.
+static size_t webConfigJson(bool pretty) {
+  if (!quickLoaded) quickLoad();
+  if (!rptUserLoaded) rptUserLoad();
+  JsonDocument doc(&psramAllocator);
+  doc["app"] = "EVBoard AirRadar";
+  doc["version"] = FW_VERSION;
+  doc["schema"] = 1;
+  doc["location"]["name"] = homeName;
+  doc["location"]["lat"] = homeLat;
+  doc["location"]["lon"] = homeLon;
+  doc["callsign"] = cfgCall;
+  doc["beacon"]["comment"] = beaconComment;
+  doc["beacon"]["status"] = beaconStatus;
+  for (int i = 0; i < QK_SLOTS; i++) {
+    doc["quickTo"][i]["call"] = quickTo[i].call;
+    doc["quickTo"][i]["prefix"] = quickTo[i].prefix;
+    doc["quickText"][i] = quickText[i];
+  }
+  doc["dmr"]["turkey"] = dmrTurkey;
+  for (int i = 0; i < DMR_TG_SLOTS; i++) doc["dmr"]["groups"][i] = dmrTg[i];
+  doc["repeaterSlots"] = RPT_USER_MAX;
+  doc["repeaters"].to<JsonArray>();
+  for (int i = 0; i < rptUserCount; i++) {
+    doc["repeaters"][i]["name"] = rptUser[i].name;
+    doc["repeaters"][i]["rx"] = round(rptUser[i].rxHz / 100.0) / 10000.0;
+    doc["repeaters"][i]["tone"] = rptUser[i].toneD / 10.0;
+    doc["repeaters"][i]["lat"] = rptUser[i].lat;
+    doc["repeaters"][i]["lon"] = rptUser[i].lon;
+  }
+  doc["mesh"]["host"] = meshHost;
+  doc["mesh"]["user"] = meshUser;
+  doc["mesh"]["root"] = meshRoot;
+  doc["mesh"]["channel"] = meshChan;
+  doc["sound"]["volume"] = sndVol;
+  doc["sound"]["aprs"] = sndAprs;
+  doc["sound"]["mesh"] = sndMesh;
+  doc["sound"]["satellite"] = sndSat;
+  doc["sound"]["emergency"] = !emgAlarmOn ? 0 : emgInQuiet ? 2 : 1;
+  doc["sound"]["click"] = sndClick;
+  doc["sound"]["quiet"] = sndQuiet;
+  doc["wifi"].to<JsonArray>();
+  for (int i = 0; i < wifiNetCount; i++) doc["wifi"][i] = wifiNets[i].ssid;        // yalnızca adlar
+  if (!pretty) {                                        // defter özeti: yalnızca sayfa için (yedeğe girmez; ADIF ayrı iner)
+    char t[48];
+    qsoLoad();
+    doc["log"]["count"] = qsoCount;
+    doc["log"]["max"] = QSO_MAX;
+    for (int i = 0; i < QSO_MODES; i++) doc["log"]["modes"][i] = QSO_MODE[i];
+    snprintf(t, sizeof(t), "%.4f", qsoCount > 0 ? qsoLog[qsoCount - 1].freqHz / 1e6 : 145.5);
+    doc["log"]["lastFreq"] = t;
+    doc["log"]["lastMode"] = qsoCount > 0 ? qsoLog[qsoCount - 1].mode : 0;
+    doc["log"]["recent"].to<JsonArray>();
+    for (int k = 0; k < QSO_RECENT && k < qsoCount; k++) {
+      const Qso& q = qsoLog[qsoCount - 1 - k];
+      JsonObject o = doc["log"]["recent"].add<JsonObject>();
+      qsoTimeText(q.utc, true, t, sizeof(t));
+      o["time"] = t;
+      o["call"] = q.call;
+      snprintf(t, sizeof(t), "%.4f", q.freqHz / 1e6);
+      o["freq"] = t;
+      o["mode"] = QSO_MODE[q.mode];
+      o["sent"] = q.rstS;
+      o["rcvd"] = q.rstR;
+      o["note"] = q.note;
+    }
+  }
+  return pretty ? serializeJsonPretty(doc, webBuf, WEB_BUF) : serializeJson(doc, webBuf, WEB_BUF);
+}
+
+// Gelen JSON'u denetler ve uygular. Önce her alan geçici kopyalara doğrulanır; bir hata varsa hiçbir
+// şey değişmez. Verilmeyen bölümler olduğu gibi kalır. Hata metni err'e yazılır.
+static bool webApply(const char* body, size_t len, char* err, size_t en) {
+  static QuickTo  nTo[QK_SLOTS];
+  static char     nText[QK_SLOTS][44];
+  static RptUser  nRpt[RPT_USER_MAX];
+  char   nName[17], nCall[12], nCmt[37], nStat[41], nHost[40], nUser[32], nRoot[24], nChan[14];
+  double nLat = homeLat, nLon = homeLon;
+  uint32_t nTg[DMR_TG_SLOTS];
+  bool   nTurkey = dmrTurkey;
+  int    nRptCount = 0;
+  if (!quickLoaded) quickLoad();
+  if (!rptUserLoaded) rptUserLoad();
+
+  JsonDocument doc(&psramAllocator);
+  if (deserializeJson(doc, body, len)) { snprintf(err, en, "not valid JSON"); return false; }
+  const bool hLoc = doc["location"].is<JsonObject>(), hCall = doc["callsign"].is<const char*>(), hBcn = doc["beacon"].is<JsonObject>();
+  const bool hTo = doc["quickTo"].is<JsonArray>(), hText = doc["quickText"].is<JsonArray>(), hDmr = doc["dmr"].is<JsonObject>();
+  const bool hRpt = doc["repeaters"].is<JsonArray>(), hMesh = doc["mesh"].is<JsonObject>(), hSnd = doc["sound"].is<JsonObject>();
+  int nSnd[4] = {sndVol, sndAprs, sndMesh, sndQuiet}, nEmg = !emgAlarmOn ? 0 : emgInQuiet ? 2 : 1;
+  if (hSnd) {                                           // ses ayarları: verilmeyen alan olduğu gibi kalır
+    static const char* const KEY[4] = {"volume", "aprs", "mesh", "quiet"};
+    static const int8_t TOP[4] = {6, 3, 3, 3};
+    for (int i = 0; i < 4; i++) {
+      if (doc["sound"][KEY[i]].isNull()) continue;
+      if (!doc["sound"][KEY[i]].is<int>() || doc["sound"][KEY[i]].as<int>() < 0 || doc["sound"][KEY[i]].as<int>() > TOP[i]) { snprintf(err, en, "sound %s: use 0..%d", KEY[i], (int)TOP[i]); return false; }
+      nSnd[i] = doc["sound"][KEY[i]].as<int>();
+    }
+    if (!doc["sound"]["emergency"].isNull()) {
+      if (!doc["sound"]["emergency"].is<int>() || doc["sound"]["emergency"].as<int>() < 0 || doc["sound"]["emergency"].as<int>() > 2) { snprintf(err, en, "sound emergency: use 0..2"); return false; }
+      nEmg = doc["sound"]["emergency"].as<int>();
+    }
+  }
+  if (!hLoc && !hCall && !hBcn && !hTo && !hText && !hDmr && !hRpt && !hMesh && !hSnd) { snprintf(err, en, "nothing to apply: not a settings file"); return false; }
+
+  if (hLoc) {
+    if (!webText(doc["location"]["name"] | "", nName, sizeof(nName)) || !nName[0]) { snprintf(err, en, "location name: 1-16 plain characters"); return false; }
+    if (!doc["location"]["lat"].is<double>() || !doc["location"]["lon"].is<double>()) { snprintf(err, en, "location: latitude and longitude must be numbers"); return false; }
+    // (JSON kitaplığı kısa ondalıkları tek duyarlıklı saklayabilir: 5 basamağa, yaklaşık 1 m'ye yuvarlanır)
+    nLat = round(doc["location"]["lat"].as<double>() * 1e5) / 1e5;
+    nLon = round(doc["location"]["lon"].as<double>() * 1e5) / 1e5;
+    if (!(nLat >= -90.0 && nLat <= 90.0) || !(nLon >= -180.0 && nLon <= 180.0)) { snprintf(err, en, "location: use -90..90 and -180..180"); return false; }
+  }
+  if (hCall) {
+    if (!webText(doc["callsign"] | "", nCall, 10)) { snprintf(err, en, "callsign: too long"); return false; }
+    if (nCall[0] && !normalizeCallsign(nCall)) { snprintf(err, en, "callsign: e.g. TA1ABC or TA1ABC-7"); return false; }
+  }
+  if (hBcn) {
+    if (!webText(doc["beacon"]["comment"] | "", nCmt, sizeof(nCmt))) { snprintf(err, en, "beacon comment: at most 36 plain characters"); return false; }
+    if (!webText(doc["beacon"]["status"] | "", nStat, sizeof(nStat))) { snprintf(err, en, "beacon status: at most 40 plain characters"); return false; }
+  }
+  if (hTo) {
+    memset(nTo, 0, sizeof(nTo));
+    for (int i = 0; i < QK_SLOTS && i < (int)doc["quickTo"].size(); i++) {
+      char call[12];
+      if (!webText(doc["quickTo"][i]["call"] | "", call, 10) || (call[0] && !normalizeCallsign(call))) { snprintf(err, en, "quick recipient %d: not a callsign", i + 1); return false; }
+      snprintf(nTo[i].call, sizeof(nTo[i].call), "%.9s", call);
+      if (!webText(doc["quickTo"][i]["prefix"] | "", nTo[i].prefix, sizeof(nTo[i].prefix))) { snprintf(err, en, "quick recipient %d: prefix at most 21 plain characters", i + 1); return false; }
+      if (!nTo[i].call[0]) nTo[i].prefix[0] = 0;
+    }
+  }
+  if (hText) {
+    memset(nText, 0, sizeof(nText));
+    for (int i = 0; i < QK_SLOTS && i < (int)doc["quickText"].size(); i++) {
+      if (!webText(doc["quickText"][i] | "", nText[i], sizeof(nText[i]))) { snprintf(err, en, "quick text %d: at most 43 plain characters", i + 1); return false; }
+    }
+  }
+  if (hDmr) {
+    nTurkey = doc["dmr"]["turkey"] | dmrTurkey;
+    for (int i = 0; i < DMR_TG_SLOTS; i++) {
+      const double g = doc["dmr"]["groups"][i] | 0.0;
+      if (!(g >= 0.0 && g <= 16777215.0)) { snprintf(err, en, "DMR group %d: 1 .. 16777215", i + 1); return false; }
+      nTg[i] = (uint32_t)g;
+    }
+  }
+  if (hRpt) {
+    if ((int)doc["repeaters"].size() > RPT_USER_MAX) { snprintf(err, en, "at most %d own repeaters", RPT_USER_MAX); return false; }
+    memset(nRpt, 0, sizeof(nRpt));
+    for (int i = 0; i < (int)doc["repeaters"].size(); i++) {
+      RptUser& u = nRpt[nRptCount];
+      if (!webText(doc["repeaters"][i]["name"] | "", u.name, sizeof(u.name)) || !u.name[0]) { snprintf(err, en, "repeater %d: name 1-19 plain characters", i + 1); return false; }
+      const double mhz = doc["repeaters"][i]["rx"] | 0.0, tone = doc["repeaters"][i]["tone"] | 0.0;
+      if (!((mhz >= 144.0 && mhz <= 146.0) || (mhz >= 430.0 && mhz <= 440.0))) { snprintf(err, en, "repeater %d: 144-146 or 430-440 MHz", i + 1); return false; }
+      if (tone != 0.0 && (tone < 60.0 || tone > 260.0)) { snprintf(err, en, "repeater %d: tone 67 .. 254.1 or empty", i + 1); return false; }
+      const double la = doc["repeaters"][i]["lat"] | homeLat, lo = doc["repeaters"][i]["lon"] | homeLon;
+      if (!(la >= -90.0 && la <= 90.0) || !(lo >= -180.0 && lo <= 180.0)) { snprintf(err, en, "repeater %d: position out of range", i + 1); return false; }
+      u.rxHz = (uint32_t)(llround(mhz * 1e4) * 100);      // 100 Hz'e yuvarla (aynı nedenle)
+      u.toneD = (uint16_t)lround(tone * 10.0);
+      u.lat = (float)la;
+      u.lon = (float)lo;
+      nRptCount++;
+    }
+  }
+  if (hMesh) {
+    if (!webText(doc["mesh"]["host"] | "", nHost, sizeof(nHost)) || !webText(doc["mesh"]["user"] | "", nUser, sizeof(nUser)) ||
+        !webText(doc["mesh"]["root"] | "", nRoot, sizeof(nRoot)) || !webText(doc["mesh"]["channel"] | "", nChan, sizeof(nChan))) { snprintf(err, en, "mesh: a field is too long or has special characters"); return false; }
+  }
+
+  // Hepsi geçerli: uygula ve sakla (flaşa yazarken ekran düz siyah)
+  lcd.fillScreen(TFT_BLACK);
+  if (hLoc) {
+    const bool moved = fabs(nLat - homeLat) > 1e-9 || fabs(nLon - homeLon) > 1e-9;
+    snprintf(homeName, sizeof(homeName), "%s", nName);
+    if (moved) applyLocation(nLat, nLon);
+  }
+  if (hCall) snprintf(cfgCall, sizeof(cfgCall), "%.9s", nCall);
+  if (hBcn) { snprintf(beaconComment, sizeof(beaconComment), "%s", nCmt); snprintf(beaconStatus, sizeof(beaconStatus), "%s", nStat); }
+  if (hDmr) { dmrTurkey = nTurkey; for (int i = 0; i < DMR_TG_SLOTS; i++) dmrTg[i] = nTg[i]; }
+  if (hLoc || hCall || hBcn || hDmr) saveSettings();
+  if (hSnd) {
+    sndVol = (uint8_t)nSnd[0]; sndAprs = (uint8_t)nSnd[1]; sndMesh = (uint8_t)nSnd[2]; sndQuiet = (uint8_t)nSnd[3];
+    emgAlarmOn = nEmg != 0; emgInQuiet = nEmg == 2;
+    if (!emgAlarmOn) emgActive = false;
+    if (doc["sound"]["satellite"].is<bool>()) sndSat = doc["sound"]["satellite"].as<bool>();
+    if (doc["sound"]["click"].is<bool>())     sndClick = doc["sound"]["click"].as<bool>();
+    sndSave();
+  }
+  if (hLoc) wifiNetLocSync();
+  if (hTo) memcpy(quickTo, nTo, sizeof(quickTo));
+  if (hText) memcpy(quickText, nText, sizeof(quickText));
+  if (hTo || hText) quickSave();
+  if (hRpt) {
+    memcpy(rptUser, nRpt, sizeof(rptUser));
+    rptUserCount = nRptCount;
+    rptUserSave();
+    if (rpts != nullptr && rptLoaded) {                 // açık liste: elle eklenenleri yeniden diz
+      int n = 0;
+      for (int i = 0; i < rptCount; i++) if (!rpts[i].user) rpts[n++] = rpts[i];
+      rptCount = n;
+      rptAppendUser();
+      rptSort();
+    }
+  }
+  if (hMesh) {
+    snprintf(meshHost, sizeof(meshHost), "%s", nHost[0] ? nHost : MESH_DEFAULT_HOST);
+    snprintf(meshUser, sizeof(meshUser), "%s", nUser);
+    snprintf(meshRoot, sizeof(meshRoot), "%s", nRoot[0] ? nRoot : MESH_DEFAULT_ROOT);
+    snprintf(meshChan, sizeof(meshChan), "%s", nChan[0] ? nChan : MESH_DEFAULT_CHAN);
+    Preferences pf;
+    pf.begin("airradar", false);
+    pf.putString("mhost", meshHost);
+    pf.putString("muser", meshUser);
+    pf.putString("mroot", meshRoot);
+    pf.putString("mchan", meshChan);
+    pf.end();
+  }
+  return true;
+}
+
+static void drawWebStatus() {
+  char buf[64];
+  lcd.setTextDatum(top_center);
+  lcd.setTextSize(2);
+  lcd.setTextPadding(450);
+  lcd.setTextColor(webLocked ? lcd.color565(255, 80, 80) : (uint16_t)TFT_WHITE, TFT_BLACK);
+  lcd.drawString(webNote, 240, 232);
+  lcd.setTextSize(1);
+  lcd.setTextColor(green, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "requests %lu - saved %lu", (unsigned long)webRequests, (unsigned long)webSaves);
+  lcd.drawString(buf, 240, 258);
+  lcd.setTextPadding(0);
+}
+
+static void drawWeb() {
+  char buf[48];
+  uiTitle("WEB SETUP");
+  if (!webOn) {
+    uiCenterText("WiFi is not connected.", 200, TFT_YELLOW);
+    uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+    return;
+  }
+  lcd.setTextDatum(top_center);
+  lcd.setTextSize(1);
+  lcd.setTextColor(green, TFT_BLACK);
+  lcd.drawString("on a phone or computer on the same WiFi network, open", 240, 58);
+  lcd.setTextSize(3);
+  lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "http://%s", WiFi.localIP().toString().c_str());
+  lcd.drawString(buf, 240, 76);
+  lcd.setTextSize(1);
+  lcd.setTextColor(green, TFT_BLACK);
+  lcd.drawString("and type this PIN", 240, 118);
+  lcd.setTextSize(6);
+  lcd.setTextColor(greenBright, TFT_BLACK);
+  lcd.drawString(webPin, 240, 138);
+  drawWebStatus();
+  lcd.setTextSize(1);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("quick texts, DMR groups, own repeaters, location, sound - backup and restore", 240, 280);
+  lcd.drawString("logbook: add a contact, download all contacts as an ADIF file", 240, 296);
+  lcd.drawString("passwords are never shown, cannot be changed there, are not in the backup", 240, 312);
+  lcd.drawString("plain HTTP, for your own network - stops when you leave this page", 240, 328);
+  lcd.drawString("the other modes are paused while this page is open", 240, 344);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+}
+
+// Bir isteği okur, yanıtlar ve bağlantıyı kapatır
+static void webHandle(WiFiClient& c) {
+  char method[8] = "", path[72] = "", tok[24] = "", clen[12] = "";
+  size_t n = 0;
+  bool headDone = false;
+  uint32_t t0 = millis();
+  while (millis() - t0 < 2000 && n < 3000) {              // başlık
+    if (c.available() <= 0) { if (!c.connected()) break; delay(2); continue; }
+    const int ch = c.read();
+    if (ch < 0) continue;
+    webBuf[n++] = (char)ch;
+    if (n >= 4 && memcmp(webBuf + n - 4, "\r\n\r\n", 4) == 0) { headDone = true; break; }
+  }
+  if (!headDone) { c.stop(); return; }
+  webBuf[n] = 0;
+  sscanf(webBuf, "%7s %71s", method, path);
+  webHeader(webBuf, "X-Token", tok, sizeof(tok));
+  webHeader(webBuf, "Content-Length", clen, sizeof(clen));
+  char* q = strchr(path, '?');
+  if (q) {                                                // /api/backup?t=... (indirme bağlantısı başlık gönderemez)
+    *q = 0;
+    if (strncmp(q + 1, "t=", 2) == 0 && !tok[0]) snprintf(tok, sizeof(tok), "%.20s", q + 3);
+  }
+  const bool post = strcmp(method, "POST") == 0;
+  size_t blen = 0;
+  if (post) {
+    const long want = atol(clen);
+    if (want < 0 || (size_t)want > WEB_BODY_MAX) { webError(c, 413, "request too large"); c.stop(); return; }
+    t0 = millis();
+    while (blen < (size_t)want && millis() - t0 < 3000) {
+      if (c.available() <= 0) { if (!c.connected()) break; delay(2); continue; }
+      const int ch = c.read();
+      if (ch >= 0) webBuf[blen++] = (char)ch;
+    }
+    if (blen < (size_t)want) { webError(c, 400, "incomplete request"); c.stop(); return; }
+  }
+  webBuf[blen] = 0;
+  webRequests++;
+  webNoteDirty = true;
+  const bool authed = webToken[0] != 0 && strcmp(tok, webToken) == 0;
+
+  if (!post && (strcmp(path, "/") == 0 || strcmp(path, "/index.html") == 0)) {
+    webSend(c, 200, "text/html; charset=utf-8", WEB_PAGE, strlen(WEB_PAGE), nullptr);
+  } else if (post && strcmp(path, "/api/login") == 0) {
+    char pin[8] = "";
+    size_t k = 0;
+    for (size_t i = 0; i < blen && k < 6; i++) if (isdigit((unsigned char)webBuf[i])) pin[k++] = webBuf[i];
+    pin[k] = 0;
+    if (webLocked) {
+      webError(c, 423, "Too many wrong PINs. On the device leave the WEB SETUP page and open it again.");
+    } else if (k == 6 && strcmp(pin, webPin) == 0) {
+      char body[64];
+      snprintf(webToken, sizeof(webToken), "%08lx%08lx", (unsigned long)esp_random(), (unsigned long)esp_random());
+      webFails = 0;
+      const int bn = snprintf(body, sizeof(body), "{\"ok\":true,\"token\":\"%s\"}", webToken);
+      webSend(c, 200, "application/json", body, (size_t)bn, nullptr);
+      webSetNote("a browser signed in");
+    } else {
+      webFails++;
+      if (webFails >= 5) { webLocked = true; webToken[0] = 0; webSetNote("LOCKED: 5 wrong PINs"); }
+      else               webSetNote("wrong PIN entered");
+      webError(c, 403, webLocked ? "Too many wrong PINs. On the device leave the WEB SETUP page and open it again." : "Wrong PIN.");
+    }
+  } else if (strncmp(path, "/api/", 5) == 0 && !authed) {
+    webError(c, 401, "Not signed in. Reload the page and type the PIN.");
+  } else if (!post && strcmp(path, "/api/config") == 0) {
+    const size_t len = webConfigJson(false);
+    webSend(c, 200, "application/json", webBuf, len, nullptr);
+  } else if (!post && strcmp(path, "/api/backup") == 0) {
+    const size_t len = webConfigJson(true);
+    webSend(c, 200, "application/json", webBuf, len, "Content-Disposition: attachment; filename=\"evboard-backup.json\"\r\n");
+    webSetNote("backup downloaded");
+  } else if (!post && strcmp(path, "/api/log.adi") == 0) {        // defterin tamamı, ADIF
+    char rec[448], head[224];
+    size_t total = 0;
+    qsoLoad();
+    for (int i = -1; i < qsoCount; i++) total += qsoAdif(i, rec, sizeof(rec));
+    const int hn = snprintf(head, sizeof(head), "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: %u\r\nConnection: close\r\nCache-Control: no-store\r\n"
+                            "Content-Disposition: attachment; filename=\"evboard-log.adi\"\r\n\r\n", (unsigned)total);
+    c.write((const uint8_t*)head, (size_t)hn);
+    for (int i = -1; i < qsoCount; i++) { const size_t n2 = qsoAdif(i, rec, sizeof(rec)); c.write((const uint8_t*)rec, n2); }
+    webSetNote("logbook downloaded (ADIF)");
+    Serial.printf("Web paneli: defter indirildi (%d kayit)\n", qsoCount);
+  } else if (post && (strcmp(path, "/api/log") == 0 || strcmp(path, "/api/log/clear") == 0)) {
+    char err[96] = "";
+    bool ok = false;
+    qsoLoad();
+    if (path[8] != 0) {                                   // /api/log/clear
+      if (strcmp(webBuf, "CLEAR") == 0) { qsoCount = 0; qsoSel = -1; qsoPage = 0; qsoDirty = true; ok = true; }
+      else snprintf(err, sizeof(err), "not confirmed");
+    } else {
+      JsonDocument doc(&psramAllocator);
+      if (deserializeJson(doc, webBuf, blen)) snprintf(err, sizeof(err), "not valid JSON");
+      else ok = qsoAdd(doc["call"] | "", doc["freq"] | 0.0, doc["mode"] | -1, doc["sent"] | "", doc["rcvd"] | "", doc["note"] | "", err, sizeof(err)) >= 0;
+    }
+    if (ok) {
+      lcd.fillScreen(TFT_BLACK);                          // (dosyaya yazarken ekran titrer)
+      ok = qsoSave();
+      if (!ok) snprintf(err, sizeof(err), "could not store the logbook on the device");
+    }
+    if (ok) { webSaves++; webSend(c, 200, "application/json", "{\"ok\":true}", 11, nullptr); snprintf(webNote, sizeof(webNote), path[8] ? "logbook cleared" : "contact added to the logbook"); }
+    else    { webError(c, 400, err); snprintf(webNote, sizeof(webNote), "a change was refused"); }
+    c.stop();
+    if (screen == SCR_WEB) drawWeb();
+    return;
+  } else if (post && strcmp(path, "/api/config") == 0) {
+    char err[96] = "";
+    if (webApply(webBuf, blen, err, sizeof(err))) {
+      webSaves++;
+      webSend(c, 200, "application/json", "{\"ok\":true}", 11, nullptr);
+      snprintf(webNote, sizeof(webNote), "settings saved");
+      Serial.println("Web paneli: ayarlar kaydedildi");
+      c.stop();
+      if (screen == SCR_WEB) drawWeb();                   // (kayıt sırasında ekran siyaha alınmıştı)
+      return;
+    }
+    webError(c, 400, err);
+    webSetNote("a change was refused");
+  } else {
+    webError(c, 404, "not found");
+  }
+  c.stop();
+}
+
+// Ana döngüden: sayfa açıkken gelen bağlantıları karşılar; sayfadan çıkılınca sunucuyu kapatır
+static void webService() {
+  if (!webOn) return;
+  if (screen != SCR_WEB) { webStop(); return; }
+  WiFiClient c = webServer.accept();
+  if (c) webHandle(c);
+  if (webNoteDirty) { webNoteDirty = false; drawWebStatus(); }
+}
+
 static void showScreen(int id) {
   if (screen == SCR_SLEEP && id != SCR_SLEEP) lastActivityMs = millis();      // başka bir yoldan uyandı
   screen = id;
   if (msgNeedsSave()) {                                 // mesajlar değişti: ekran zaten yeniden çizilecek, şimdi sakla
     lcd.fillScreen(TFT_BLACK);
     msgSave();
+  }
+  if (qsoDirty && id != SCR_KEYBOARD) {                 // defter değişti (dosyaya)
+    lcd.fillScreen(TFT_BLACK);
+    qsoSave();
   }
   if (meshStoreDue()) {                                 // MESH mesajları ve düğümleri (dosyaya)
     lcd.fillScreen(TFT_BLACK);
@@ -12285,8 +14139,15 @@ static void showScreen(int id) {
   else if (id == SCR_MESH_NODES) drawMeshNodes();
   else if (id == SCR_MESH_FEED)  drawMeshFeed();
   else if (id == SCR_SCREEN_LED) drawScreenLed();
+  else if (id == SCR_SOUND)      drawSound();
+  else if (id == SCR_LOG)        drawLog();
+  else if (id == SCR_HAM_PREFIX) drawHamPrefix();
+  else if (id == SCR_HAM_MORSE)  drawHamMorse();
+  else if (id == SCR_HAM_CWRX)   drawHamCwRx();
+  else if (id == SCR_LOG_QSO)    drawLogQso();
   else if (id == SCR_WIFI)       drawWifiPage();
   else if (id == SCR_WIFI_NET)   drawWifiNet();
+  else if (id == SCR_WEB)        drawWeb();
   else if (id == SCR_MESH_NODE)  drawMeshNode();
   else if (id == SCR_MESH_MAP)   drawMeshMap();
   else if (id == SCR_STATIONS)   drawStationListPage();
@@ -12360,6 +14221,8 @@ static void kbPress(int k) {
       return;
     }
     if (kbPurpose >= KB_GRID && kbPurpose <= KB_CALC_SWR) { toolsKeyboardDone(ok); return; }      // HAM TOOLS girişleri
+    if (kbPurpose >= KB_LOG_CALL && kbPurpose <= KB_LOG_NOTE) { logKeyboardDone(ok); return; }    // LOGBOOK girişleri
+    if (kbPurpose == KB_PREFIX || kbPurpose == KB_MORSE_TEXT) { tools2KeyboardDone(ok); return; }  // PREFIX LOOKUP, MORSE TRAINER
     if (kbPurpose == KB_WIFI_SSID) {                    // gizli ağın adı: sonra şifresi sorulur
       if (ok && kbText[0]) {
         snprintf(selSsid, sizeof(selSsid), "%.32s", kbText);
@@ -12529,7 +14392,7 @@ static void settingTap(int row) {
     if (row == MSET_HOST)      openKeyboard(KB_MESH_HOST, "MQTT SERVER", "address, e.g. " MESH_DEFAULT_HOST, meshHost, 39, 0);
     else if (row == MSET_USER) openKeyboard(KB_MESH_USER, "USER NAME", "from the network's membership page", meshUser, 31, 0);
     else if (row == MSET_PASS) openKeyboard(KB_MESH_PASS, "PASSWORD", "from the network's membership page", "", 39, 0);
-    else if (row == MSET_BG) { bgMesh = (uint8_t)((bgMesh + 1) % 3); bgSave(); drawSettingRow(row); }
+    else if (row == MSET_BG) { bgMesh = bgMesh ? 0 : 1; bgSave(); drawSettingRow(row); }
     else if (row == MSET_POS) {                         // kapalı -> yaklaşık -> tam -> kapalı
       meshPosMode = (uint8_t)((meshPosMode + 1) % 3);
       meshSavePosMode();
@@ -12570,7 +14433,7 @@ static void settingTap(int row) {
         showScreen(SCR_BEACON);
         return;
       case ASET_BRIGHT: mapDimIdx = (uint8_t)((mapDimIdx + 1) & 3);     break;
-      case ASET_BG:     bgAprs = (uint8_t)((bgAprs + 1) % 3); bgSave(); drawSettingRow(row); return;
+      case ASET_BG:     bgAprs = bgAprs ? 0 : 1; bgSave(); drawSettingRow(row); return;
       case ASET_CLEARMSG:
       case ASET_MAPCACHE: {
         const int k = row == ASET_CLEARMSG ? 0 : 1;
@@ -12625,14 +14488,11 @@ static void commonTap(int row) {
       drawCommonRow(row);
       return;
     }
-    case CSET_ROTATION:                   // ekran hemen yeni yönde yeniden çizilir
-      displayRotation = (displayRotation + 1) & 3;
-      applyRotation();
-      saveSettings();
-      drawCommon();
-      return;
     case CSET_TOUCH:
       showScreen(SCR_SCREEN_LED);
+      return;
+    case CSET_SOUND:
+      showScreen(SCR_SOUND);
       return;
     default:
       showScreen(SCR_RESET);
@@ -12655,6 +14515,7 @@ static void locationTap(int row) {
 }
 
 static void handleTap(int x, int y) {
+  sndKeyClick();
   switch (screen) {
     case SCR_RADAR: {
       const int i = planeAt(x, y);        // bir uçağa dokunulduysa ayrıntısı, yoksa liste
@@ -12689,12 +14550,13 @@ static void handleTap(int x, int y) {
       break;
 
     case SCR_HOME:
-      for (int i = 0; i < HOME_ROWS; i++) {
-        if (!inRect(x, y, HOME_X, HOME_Y0 + i * HOME_DY, HOME_W, HOME_H)) continue;
-        if (i == HOME_ROWS - 1)      showScreen(SCR_COMMON);
-        else if (i == HOME_ROWS - 2) showScreen(SCR_HAM);
-        else if (i == 4)             setMode(MODE_MESH);
-        else                         setMode(i);
+      for (int i = 0; i < HOME_TILES; i++) {
+        if (!inRect(x, y, homeTileX(i), homeTileY(i), HOME_W, HOME_H)) continue;
+        if (i == HT_SETTINGS)  showScreen(SCR_COMMON);
+        else if (i == HT_HAM)  showScreen(SCR_HAM);
+        else if (i == HT_CLOCK) showScreen(SCR_HAM_CLOCK);
+        else if (i == HT_MESH) setMode(MODE_MESH);
+        else if (i <= HT_SAT)  setMode(i);              // (boş kutular bir şey yapmaz)
         break;
       }
       break;
@@ -12717,6 +14579,17 @@ static void handleTap(int x, int y) {
       rptTap(x, y);
       break;
 
+    case SCR_LOG:
+    case SCR_LOG_QSO:
+      logTap(x, y);
+      break;
+
+    case SCR_HAM_PREFIX:
+    case SCR_HAM_MORSE:
+    case SCR_HAM_CWRX:
+      tools2Tap(x, y);
+      break;
+
     case SCR_HAM_PROP:
       propTap(x, y);
       break;
@@ -12735,6 +14608,13 @@ static void handleTap(int x, int y) {
       if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { showScreen(SCR_COMMON); break; }
       for (int i = 0; i < XSET_ROWS; i++) {
         if (inRect(x, y, SET_X, SET_Y0 + i * SET_DY, SET_W, SET_H)) { screenLedTap(i); break; }
+      }
+      break;
+
+    case SCR_SOUND:
+      if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { showScreen(SCR_COMMON); break; }
+      for (int i = 0; i < NSET_ROWS; i++) {
+        if (inRect(x, y, SET_X, SET_Y0 + i * SET_DY, SET_W, SET_H)) { soundTap(i); break; }
       }
       break;
 
@@ -12974,6 +14854,10 @@ static void handleTap(int x, int y) {
       wifiPageTap(x, y);
       break;
 
+    case SCR_WEB:
+      if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { webStop(); showScreen(SCR_WIFI); }
+      break;
+
     case SCR_WIFI_NET:
       if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { wifiForgetMs = 0; showScreen(SCR_WIFI); break; }
       for (int i = 0; i < WNR_ROWS; i++) {
@@ -13165,6 +15049,9 @@ void loop() {
   sleepService(now);
   ledService(now);
   emgService(now);
+  webService();
+  morseService();
+  cwService(now);
   wifiRoamService(now);
 
   aprsService(now);

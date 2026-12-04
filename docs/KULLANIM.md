@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v5.4 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v5.4.2 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -207,6 +207,8 @@ OpenStreetMap haritası üzerinde çevrenizdeki APRS istasyonlarını gösterir.
 | MENU | APRS menüsü |
 | LIST | İstasyon listesi |
 | Zarf | Mesajlar; okunmamış mesaj varsa sarıya döner |
+
+<img src="img/manual/aprs-map.png" width="240" alt="Harita görünümü"><br>Harita görünümü. Harita: © OpenStreetMap katkıcıları.
 
 - **İstasyona dokunmak:** ayrıntı (son duyulma, uzaklık, hız, yorum; hava istasyonlarında sıcaklık, rüzgâr, nem, basınç).
 - **Harita karoları** bir kez indirilir ve cihazda saklanır. Bellek dolunca cihaz, kendi konumunuzun ve o an baktığınız yerin dışındaki karoları silerek yer açar.
@@ -474,7 +476,7 @@ Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, g�
 - **MORSE:** çalıştırıcı, kodlayıcı ve çözücü tek sayfadadır; sesler için hoparlör gerekir. SPEED (10 - 25 WPM) ve TONE (500 - 800 Hz) çalınan her şey için geçerlidir. Ses düzeyi HOME > SETTINGS > SOUND altındakidir; MUTED seçiliyse ses çıkmaz.
   - **Çalıştırıcı:** PRACTICE ile içerik seçilir (harfler, rakamlar, ikisi birlikte, çağrı işaretleri, kısaltmalar ve Q kodları). **NEW** yeni bir rastgele metin çalar ve soru işaretleri gösterir; duyduğunuzu yazın, sonra **SHOW** ile metni ve nokta-çizgi karşılığını görün. **REPEAT** aynı metni yeniden çalar.
   - **ENCODER: PLAY A TEXT (kodlayıcı):** en çok 60 karakter yazın (harf, rakam ve / ? . , =); metin Mors olarak çalınır ve nokta-çizgi karşılığıyla gösterilir. REPEAT yeniden çalar.
-  - **DECODER: MICROPHONE (çözücü):** kart üzerindeki mikrofonla dinler ve duyduğunu yazar. Kartı telsizin hoparlörüne yakın tutun. Yaklaşık 350 - 1150 Hz arasındaki tonları 8 - 40 WPM hızlarında izler; hızı kendisi öğrenir, bu yüzden ilk harfler yanlış çıkabilir. Çubuk ton düzeyini gösterir ve ton duyulurken sarıya döner; sağdaki sayı kestirilen hızdır. **GAIN** mikrofon kazancını değiştirir (18 / 24 / 30 / 36 dB): çubuk neredeyse hiç oynamıyorsa artırın, sessiz odada sürekli sarı kalıyorsa azaltın. **TEST** hoparlörden CQ TEST çalar; böylece bütün zinciri deneyebilirsiniz. **CLEAR** metni siler. `*` tanınmayan karakteri gösterir. Elle gönderilen düzensiz Mors, konuşma ve aynı frekanstaki gürültü doğruluğu düşürür.
+  - **DECODER: MICROPHONE (çözücü):** kart üzerindeki mikrofonla dinler ve duyduğunu yazar. Kartı telsizin hoparlörüne yakın tutun. Yaklaşık 350 - 1750 Hz arasındaki tonları 8 - 40 WPM hızlarında izler; hızı kendisi öğrenir, bu yüzden ilk harfler yanlış çıkabilir. Çubuk ton düzeyini gösterir ve ton duyulurken sarıya döner; sağdaki sayı kestirilen hızdır. **GAIN** mikrofon kazancını değiştirir (18 / 24 / 30 / 36 dB): çubuk neredeyse hiç oynamıyorsa artırın, sessiz odada sürekli sarı kalıyorsa azaltın. **TEST** hoparlörden CQ TEST çalar; böylece bütün zinciri deneyebilirsiniz. **CLEAR** metni siler. `*` tanınmayan karakteri gösterir. Elle gönderilen düzensiz Mors, konuşma ve aynı frekanstaki gürültü doğruluğu düşürür.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-prefix.png" width="240" alt="Önekten ülke"><br>PREFIX LOOKUP</td>

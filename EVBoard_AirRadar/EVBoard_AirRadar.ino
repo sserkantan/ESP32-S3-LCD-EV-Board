@@ -4324,7 +4324,7 @@ static void drawListPage() {
 // ============================================================================
 // [6] DOKUNMATİK ARAYÜZ: menü, WiFi kurulumu, ekran klavyesi  (480x480 ekran)
 // ============================================================================
-#define FW_VERSION "5.4"
+#define FW_VERSION "5.4.2"
 
 // ---------- Çalışma modu ve harita ayarları ----------
 // Cihaz üç moddan birinde çalışır: uçak radarı, APRS haritası ya da DMR izleme.
@@ -7538,10 +7538,10 @@ static bool audioTaskStep() {
 
 // ---- Mikrofon (ES7210, kart üzerindeki iki mikrofondan birincisi) ----
 // Ses görevi 20 ms'lik parçalar okur; her 4 ms'lik bölüm için 350-1150 Hz arasındaki tonun genliğini
-// ve sesin ne kadarının o ton olduğunu hesaplayıp küçük bir halkaya yazar. Mors çözücü bunu ana döngüde okur.
+// ve sesin ne kadarının o ton olduğunu hesaplayıp küçük bir halkaya yazar (350-1750 Hz). Mors çözücü bunu ana döngüde okur.
 // Ayar sırası Espressif'in es7210 sürücüsünden (16 kHz, 16 bit, saat MCLK ucundan 256 x).
 const int      MIC_BLOCK = 64;                          // örnek: 4 ms
-const int      MIC_FREQS = 5;
+const int      MIC_FREQS = 9;
 const uint32_t MIC_RING = 512;                          // bölüm: yaklaşık 2 saniye (2'nin kuvveti)
 const int      MIC_GAINS = 4;
 static const uint8_t MIC_GAIN_REG[MIC_GAINS] = {6, 8, 10, 13};          // 18, 24, 30, 36 dB
@@ -7568,7 +7568,7 @@ static void micSetGain() {
 
 // Örnekleri 4 ms'lik bölümlere ayırır; her bölüm için beş frekansta Goertzel, en güçlüsü alınır
 static void micProcess(const int16_t* s, int n) {
-  static const float COEF[MIC_FREQS] = {1.9689f, 1.9447f, 1.9139f, 1.8763f, 1.8322f};      // 2 cos(2 pi f / 16000): 450, 600, 750, 900, 1050 Hz
+  static const float COEF[MIC_FREQS] = {1.9689f, 1.9447f, 1.9139f, 1.8764f, 1.8324f, 1.7820f, 1.7255f, 1.6629f, 1.5946f};      // 2 cos(2 pi f / 16000): 450 ... 1650 Hz, 150 Hz arayla
   static float s1[MIC_FREQS], s2[MIC_FREQS], energy = 0, dc = 0;
   static int count = 0;
   for (int i = 0; i < n; i++) {
@@ -7590,6 +7590,30 @@ static void micProcess(const int16_t* s, int n) {
     energy = 0;
     count = 0;
   }
+}
+
+// I2S girişinden gelen örnekler. Bu kartta giriş iki kanalı (iki mikrofonu) sırayla veriyor: saniyede 16000
+// yerine 32000 örnek gelir ve her şey yarı hızda, yarı frekansta görünür. İlk saniyede gelen örnek sayılır;
+// iki katıysa yalnızca birinci kanal alınır.
+static uint8_t  micStride = 0;                          // 0: ölçülüyor, 1: tek kanal, 2: iki kanal sırayla
+static uint32_t micRate = 0;
+static void micFeed(const int16_t* in, int n) {
+  static uint32_t t0 = 0, cnt = 0;
+  static int16_t one[320];
+  if (micStride == 0) {
+    const uint32_t now = millis();
+    if (t0 == 0) { t0 = now ? now : 1; cnt = 0; return; }              // (ilk parça birikmiş eski ses olabilir)
+    cnt += (uint32_t)n;
+    if (now - t0 < 1000) return;
+    micRate = cnt * 1000UL / (now - t0);
+    micStride = micRate > 24000 ? 2 : 1;
+    t0 = 0;
+    return;
+  }
+  if (micStride == 1) { micProcess(in, n); return; }
+  int m = 0;
+  for (int i = 0; i < n && m < 320; i += 2) one[m++] = in[i];
+  micProcess(one, m);
 }
 
 // Mikrofonu ilk kullanımda kurar. Başarısızsa micStatus nedenini söyler.
@@ -7637,7 +7661,7 @@ static void audioTask(void*) {
     if (micOn && audioRx != nullptr) {                  // (okuma 20 ms'de dolar: görevi o tempoda tutar)
       size_t got = 0;
       i2s_channel_read(audioRx, in, sizeof(in), &got, pdMS_TO_TICKS(60));
-      if (got >= 2) { micProcess(in, (int)(got / 2)); busy = true; }
+      if (got >= 2) { micFeed(in, (int)(got / 2)); busy = true; }
     }
     if (!busy) vTaskDelay(pdMS_TO_TICKS(10));
   }
@@ -10737,6 +10761,7 @@ static int      cwMarks = 0, cwLastGap = 0;
 static uint16_t cwHist[CW_HIST];                        // son süreler (işaret ve kısa boşluk)
 static int      cwHistN = 0, cwHistAt = 0;
 static float    cwDit = 20.0f, cwFloor = 60.0f, cwPeak = 0.0f;       // nokta süresi (bölüm), gürültü tabanı, tepe
+static float    cwSig = 0.0f, cwMarkPk = 0.0f;                        // işaretlerin olağan düzeyi, süren işaretin tepesi
 static bool     cwTone = false, cwCharOpen = false, cwSpaceDue = false, cwDirty = false;
 static int      cwRun = 0, cwPend = 0;
 static uint16_t cwLevel = 0;
@@ -10747,7 +10772,7 @@ static void cwReset() {
   cwLen = cwMarks = cwLastGap = cwHistN = cwHistAt = cwRun = cwPend = 0;
   cwDit = 20.0f;                                        // 80 ms: 15 WPM
   cwFloor = 60.0f;
-  cwPeak = 0.0f;
+  cwPeak = cwSig = cwMarkPk = 0.0f;
   cwTone = cwCharOpen = cwSpaceDue = false;
   cwDirty = true;
 }
@@ -10764,7 +10789,7 @@ static void cwAppend(char ch) {
 
 // Yeni bir süreyi geçmişe ekler ve nokta süresini yeniden kestirir: ikinci en kısa süreye yakın olanların ortalaması
 static void cwLearn(int len) {
-  if (len < 3) return;                                  // 12 ms'den kısa: parazit
+  if (len < 5) return;                                  // 20 ms'den kısa: parazit
   cwHist[cwHistAt] = (uint16_t)len;
   cwHistAt = (cwHistAt + 1) % CW_HIST;
   if (cwHistN < CW_HIST) cwHistN++;
@@ -10781,7 +10806,7 @@ static void cwLearn(int len) {
   int cnt = 0;
   for (int i = 0; i < cwHistN; i++) if (cwHist[i] >= lo2 && cwHist[i] <= lo2 * 1.7f) { sum += cwHist[i]; cnt++; }
   if (cnt > 0) cwDit = sum / cnt;
-  if (cwDit < 5.0f) cwDit = 5.0f;                       // 60 WPM
+  if (cwDit < 6.0f) cwDit = 6.0f;                       // 50 WPM
   if (cwDit > 60.0f) cwDit = 60.0f;                     // 5 WPM
 }
 
@@ -10821,21 +10846,45 @@ static void cwDecodeChar() {
 
 // 4 ms'lik bir bölüm: ton var mı, süreler, harf ve kelime sonları
 static void cwBlock(int amp, bool pure) {
+  static int prevAmp = 0;
+  static bool prevPure = false;
+  static char diag[52];
+  static int diagN = 0;
   float thr = cwFloor * 3.0f;
-  if (cwPeak * 0.35f > thr) thr = cwPeak * 0.35f;
-  if (thr < 120.0f) thr = 120.0f;
-  const bool raw = pure && amp > thr;
+  if (cwPeak * 0.40f > thr) thr = cwPeak * 0.40f;
+  if (thr < 300.0f) thr = 300.0f;                        // (kartta ölçülen: sessiz oda 20, tıkırtı 300, hoparlör yakınında ton 3000-6000)
+  // Düzey iki bölümün ortalamasıdır (tek bölümlük düşüşler işareti bölmesin). Ton başlarken eşiğin üstü ve
+  // saf ton aranır; sürerken eşiğin yarısı yeter (yankı ve dalgalanma işareti kesmesin).
+  const float lvl = (amp + prevAmp) * 0.5f;
+  const bool raw = cwTone ? (lvl > thr * 0.5f && (pure || prevPure)) : (pure && lvl > thr);
+  prevAmp = amp;
+  prevPure = pure;
   if (!raw) cwFloor += ((float)amp - cwFloor) * 0.01f;
   if (pure && amp > cwPeak) cwPeak = (float)amp; else cwPeak *= 0.9992f;      // tepe yaklaşık 3 saniyede yarıya iner
   cwLevel = (uint16_t)amp;
+  if (raw && lvl > cwMarkPk) cwMarkPk = lvl;
+  // Tanı: 200 ms'de bir satır (# ton, + eşiğin üstünde ama saf değil, - saf ama zayıf, . sessiz)
+  diag[diagN++] = raw ? '#' : lvl > thr ? '+' : pure ? '-' : '.';
+  if (diagN >= 50) {
+    diag[diagN] = 0;
+    diagN = 0;
+    if (screen == SCR_HAM_CWRX) Serial.printf("CW a=%5d thr=%5d fl=%4d pk=%5d dit=%2d %s\n", amp, (int)thr, (int)cwFloor, (int)cwPeak, (int)cwDit, diag);
+  }
   cwRun++;
   if (raw != cwTone) {
     if (++cwPend >= 2) {                                // iki bölüm üst üste: durum değişti
       const int len = cwRun - 2;
       if (cwTone) {                                     // işaret bitti
-        if (cwMarks < CW_MARKS) { cwMark[cwMarks] = (uint16_t)len; cwGap[cwMarks] = (uint16_t)(cwMarks > 0 ? cwLastGap : 0); }
-        if (len >= 3) { cwMarks++; cwCharOpen = true; }
-        cwLearn(len);
+        if (len >= 5) {                                 // (20 ms'den kısa işaret: tıkırtı, sayılmaz)
+          // Öncekilerden çok daha güçlü bir işaret: öncekiler gürültüydü, öğrenilen hız atılır
+          if (cwSig > 0.0f && cwMarkPk > cwSig * 4.0f) { cwHistN = cwHistAt = cwMarks = 0; cwDit = 20.0f; cwSig = cwMarkPk; }
+          else cwSig = cwSig <= 0.0f ? cwMarkPk : cwSig + (cwMarkPk - cwSig) * 0.2f;
+          if (cwMarks < CW_MARKS) { cwMark[cwMarks] = (uint16_t)len; cwGap[cwMarks] = (uint16_t)(cwMarks > 0 ? cwLastGap : 0); }
+          cwMarks++;
+          cwCharOpen = true;
+          cwLearn(len);
+        }
+        cwMarkPk = 0.0f;
       } else {                                          // boşluk bitti (uzun sessizlikler öğrenmeye girmez)
         cwLastGap = len > 60000 ? 60000 : len;
         if (len <= cwDit * 10.0f) cwLearn(len);
@@ -10895,7 +10944,7 @@ static void drawCwText() {
     lcd.drawString("Listening...", 24, 120);
     lcd.drawString("Hold the microphone side of the", 24, 160);
     lcd.drawString("board near the radio's speaker.", 24, 186);
-    lcd.drawString("Tone 350 - 1150 Hz, 8 - 40 WPM.", 24, 226);
+    lcd.drawString("Tone 350 - 1750 Hz, 8 - 40 WPM.", 24, 226);
     lcd.drawString("The first letters may be wrong", 24, 266);
     lcd.drawString("until the speed is learned.", 24, 292);
     return;
@@ -10946,6 +10995,8 @@ static void drawHamCwRx() {
 static void cwService(uint32_t now) {
   if (screen != SCR_HAM_CWRX) { micOn = false; return; }
   if (!micReady) return;
+  static bool rateSaid = false;
+  if (!rateSaid && micStride != 0) { rateSaid = true; Serial.printf("Mikrofon: saniyede %lu ornek geliyor, %s\n", (unsigned long)micRate, micStride == 2 ? "iki kanal sirayla (biri alinir)" : "tek kanal"); }
   const bool wasPlaying = morsePlaying;
   cwDrain();
   if (now - cwMeterMs >= 100) { cwMeterMs = now; drawCwMeter(); }

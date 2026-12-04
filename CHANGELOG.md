@@ -2,6 +2,16 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 5.4.2
+- Mors çözücü: mikrofon girişi iki kanalı sırayla veriyordu (saniyede 32000 örnek); ses yarı hızda ve yarı frekansta görünüyordu. Örnek hızı ölçülüyor, iki katıysa tek kanal alınıyor. Hız göstergesi ve ton aralığı artık doğru.
+- Mors çözücü: sinyalden önceki tıkırtılar hızı yanlış öğretmiyor (çok daha güçlü bir işaret gelince öğrenilen hız atılır; 20 ms'den kısa işaretler sayılmaz; en düşük eşik yükseltildi).
+- Ton aralığı 350 - 1750 Hz'e genişletildi.
+
+## 5.4.1
+- Mors çözücü: ton eşiğinde histerezis ve iki bölümlük ortalama (yankı ve düzey dalgalanması işaretleri bölmesin).
+- Mors çözücü sayfası açıkken seri porta tanı satırları yazılır (düzey, eşik, nokta süresi, ton deseni).
+- Kılavuz: APRS harita görseli.
+
 ## 5.4
 - HAM RADIO > TOOLS > **MORSE** (eski MORSE TRAINER): çalıştırıcı, kodlayıcı ve çözücü tek sayfada.
 - **DECODER: MICROPHONE**: kart üzerindeki mikrofonla (ES7210) Mors çözücü. 350 - 1150 Hz arası ton, 8 - 40 WPM; hızı kendisi öğrenir. Düzey çubuğu, kestirilen hız, mikrofon kazancı (18 / 24 / 30 / 36 dB), hoparlörden CQ TEST çalan deneme düğmesi.

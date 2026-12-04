@@ -1,6 +1,6 @@
 # User manual
 
-For EVBoard AirRadar v4.5. Button and row names are written as they appear on the screen.
+For EVBoard AirRadar v4.8. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -66,13 +66,59 @@ HOME > SETTINGS.
 
 | Row | Description |
 |---|---|
-| WIFI | Network selection and password |
+| WIFI | Saved networks, adding a network, network options (below) |
 | LOCATION | Location name, latitude, longitude |
 | CALLSIGN | Callsign (e.g. TA1ABC or TA1ABC-7) |
 | UNITS | Distance, altitude and speed units |
 | ROTATION | Screen orientation |
-| TOUCH TEST | Touch screen test |
+| SCREEN & LED | Automatic screen-off, status LED, touch test (below) |
 | FACTORY RESET | Erases all settings, WiFi details, messages and map storage; asks for confirmation |
+
+### WIFI
+
+The device stores up to three networks with their passwords. At start-up and whenever the connection drops it scans and joins the saved network that is in range, so there is no password to type when you move between home and work. Adding a fourth network replaces the one that has gone unused the longest.
+
+<table><tr>
+<td align="center"><img src="img/manual/wifi-saved.png" width="240" alt="Saved networks"><br>WIFI</td>
+<td align="center"><img src="img/manual/wifi-network.png" width="240" alt="Network options"><br>Network options</td>
+</tr></table>
+
+- **Top lines:** connected network, signal, channel, IP address, MAC address and the number of drops since start-up.
+- **ADD:** lists the networks nearby. The last row, **HIDDEN NETWORK**, is for typing the name of a network that does not broadcast it.
+- **RECONNECT:** scans again and joins the best saved network in range.
+- **Tapping a saved network** opens its options:
+
+| Row | Description |
+|---|---|
+| CONNECT NOW | Joins this network now |
+| PRIORITY | FIRST: chosen when several saved networks are in range, even if weaker. Only one network can be FIRST |
+| DATA SAVER | For metered networks such as a phone hotspot: no new map tiles, DMR paused, radar refreshed three times less often |
+| LOCATION HERE | Turning it on ties the current LOCATION setting to this network; each time you join it that location is selected. If you change LOCATION while connected, the network's location follows |
+| PASSWORD | Changes the password |
+| FORGET NETWORK | Removes the network; a second tap confirms |
+
+- If none of the saved networks is in range, the device keeps looking every 30 seconds.
+- Passwords are kept unencrypted in the device's settings storage; someone with the board in hand could read them. FACTORY RESET erases them all.
+
+### SCREEN & LED
+
+<table><tr>
+<td align="center"><img src="img/manual/screen-led.png" width="240" alt="Screen and LED settings"><br>SCREEN & LED</td>
+</tr></table>
+
+| Row | Description |
+|---|---|
+| SCREEN OFF AFTER | The screen turns off after this long without a touch: NEVER / 1 / 5 / 15 / 30 min |
+| STATUS LED | The on-board LED flashes briefly every 5 seconds: green = running, red = no WiFi |
+| MESSAGE LED | The LED blinks while there are unread messages: yellow = APRS, blue = MESH |
+| LED BRIGHTNESS | LOW / MEDIUM / HIGH |
+| TOUCH TEST | Touch screen test |
+
+- **While the screen is off** the picture is black and drawing stops. Radar and DMR stop fetching data; the APRS and MESH connections (in their own modes, or with STAY CONNECTED on) keep running and messages are collected.
+- **To wake it** touch the screen or press BOOT. The screen comes back on the page it left; that first touch does not count as a button press. An armed satellite alarm also wakes the screen.
+- The screen does not turn off while the keyboard or the touch test is open.
+- The LED works with the screen on too. The blinking stops once you read the message.
+- **The backlight of this board cannot be switched off by software.** A turned-off screen glows faintly in the dark and the power saving is limited.
 
 ## 4. Aircraft radar
 
@@ -254,6 +300,10 @@ Shows the traffic that Meshtastic nodes forward to an MQTT server and sends mess
 - **Status line at the top:** connection state, packet and node counts. If you see "login refused", check the user name and password.
 - **MAP:** nodes that report a position, on a map of Turkey. Tapping the map zooms into that area; tapping a node opens its details, tapping an edge scrolls the map.
 - **WRITE TO CHANNEL:** writes a message to the channel (at most 64 characters). **REPLY (DIRECT)** on the message page writes to that node only. Your own messages appear as "ME" in the list.
+- **Did it arrive:** a message sent with REPLY (DIRECT) asks the recipient node for an acknowledgement. In the list its status replaces the name: **waiting**, **DELIVERED** (the recipient node confirmed), **NO ACK** (nothing within two minutes), **FAILED** (the network reported an error). The network sends no acknowledgement for messages to the channel (ALL); whether those reached the radio side cannot be seen from the device.
+
+<img src="img/manual/mesh-delivered.png" width="240" alt="Status of a direct message">
+
 - **SHARE POSITION:** under MESH SETTINGS, **OFF** by default. Each tap steps through OFF > APPROX. 3 km > EXACT. When on, the position from the common LOCATION setting is published to the network 30 seconds after connecting and then every 15 minutes. With APPROX. the position is rounded to a grid point about 3 km across. A published position is visible to everyone on the network and to map sites that listen to MQTT; use APPROX. if you do not want to show your home address.
 - **Behaviour on the network:** the device acknowledges messages sent directly to you and answers nodes that ask for your name or position (position only while sharing is on). While position sharing is on it also publishes a map report for network maps; on the map the precision is at most about 700 m.
 - **STAY CONNECTED:** found separately under MESH SETTINGS and APRS SETTINGS, **OFF** by default. When off, the connection closes as you leave the mode and messages arriving meanwhile are missed. Each tap steps through OFF > IN ALL MODES > ALL MODES + SOUND. With **IN ALL MODES** the connection stays open in radar, satellites, HAM RADIO and on the home screen; messages are collected, and the APRS beacon and MESH position keep being sent. Only DMR mode suspends it. With **ALL MODES + SOUND** a new message also plays two short beeps (if a speaker is fitted). When a message arrives, the home screen shows a count such as "2 NEW" on the relevant row, and other pages show "APRS 2" / "MESH 2" in the top left corner. While connected with no new messages, the home screen shows "ON".

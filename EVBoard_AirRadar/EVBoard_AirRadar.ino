@@ -145,6 +145,7 @@ const char*  USER_AGENT = "EVBoard-AirRadar/1.1 (ESP32-S3 hobby radar display)";
 #define PIN_LCD_DE    17
 #define PIN_LCD_PCLK  9
 #define PIN_BOOT_BTN  0
+#define PIN_STATUS_LED 4                // kart üzerindeki adreslenebilir RGB LED (WS2812)
 
 #define I2C_ADDR_TCA9554 0x20   // IO genişletici (LCD'nin SPI ayar hatları burada)
 #define I2C_ADDR_FT5X06  0x38   // SUB2 (480x480) dokunmatik
@@ -889,6 +890,8 @@ AircraftPoint* planes = nullptr;
 int  planeCount = 0;
 bool apiOk  = false;
 bool wifiOk = false;
+static bool wifiSetupActive = false;     // kurulum ekranlarındayken veri çekilmez
+static bool wifiMetered = false;         // bağlı ağ "DATA SAVER" işaretli: karo indirme ve DMR durur, radar seyrek yenilenir
 bool haveResult = false;          // ilk cevap (iyi ya da kötü) geldi mi?
 const int ERR_JSON = -1000;
 int  apiError = 0;                // son hata: HTTP kodu, < 0 bağlantı hatası, ERR_JSON
@@ -1125,6 +1128,19 @@ static void aprsBuildStatus(char* out, size_t outSize, const char* call, const c
 
 // Mesaj numarası geçerli mi: 1-5 harf ya da rakam. Yanıt-alındı biçiminde
 // arkasından "}" ve karşı tarafın onayladığı numara gelebilir ("MS}01").
+// Alındı / ret paketindeki numara: bazı yazılımlar (ör. ANSRVR üzerinden gelen iletilere verilen cevaplar)
+// harf-rakam dışı baytlar kullanır. Boşluksuz 1-5 karakter, isteğe bağlı "}" + en çok 5 karakter kabul edilir.
+static bool aprsControlMsgId(const char* s) {
+  size_t n = 0;
+  while (s[n] && s[n] != ' ' && s[n] != '}' && s[n] != '{') n++;
+  if (n < 1 || n > 5) return false;
+  if (s[n] == '\0') return true;
+  if (s[n] != '}') return false;
+  size_t k = 0;
+  while (s[n + 1 + k] && s[n + 1 + k] != ' ') k++;
+  return k <= 5;
+}
+
 static bool aprsValidMsgId(const char* s) {
   size_t n = 0;
   while (isalnum((unsigned char)s[n])) n++;
@@ -1420,7 +1436,7 @@ static bool aprsParseLine(const char* line) {
     const char* text = payload + 11;
     const size_t tlen = strlen(text);
     // Alındı / ret cevabı: "ack123" ya da "rej123" (numara en çok 5 karakter, boşluksuz)
-    if (tlen > 3 && tlen <= 14 && (strncmp(text, "ack", 3) == 0 || strncmp(text, "rej", 3) == 0) && aprsValidMsgId(text + 3)) {
+    if (tlen > 3 && tlen <= 14 && (strncmp(text, "ack", 3) == 0 || strncmp(text, "rej", 3) == 0) && aprsControlMsgId(text + 3)) {
       aprsP.isAck = (text[0] == 'a');
       aprsP.isRej = (text[0] == 'r');
       snprintf(aprsP.msgId, sizeof(aprsP.msgId), "%.11s", text + 3);
@@ -3138,6 +3154,7 @@ static void requestFetch() {
 // tileBuf[0..tileLen) içindedir.
 static int tileRequest(int op, int z, int x, int y) {
   if (fetchTaskHandle == nullptr || tileBuf == nullptr) return -102;
+  if (op == TILE_NET && wifiMetered) return -103;       // veri tasarrufu: yeni karo indirilmez, saklananlar kullanılır
   // İlk kullanımda dosya sistemi biçimlendirilebilir; o zaman daha uzun beklenir
   // Saklama sırasında yer açmak (karo silme ya da biçimlendirme) gerekebilir; o da uzun sürer
   const uint32_t limit = (fsTried && op != TILE_SAVE) ? 30000 : 180000;
@@ -3394,7 +3411,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_MODE, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -4297,7 +4314,7 @@ static void drawListPage() {
 // ============================================================================
 // [6] DOKUNMATİK ARAYÜZ: menü, WiFi kurulumu, ekran klavyesi  (480x480 ekran)
 // ============================================================================
-#define FW_VERSION "4.5"
+#define FW_VERSION "4.8"
 
 // ---------- Çalışma modu ve harita ayarları ----------
 // Cihaz üç moddan birinde çalışır: uçak radarı, APRS haritası ya da DMR izleme.
@@ -4306,6 +4323,15 @@ enum { MODE_RADAR = 0, MODE_APRS, MODE_DMR, MODE_SAT, MODE_HOME, MODE_MESH };   
 static uint8_t appMode = MODE_RADAR;
 // Arka plan bağlantıları: açıksa APRS-IS / MESH (MQTT) hangi modda olunursa olunsun bağlı kalır, mesaj
 // toplamayı ve yayını sürdürür. DMR modunda ikisi de bekler (orada iç bellek dardır).
+// Ekran uykusu ve durum LED'i (HOME > SETTINGS > SCREEN & LED). Bu kartta arka ışık yazılımla kapatılamaz;
+// "ekran kapalı" siyah ekran ve durmuş çizim demektir. Uykuda screen == SCR_SLEEP olur, sayfaların hepsi
+// çizimini screen değerine göre yaptığından başka bir şey gerekmez.
+const uint16_t  SLEEP_MIN[] = {0, 1, 5, 15, 30};          // dakika; 0: kapalı
+const uint8_t   LED_LEVEL[] = {6, 24, 80};                // LOW / MEDIUM / HIGH (255 üzerinden)
+static uint8_t  sleepIdx = 0, ledBright = 0;              // NVS: slp, ldb
+static bool     ledStatus = true, ledMsg = true;          // NVS: lds, ldm
+static uint32_t lastActivityMs = 0;                       // son dokunuş / BOOT basışı
+static int      sleepPrevScreen = -1;                     // uyanınca dönülecek sayfa
 static bool     meshStoreDirty = false;                   // MESH mesajları değişti, dosyaya yazılacak
 static uint8_t  bgAprs = 0, bgMesh = 0;                   // 0 kapalı, 1 bütün modlarda bağlı, 2 ayrıca sesli uyarı (NVS: bga, bgm)
 static int      uiTitledScreen = -1, uiBadgeKey = -1;     // başlıklı sayfalarda sol üstteki "yeni mesaj" etiketi
@@ -4347,6 +4373,225 @@ static Preferences prefs;
 static char cfgSsid[33] = "";
 static char cfgPass[65] = "";
 static char cfgCall[10] = "";             // APRS-IS girişinde kullanılan çağrı işareti
+
+// ---------- Kayıtlı WiFi ağları ----------
+static void showScreen(int id);
+// En çok üç ağ, şifreleriyle saklanır (NVS "wnets"). Açılışta ve bağlantı kopunca çevre taranır; menzildeki
+// kayıtlı ağlardan önce "FIRST" işaretlisine, yoksa sinyali en güçlü olana bağlanılır. cfgSsid / cfgPass
+// her zaman son bağlanılan ağı tutar. Şifreler NVS'te düz metin durur (kartı ele geçiren okuyabilir).
+struct WifiNet {
+  char     ssid[33];
+  char     pass[65];
+  uint8_t  flags;                         // WN_*
+  uint32_t lastUsed;                      // sayaç: büyük olan daha yeni
+  char     locName[17];                   // WN_LOC: bu ağa bağlanınca seçilecek konum
+  double   lat, lon;
+};
+enum { WN_FIRST = 1, WN_METERED = 2, WN_LOC = 4, WN_HIDDEN = 8 };
+const int WIFI_NETS = 3;
+static WifiNet  wifiNets[WIFI_NETS];
+static int      wifiNetCount = 0;
+static int      wifiCurNet = -1;          // bağlı olduğumuz kayıtlı ağ
+static int      wifiSelNet = 0;           // ayrıntı sayfasında açık olan
+static uint32_t wifiDrops = 0;            // açılıştan beri kopma sayısı
+
+static int wifiNetFind(const char* ssid) {
+  for (int i = 0; i < wifiNetCount; i++) if (strcmp(wifiNets[i].ssid, ssid) == 0) return i;
+  return -1;
+}
+
+static uint32_t wifiNextUse() {
+  uint32_t m = 0;
+  for (int i = 0; i < wifiNetCount; i++) if (wifiNets[i].lastUsed > m) m = wifiNets[i].lastUsed;
+  return m + 1;
+}
+
+static int wifiNetMostRecent() {
+  int best = -1;
+  for (int i = 0; i < wifiNetCount; i++) if (best < 0 || wifiNets[i].lastUsed > wifiNets[best].lastUsed) best = i;
+  return best;
+}
+
+static void wifiNetsSave() {
+  Preferences pf;
+  pf.begin("airradar", false);
+  pf.putUChar("wncnt", (uint8_t)wifiNetCount);
+  pf.putBytes("wnets", wifiNets, sizeof(wifiNets));
+  pf.putString("ssid", cfgSsid);          // eski sürümlerle uyum: son ağ ayrıca da durur
+  pf.putString("pass", cfgPass);
+  pf.end();
+}
+
+// loadSettings'ten sonra çağrılır. Kayıt yoksa (eski sürümden gelindiyse) tek ağ listeye alınır.
+static void wifiNetsLoad() {
+  Preferences pf;
+  memset(wifiNets, 0, sizeof(wifiNets));
+  wifiNetCount = 0;
+  pf.begin("airradar", true);
+  const int n = pf.getUChar("wncnt", 0);
+  const bool ok = n > 0 && n <= WIFI_NETS && pf.getBytes("wnets", wifiNets, sizeof(wifiNets)) == sizeof(wifiNets);
+  pf.end();
+  if (ok) {
+    wifiNetCount = n;
+    for (int i = 0; i < wifiNetCount; i++) { wifiNets[i].ssid[32] = 0; wifiNets[i].pass[64] = 0; wifiNets[i].locName[16] = 0; }
+  } else {
+    memset(wifiNets, 0, sizeof(wifiNets));
+    if (cfgSsid[0]) {
+      snprintf(wifiNets[0].ssid, sizeof(wifiNets[0].ssid), "%s", cfgSsid);
+      snprintf(wifiNets[0].pass, sizeof(wifiNets[0].pass), "%s", cfgPass);
+      wifiNets[0].lastUsed = 1;
+      wifiNetCount = 1;
+    }
+  }
+}
+
+// Ağı ekler ya da şifresini günceller. Liste doluysa en uzun süredir kullanılmayan (FIRST olmayan) silinir.
+static int wifiNetStore(const char* ssid, const char* pass, bool hidden) {
+  int i = wifiNetFind(ssid);
+  if (i < 0) {
+    if (wifiNetCount < WIFI_NETS) {
+      i = wifiNetCount++;
+    } else {
+      i = -1;
+      for (int k = 0; k < wifiNetCount; k++) {
+        if (wifiNets[k].flags & WN_FIRST) continue;
+        if (i < 0 || wifiNets[k].lastUsed < wifiNets[i].lastUsed) i = k;
+      }
+      if (i < 0) i = 0;
+      Serial.printf("WiFi: liste dolu, en eski ag silindi: %s\n", wifiNets[i].ssid);
+    }
+    memset(&wifiNets[i], 0, sizeof(wifiNets[i]));
+    snprintf(wifiNets[i].ssid, sizeof(wifiNets[i].ssid), "%s", ssid);
+    if (hidden) wifiNets[i].flags |= WN_HIDDEN;
+  }
+  snprintf(wifiNets[i].pass, sizeof(wifiNets[i].pass), "%s", pass);
+  return i;
+}
+
+static void wifiNetForget(int i) {
+  if (i < 0 || i >= wifiNetCount) return;
+  const bool wasCurrent = strcmp(wifiNets[i].ssid, cfgSsid) == 0;
+  for (int k = i; k + 1 < wifiNetCount; k++) wifiNets[k] = wifiNets[k + 1];
+  wifiNetCount--;
+  memset(&wifiNets[wifiNetCount], 0, sizeof(wifiNets[0]));
+  wifiCurNet = -1;
+  if (wasCurrent) {
+    const int m = wifiNetMostRecent();
+    snprintf(cfgSsid, sizeof(cfgSsid), "%s", m >= 0 ? wifiNets[m].ssid : "");
+    snprintf(cfgPass, sizeof(cfgPass), "%s", m >= 0 ? wifiNets[m].pass : "");
+    WiFi.disconnect(false, true);         // radyonun kendi belleğindeki kayıt da silinsin
+    wifiMetered = false;
+  }
+  wifiNetsSave();
+}
+
+// Tarama sonucundan (n ağ) bağlanılacak kayıtlı ağı seçer: önce FIRST, sonra en güçlü sinyal. Yoksa -1.
+static int wifiPickFromScan(int n) {
+  int best = -1, bestRssi = -200;
+  bool bestFirst = false;
+  for (int s = 0; s < n; s++) {
+    const String name = WiFi.SSID(s);
+    const int i = wifiNetFind(name.c_str());
+    if (i < 0) continue;
+    const bool first = (wifiNets[i].flags & WN_FIRST) != 0;
+    const int rssi = (int)WiFi.RSSI(s);
+    if (best < 0 || (first && !bestFirst) || (first == bestFirst && rssi > bestRssi)) { best = i; bestRssi = rssi; bestFirst = first; }
+  }
+  return best;
+}
+
+// Bir kayıtlı ağa bağlanıldı: son ağ olarak işaretle, veri tasarrufunu ve (varsa) konumunu uygula
+static void wifiNetApply(int i) {
+  if (i < 0 || i >= wifiNetCount) return;
+  WifiNet& nt = wifiNets[i];
+  const bool changed = strcmp(cfgSsid, nt.ssid) != 0 || wifiNetMostRecent() != i;
+  wifiCurNet = i;
+  wifiMetered = (nt.flags & WN_METERED) != 0;
+  snprintf(cfgSsid, sizeof(cfgSsid), "%s", nt.ssid);
+  snprintf(cfgPass, sizeof(cfgPass), "%s", nt.pass);
+  if (changed) { nt.lastUsed = wifiNextUse(); wifiNetsSave(); }
+  Serial.printf("WiFi: kayitli ag %s%s%s\n", nt.ssid, wifiMetered ? ", veri tasarrufu acik" : "", (nt.flags & WN_LOC) ? ", konumu var" : "");
+  if ((nt.flags & WN_LOC) && (fabs(nt.lat - homeLat) > 1e-6 || fabs(nt.lon - homeLon) > 1e-6 || strcmp(nt.locName, homeName) != 0)) {
+    snprintf(homeName, sizeof(homeName), "%s", nt.locName);
+    applyLocation(nt.lat, nt.lon);
+    saveSettings();
+    Serial.printf("Konum: ag ile degisti -> %s %.4f %.4f\n", homeName, homeLat, homeLon);
+    if (screen == SCR_HOME) showScreen(SCR_HOME);
+  }
+}
+
+// LOCATION ayarı değişti: bağlı ağ konumunu hatırlıyorsa o da güncellenir
+static void wifiNetLocSync() {
+  if (wifiCurNet < 0 || wifiCurNet >= wifiNetCount || !(wifiNets[wifiCurNet].flags & WN_LOC)) return;
+  WifiNet& nt = wifiNets[wifiCurNet];
+  snprintf(nt.locName, sizeof(nt.locName), "%s", homeName);
+  nt.lat = homeLat;
+  nt.lon = homeLon;
+  wifiNetsSave();
+}
+
+// Ana döngüden. Bağlanınca ağın ayarlarını uygular; bağlantı 15 sn'dir yoksa ve birden çok kayıtlı ağ
+// (ya da gizli ağ) varsa 30 sn'de bir arka planda tarayıp menzildeki kayıtlı ağa geçer.
+static void wifiRoamService(uint32_t now) {
+  static bool wasConn = false, scanning = false;
+  static uint32_t downSince = 0, lastScanMs = 0;
+  static int rotate = 0;
+  if (wifiSetupActive) { scanning = false; wasConn = WiFi.status() == WL_CONNECTED; downSince = 0; return; }
+  if (WiFi.status() == WL_CONNECTED) {
+    if (!wasConn || wifiCurNet < 0) {
+      const String name = WiFi.SSID();
+      const int i = wifiNetFind(name.c_str());
+      if (i >= 0 && (i != wifiCurNet || !wasConn)) wifiNetApply(i);
+    }
+    wasConn = true;
+    downSince = 0;
+    scanning = false;
+    return;
+  }
+  if (wasConn) { wasConn = false; wifiDrops++; Serial.printf("WiFi: baglanti koptu (%lu. kez)\n", (unsigned long)wifiDrops); }
+  if (downSince == 0) downSince = now ? now : 1;
+  bool hidden = false;
+  for (int i = 0; i < wifiNetCount; i++) if (wifiNets[i].flags & WN_HIDDEN) hidden = true;
+  if (wifiNetCount == 0) return;
+  if (wifiNetCount < 2 && !hidden) {                    // tek ağ: taramaya gerek yok; radyo kendisi dener, biz de dakikada bir yineleriz
+    if (now - downSince >= 30000UL && (lastScanMs == 0 || now - lastScanMs >= 60000UL)) { lastScanMs = now ? now : 1; WiFi.begin(wifiNets[0].ssid, wifiNets[0].pass); }
+    return;
+  }
+  if (scanning) {
+    const int n = (int)WiFi.scanComplete();
+    if (n == -1) return;                                // sürüyor
+    scanning = false;
+    int target = n > 0 ? wifiPickFromScan(n) : -1;
+    WiFi.scanDelete();
+    if (target < 0) { rotate = (rotate + 1) % wifiNetCount; target = rotate; }      // hiçbiri görünmüyor: sırayla dene (gizli ağlar için de)
+    Serial.printf("WiFi: %s deneniyor (%d ag goruldu)\n", wifiNets[target].ssid, n);
+    WiFi.begin(wifiNets[target].ssid, wifiNets[target].pass);
+    return;
+  }
+  if (now - downSince >= 15000UL && (lastScanMs == 0 || now - lastScanMs >= 30000UL)) {
+    lastScanMs = now ? now : 1;
+    WiFi.disconnect();
+    WiFi.scanNetworks(true, true);                      // arka planda; gizli ağlar dahil
+    scanning = true;
+  }
+}
+
+// Açılışta: birden çok kayıtlı ağ varsa tarayıp en uygununa, tek ağ varsa doğrudan ona bağlanır (15 sn bekler)
+static void wifiBootConnect() {
+  int target = wifiNetMostRecent();
+  if (target < 0) return;
+  if (wifiNetCount > 1) {
+    showMessage("Looking for WiFi...", "saved networks");
+    const int n = (int)WiFi.scanNetworks(false, true);
+    const int pick = n > 0 ? wifiPickFromScan(n) : -1;
+    WiFi.scanDelete();
+    if (pick >= 0) target = pick;
+  }
+  showMessage("Connecting WiFi...", wifiNets[target].ssid);
+  WiFi.begin(wifiNets[target].ssid, wifiNets[target].pass);
+  const uint32_t start = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - start < 15000) delay(250);
+}
 
 static void loadSettings() {
   initDefaultSettings();                  // kayıt yoksa dosyadaki başlangıç değerleri geçerli
@@ -4448,13 +4693,6 @@ static void saveSettings() {
   prefs.putUChar("bint", beaconIntIdx);
   prefs.putString("bcmt", beaconComment);
   prefs.putString("bstat", beaconStatus);
-  prefs.end();
-}
-
-static void saveWifiSettings() {
-  prefs.begin("airradar", false);
-  prefs.putString("ssid", cfgSsid);
-  prefs.putString("pass", cfgPass);
   prefs.end();
 }
 
@@ -4688,7 +4926,7 @@ static void drawCommonRow(int row) {
     case CSET_CALLSIGN: snprintf(v, sizeof(v), "%s >", cfgCall[0] ? cfgCall : "(not set)"); drawValueRow(row, "CALLSIGN", v); break;
     case CSET_UNITS:    drawValueRow(row, "UNITS", unitPreset() >= 0 ? UNIT_PRESET_NAME[unitPreset()] : "custom");            break;
     case CSET_ROTATION: snprintf(v, sizeof(v), "%d deg", displayRotation * 90);             drawValueRow(row, "ROTATION", v); break;
-    case CSET_TOUCH:    drawValueRow(row, "TOUCH TEST", ">");                                break;
+    case CSET_TOUCH:    drawValueRow(row, "SCREEN & LED", ">");                              break;
     default:            drawValueRow(row, "FACTORY RESET", ">");                             break;
   }
 }
@@ -5074,9 +5312,108 @@ static int    scanCount = 0, scanPage = 0;
 
 static char selSsid[33] = "";             // listeden seçilen ağ
 static bool selOpen = false;
-static bool wifiSetupActive = false;      // kurulum ekranlarındayken veri çekilmez
-static bool aprsActive() { return !wifiSetupActive && (appMode == MODE_APRS || (bgAprs && appMode != MODE_DMR)); }
-static bool meshActive() { return !wifiSetupActive && (appMode == MODE_MESH || (bgMesh && appMode != MODE_DMR)); }
+// (DMR modunda arka plan bağlantıları bekler; ekran uykudayken DMR akışı da durduğu için yeniden açılır)
+static bool aprsActive() { return !wifiSetupActive && (appMode == MODE_APRS || (bgAprs && (appMode != MODE_DMR || screen == SCR_SLEEP))); }
+static bool meshActive() { return !wifiSetupActive && (appMode == MODE_MESH || (bgMesh && (appMode != MODE_DMR || screen == SCR_SLEEP))); }
+
+static void showScreen(int id);
+// ---------- Ekran uykusu ve LED (HOME > SETTINGS > SCREEN & LED) ----------
+enum { XSET_SLEEP = 0, XSET_STATUS, XSET_MSG, XSET_BRIGHT, XSET_TOUCH, XSET_ROWS };
+
+static void drawScreenLedRow(int row) {
+  char v[20];
+  switch (row) {
+    case XSET_SLEEP:
+      if (SLEEP_MIN[sleepIdx] == 0) snprintf(v, sizeof(v), "NEVER"); else snprintf(v, sizeof(v), "%d MIN", (int)SLEEP_MIN[sleepIdx]);
+      drawValueRow(row, "SCREEN OFF AFTER", v);
+      break;
+    case XSET_STATUS: drawValueRow(row, "STATUS LED", ledStatus ? "ON" : "OFF");   break;
+    case XSET_MSG:    drawValueRow(row, "MESSAGE LED", ledMsg ? "ON" : "OFF");     break;
+    case XSET_BRIGHT: drawValueRow(row, "LED BRIGHTNESS", ledBright == 0 ? "LOW" : ledBright == 1 ? "MEDIUM" : "HIGH"); break;
+    default:          drawValueRow(row, "TOUCH TEST", ">");                        break;
+  }
+}
+
+static void drawScreenLed() {
+  uiTitle("SCREEN & LED");
+  for (int i = 0; i < XSET_ROWS; i++) drawScreenLedRow(i);
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("screen off: black screen, radar and DMR data paused - touch or BOOT wakes", 240, SET_Y0 + XSET_ROWS * SET_DY + 4);
+  lcd.drawString("LED: green/red = running / no WiFi - yellow = APRS, blue = MESH message", 240, SET_Y0 + XSET_ROWS * SET_DY + 18);
+  lcd.drawString("(the backlight of this board cannot be switched off by software)", 240, SET_Y0 + XSET_ROWS * SET_DY + 32);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+}
+
+static void screenLedSave() {
+  Preferences prefs;
+  prefs.begin("airradar", false);
+  prefs.putUChar("slp", sleepIdx);
+  prefs.putUChar("lds", ledStatus ? 1 : 0);
+  prefs.putUChar("ldm", ledMsg ? 1 : 0);
+  prefs.putUChar("ldb", ledBright);
+  prefs.end();
+}
+
+static void screenLedTap(int row) {
+  switch (row) {
+    case XSET_SLEEP:  sleepIdx = (uint8_t)((sleepIdx + 1) % 5);   break;
+    case XSET_STATUS: ledStatus = !ledStatus;                     break;
+    case XSET_MSG:    ledMsg = !ledMsg;                           break;
+    case XSET_BRIGHT: ledBright = (uint8_t)((ledBright + 1) % 3); break;
+    default:          showScreen(SCR_TOUCH_TEST);                 return;
+  }
+  screenLedSave();
+  drawScreenLedRow(row);
+}
+
+// Ekranı kapatır: siyah ekran, çizim yok. Bağlantılar (APRS / MESH) sürer; radar ve DMR veri çekmez.
+static void screenSleep() {
+  if (screen == SCR_SLEEP) return;
+  sleepPrevScreen = screen;
+  Serial.printf("Ekran: %d dk islem yok, kapatildi (sayfa %d)\n", (int)SLEEP_MIN[sleepIdx], screen);
+  showScreen(SCR_SLEEP);
+}
+
+// Uykudaysa ekranı kapandığı sayfayla geri açar (dokunuş, BOOT, uydu uyarısı)
+static void screenWake() {
+  lastActivityMs = millis();
+  if (screen != SCR_SLEEP) return;
+  const int back = sleepPrevScreen >= 0 ? sleepPrevScreen : (int)SCR_HOME;
+  sleepPrevScreen = -1;
+  if (appMode == MODE_RADAR) fetchWanted = true;        // radar: veriyi beklemeden yenile
+  Serial.println("Ekran: acildi");
+  showScreen(back);
+}
+
+static void sleepService(uint32_t now) {
+  if (SLEEP_MIN[sleepIdx] == 0 || screen == SCR_SLEEP || splitScreen || wifiSetupActive) return;
+  if (screen == SCR_KEYBOARD || screen == SCR_TOUCH_TEST) { lastActivityMs = now; return; }      // yazarken / test ederken kapanmaz
+  if (now - lastActivityMs >= (uint32_t)SLEEP_MIN[sleepIdx] * 60000UL) screenSleep();
+}
+
+// Durum LED'i. Okunmamış mesaj: 1,2 saniyede bir kısa yanış (APRS sarı, MESH mavi; ikisi de varsa sırayla).
+// Yoksa 5 saniyede bir çok kısa yanış: WiFi bağlıysa yeşil, değilse kırmızı. Yalnızca renk değişince yazılır.
+static void ledService(uint32_t now) {
+  static uint32_t lastKey = 0xFFFFFFFFUL;
+  const uint8_t lv = LED_LEVEL[ledBright % 3];
+  uint8_t r = 0, g = 0, b = 0;
+  const int a = msgUnread(), m = (int)meshUnread;
+  if (ledMsg && (a > 0 || m > 0)) {
+    if (now % 1200 < 150) {
+      const bool mesh = m > 0 && (a == 0 || ((now / 1200) & 1));
+      if (mesh) b = lv; else { r = lv; g = (uint8_t)(lv * 2 / 3); }
+    }
+  } else if (ledStatus) {
+    if (now % 5000 < 70) { if (WiFi.status() == WL_CONNECTED) g = lv; else r = lv; }
+  }
+  const uint32_t key = ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
+  if (key == lastKey) return;
+  lastKey = key;
+  rgbLedWrite(PIN_STATUS_LED, r, g, b);
+}
+
 static bool wifiSetupFromBoot = false;
 
 // Çevredeki ağları tarar (2-4 saniye sürer)
@@ -5110,13 +5447,23 @@ static void wifiScan() {
 static void drawWifiList() {
   char buf[40];
   uiTitle("SELECT NETWORK");
-  if (scanCount == 0) uiCenterText("NO NETWORKS FOUND", 200, greenDim);
+  if (scanCount == 0) uiCenterText("NO NETWORKS FOUND", 240, greenDim);
 
   for (int r = 0; r < WL_ROWS; r++) {
     const int i = scanPage * WL_ROWS + r;
-    if (i >= scanCount) break;
+    if (i > scanCount) break;
     const int y = WL_ROW_Y0 + r * WL_ROW_H;
     lcd.drawRect(12, y, 456, WL_ROW_H - 6, greenDim);
+    if (i == scanCount) {                               // listenin sonu: adı elle yazılan (gizli) ağ
+      lcd.setTextDatum(top_left);
+      lcd.setTextSize(2);
+      lcd.setTextColor(greenBright, TFT_BLACK);
+      lcd.drawString("HIDDEN NETWORK...", 22, y + 8);
+      lcd.setTextSize(1);
+      lcd.setTextColor(green, TFT_BLACK);
+      lcd.drawString("type the network name", 22, y + 34);
+      break;
+    }
 
     lcd.setTextDatum(top_left);
     lcd.setTextSize(2);
@@ -5136,8 +5483,8 @@ static void drawWifiList() {
     }
   }
 
-  if (scanCount > WL_ROWS) {
-    snprintf(buf, sizeof(buf), "%d/%d", scanPage + 1, (scanCount + WL_ROWS - 1) / WL_ROWS);
+  if (scanCount + 1 > WL_ROWS) {
+    snprintf(buf, sizeof(buf), "%d/%d", scanPage + 1, (scanCount + 1 + WL_ROWS - 1) / WL_ROWS);
     lcd.setTextDatum(top_center);
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
@@ -5154,7 +5501,208 @@ static void drawWifiList() {
 // 27 DEL, 28 harf/rakam geçişi, 29 boşluk, 30 CANCEL, 31 OK
 const int KB_KEYS = 32;
 enum { KEY_NONE = 0, KEY_SHIFT = -1, KEY_DEL = -2, KEY_MODE = -3, KEY_CANCEL = -4, KEY_OK = -5 };
-enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT };   // klavyenin ne için açıldığı
+enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID };   // klavyenin ne için açıldığı
+
+// ---------- WIFI sayfası: kayıtlı ağlar ----------
+const int WN_ROW_Y0 = 128, WN_ROW_H = 64;
+static bool     selHidden = false;                      // klavyeden adı yazılan gizli ağ
+static int      wifiKbBack = SCR_WIFI_LIST;             // şifre klavyesinden vazgeçilince dönülecek sayfa
+static uint32_t wifiForgetMs = 0;                       // FORGET satırına ilk dokunuş
+
+static int wifiScanRssi(const char* ssid) {             // son taramada görüldüyse sinyali, yoksa 0
+  for (int k = 0; k < scanCount; k++) if (strcmp(scanSsid[k], ssid) == 0) return scanRssi[k];
+  return 0;
+}
+
+static void wifiBars(int x, int y, int rssi) {
+  for (int b = 0; b < 4; b++) {
+    const int bh = 8 + b * 6;
+    lcd.fillRect(x + b * 10, y - bh, 7, bh, (rssi != 0 && rssi > -90 + b * 10) ? greenBright : greenDark);
+  }
+}
+
+static void drawWifiPage() {
+  char buf[72];
+  uiTitle("WIFI");
+  const bool conn = WiFi.status() == WL_CONNECTED;
+  lcd.setTextDatum(top_center);
+  lcd.setTextSize(2);
+  if (conn) {
+    lcd.setTextColor(greenBright, TFT_BLACK);
+    snprintf(buf, sizeof(buf), "connected: %.24s", WiFi.SSID().c_str());
+  } else {
+    lcd.setTextColor(lcd.color565(255, 80, 80), TFT_BLACK);
+    snprintf(buf, sizeof(buf), "not connected");
+  }
+  lcd.drawString(buf, 240, 50);
+  lcd.setTextSize(1);
+  lcd.setTextColor(green, TFT_BLACK);
+  if (conn) snprintf(buf, sizeof(buf), "%d dBm - channel %d - IP %s%s", (int)WiFi.RSSI(), (int)WiFi.channel(), WiFi.localIP().toString().c_str(), wifiMetered ? " - DATA SAVER" : "");
+  else      snprintf(buf, sizeof(buf), "looking for a saved network every 30 s");
+  lcd.drawString(buf, 240, 76);
+  snprintf(buf, sizeof(buf), "MAC %s - drops since start: %lu", WiFi.macAddress().c_str(), (unsigned long)wifiDrops);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString(buf, 240, 90);
+  lcd.setTextDatum(top_left);
+  lcd.setTextColor(green, TFT_BLACK);
+  lcd.drawString("SAVED NETWORKS (tap for options)", 14, 112);
+
+  for (int i = 0; i < WIFI_NETS; i++) {
+    const int y = WN_ROW_Y0 + i * WN_ROW_H;
+    lcd.drawRect(12, y, 456, WN_ROW_H - 8, i < wifiNetCount ? greenDim : greenDark);
+    lcd.setTextDatum(top_left);
+    if (i >= wifiNetCount) {
+      lcd.setTextSize(1);
+      lcd.setTextColor(greenDark, TFT_BLACK);
+      lcd.drawString("(empty)", 22, y + 22);
+      continue;
+    }
+    const WifiNet& nt = wifiNets[i];
+    const bool here = conn && strcmp(WiFi.SSID().c_str(), nt.ssid) == 0;
+    const int rssi = here ? (int)WiFi.RSSI() : wifiScanRssi(nt.ssid);
+    lcd.setTextSize(2);
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    snprintf(buf, sizeof(buf), "%.30s", nt.ssid);
+    lcd.drawString(buf, 22, y + 8);
+    if (here)            snprintf(buf, sizeof(buf), "connected");
+    else if (rssi != 0)  snprintf(buf, sizeof(buf), "in range, %d dBm", rssi);
+    else                 snprintf(buf, sizeof(buf), (nt.flags & WN_HIDDEN) ? "hidden network" : "not in range");
+    if (nt.flags & WN_FIRST)   snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), " - FIRST");
+    if (nt.flags & WN_METERED) snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), " - DATA SAVER");
+    if (nt.flags & WN_LOC)     snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), " - LOC: %.16s", nt.locName);
+    lcd.setTextSize(1);
+    lcd.setTextColor(here ? greenBright : green, TFT_BLACK);
+    lcd.drawString(buf, 22, y + 36);
+    wifiBars(420, y + 42, rssi);
+  }
+  uiButton(12,  WL_BTN_Y, 128, WL_BTN_H, "ADD", false);
+  uiButton(148, WL_BTN_Y, 184, WL_BTN_H, "RECONNECT", false);
+  uiButton(340, WL_BTN_Y, 128, WL_BTN_H, "BACK", false);
+}
+
+enum { WNR_CONNECT = 0, WNR_PRIORITY, WNR_SAVER, WNR_LOC, WNR_PASS, WNR_FORGET, WNR_ROWS };
+
+static void drawWifiNetRow(int row) {
+  char v[28];
+  if (wifiSelNet < 0 || wifiSelNet >= wifiNetCount) return;
+  const WifiNet& nt = wifiNets[wifiSelNet];
+  const bool here = WiFi.status() == WL_CONNECTED && strcmp(WiFi.SSID().c_str(), nt.ssid) == 0;
+  switch (row) {
+    case WNR_CONNECT:
+      if (here)                            snprintf(v, sizeof(v), "CONNECTED");
+      else if (wifiScanRssi(nt.ssid) != 0) snprintf(v, sizeof(v), "%d dBm >", wifiScanRssi(nt.ssid));
+      else                                 snprintf(v, sizeof(v), "NOT IN RANGE >");
+      drawValueRow(row, "CONNECT NOW", v);
+      break;
+    case WNR_PRIORITY: drawValueRow(row, "PRIORITY", (nt.flags & WN_FIRST) ? "FIRST" : "NORMAL");   break;
+    case WNR_SAVER:    drawValueRow(row, "DATA SAVER", (nt.flags & WN_METERED) ? "ON" : "OFF");     break;
+    case WNR_LOC:
+      if (nt.flags & WN_LOC) snprintf(v, sizeof(v), "%.16s", nt.locName); else snprintf(v, sizeof(v), "OFF");
+      drawValueRow(row, "LOCATION HERE", v);
+      break;
+    case WNR_PASS:     drawValueRow(row, "PASSWORD", "CHANGE >");                                   break;
+    default:
+      drawValueRow(row, "FORGET NETWORK", (wifiForgetMs && millis() - wifiForgetMs < 5000) ? "TAP AGAIN TO ERASE" : ">");
+      break;
+  }
+}
+
+static void drawWifiNet() {
+  char buf[40];
+  if (wifiSelNet < 0 || wifiSelNet >= wifiNetCount) { showScreen(SCR_WIFI); return; }
+  snprintf(buf, sizeof(buf), "%.30s", wifiNets[wifiSelNet].ssid);
+  uiTitle(buf);
+  for (int i = 0; i < WNR_ROWS; i++) drawWifiNetRow(i);
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  const int y = SET_Y0 + WNR_ROWS * SET_DY;
+  lcd.drawString("FIRST: chosen before the others when several are in range", 240, y + 2);
+  lcd.drawString("DATA SAVER: no map download, no DMR, slower radar (phone hotspot)", 240, y + 14);
+  lcd.drawString("LOCATION HERE: connecting to this network selects this location", 240, y + 26);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+}
+
+static void wifiNetTap(int row) {
+  if (wifiSelNet < 0 || wifiSelNet >= wifiNetCount) return;
+  WifiNet& nt = wifiNets[wifiSelNet];
+  if (row != WNR_FORGET) wifiForgetMs = 0;
+  switch (row) {
+    case WNR_CONNECT:
+      snprintf(selSsid, sizeof(selSsid), "%s", nt.ssid);
+      selOpen = nt.pass[0] == 0;
+      selHidden = (nt.flags & WN_HIDDEN) != 0;
+      wifiConnectSelected(nt.pass);
+      return;
+    case WNR_PRIORITY:
+      if (nt.flags & WN_FIRST) nt.flags &= ~WN_FIRST;
+      else { for (int i = 0; i < wifiNetCount; i++) wifiNets[i].flags &= ~WN_FIRST; nt.flags |= WN_FIRST; }      // yalnızca bir ağ FIRST olur
+      break;
+    case WNR_SAVER:
+      nt.flags ^= WN_METERED;
+      if (wifiSelNet == wifiCurNet) wifiMetered = (nt.flags & WN_METERED) != 0;
+      break;
+    case WNR_LOC:
+      if (nt.flags & WN_LOC) nt.flags &= ~WN_LOC;
+      else { nt.flags |= WN_LOC; snprintf(nt.locName, sizeof(nt.locName), "%s", homeName); nt.lat = homeLat; nt.lon = homeLon; }      // şu anki LOCATION ayarı
+      break;
+    case WNR_PASS:
+      snprintf(selSsid, sizeof(selSsid), "%s", nt.ssid);
+      selOpen = false;
+      selHidden = (nt.flags & WN_HIDDEN) != 0;
+      wifiKbBack = SCR_WIFI_NET;
+      openKeyboard(KB_WIFI_PASS, "PASSWORD FOR", selSsid, "", 63, 0);
+      return;
+    default:
+      if (wifiForgetMs && millis() - wifiForgetMs < 5000) {
+        wifiForgetMs = 0;
+        lcd.fillScreen(TFT_BLACK);
+        wifiNetForget(wifiSelNet);
+        showScreen(SCR_WIFI);
+        return;
+      }
+      wifiForgetMs = millis() ? millis() : 1;
+      drawWifiNetRow(row);
+      return;
+  }
+  wifiNetsSave();
+  drawWifiNetRow(row);
+}
+
+// RECONNECT: yeniden tarar, menzildeki en uygun kayıtlı ağa bağlanır
+static void wifiReconnect() {
+  wifiScan();
+  int best = -1, bestRssi = -200;
+  bool bestFirst = false;
+  for (int i = 0; i < wifiNetCount; i++) {
+    const int rssi = wifiScanRssi(wifiNets[i].ssid);
+    const bool first = (wifiNets[i].flags & WN_FIRST) != 0;
+    if (rssi == 0 && !(wifiNets[i].flags & WN_HIDDEN)) continue;
+    if (best < 0 || (first && !bestFirst) || (first == bestFirst && rssi != 0 && rssi > bestRssi)) { best = i; bestRssi = rssi != 0 ? rssi : -199; bestFirst = first; }
+  }
+  if (best < 0) { drawWifiPage(); uiCenterText("NO SAVED NETWORK IN RANGE", 372, TFT_YELLOW); return; }
+  snprintf(selSsid, sizeof(selSsid), "%s", wifiNets[best].ssid);
+  selOpen = wifiNets[best].pass[0] == 0;
+  selHidden = (wifiNets[best].flags & WN_HIDDEN) != 0;
+  wifiConnectSelected(wifiNets[best].pass);
+}
+
+static void wifiPageTap(int x, int y) {
+  if (inRect(x, y, 12, WL_BTN_Y, 128, WL_BTN_H)) {              // ADD: tarama listesi
+    wifiScan();
+    wifiKbBack = SCR_WIFI_LIST;
+    showScreen(SCR_WIFI_LIST);
+  } else if (inRect(x, y, 148, WL_BTN_Y, 184, WL_BTN_H)) {
+    wifiReconnect();
+  } else if (inRect(x, y, 340, WL_BTN_Y, 128, WL_BTN_H)) {
+    leaveWifiSetup();
+  } else {
+    for (int i = 0; i < wifiNetCount; i++) {
+      if (inRect(x, y, 12, WN_ROW_Y0 + i * WN_ROW_H, 456, WN_ROW_H - 8)) { wifiSelNet = i; wifiForgetMs = 0; showScreen(SCR_WIFI_NET); break; }
+    }
+  }
+}
+
 
 static const char* const KB_ROWS[4][3] = {
   {"qwertyuiop", "asdfghjkl", "zxcvbnm"},               // 0: küçük harf
@@ -5344,10 +5892,15 @@ static void wifiConnectSelected(const char* pass) {
   }
 
   if (ok) {
+    char keep[65];                                      // pass, listedeki kaydın kendisini gösteriyor olabilir
+    snprintf(keep, sizeof(keep), "%s", pass);
+    const int idx = wifiNetStore(selSsid, keep, selHidden);
+    wifiNets[idx].lastUsed = wifiNextUse();
     snprintf(cfgSsid, sizeof(cfgSsid), "%s", selSsid);
-    snprintf(cfgPass, sizeof(cfgPass), "%s", pass);
-    saveWifiSettings();
-    Serial.printf("WiFi baglandi ve kaydedildi: %s\n", cfgSsid);
+    snprintf(cfgPass, sizeof(cfgPass), "%s", keep);
+    wifiNetsSave();
+    wifiNetApply(idx);
+    Serial.printf("WiFi baglandi ve kaydedildi: %s (%d kayitli ag)\n", cfgSsid, wifiNetCount);
   } else {
     Serial.printf("WiFi baglanamadi: %s (durum %d)\n", selSsid, (int)WiFi.status());
   }
@@ -5357,7 +5910,13 @@ static void wifiConnectSelected(const char* pass) {
 static void enterWifiSetup(bool fromBoot) {
   wifiSetupActive   = true;
   wifiSetupFromBoot = fromBoot;
+  wifiKbBack = SCR_WIFI_LIST;
   wifiScan();
+  if (wifiNetCount > 0 && !fromBoot) {    // kayıtlı ağ var: WIFI sayfası (menzil bilgisi az önceki taramadan)
+    screen = SCR_WIFI;
+    drawWifiPage();
+    return;
+  }
   screen = SCR_WIFI_LIST;
   drawWifiList();
 }
@@ -5819,6 +6378,7 @@ static void aprsDrawStatus() {
     snprintf(buf, sizeof(buf), " APRS-IS online: %d stations, %lu packets", stationCount, (unsigned long)aprsPackets);
     color = aprsFrame.color565(0, 255, 35);
     if (meshUnread > 0) { appendf(buf, sizeof(buf), ", MESH: %d NEW", (int)meshUnread); color = TFT_YELLOW; }
+    if (wifiMetered) appendf(buf, sizeof(buf), ", DATA SAVER: no new map");
     if (beaconOn) {                                     // kendi gönderimimizin durumu
       if (!aprsVerified)   { appendf(buf, sizeof(buf), ", NOT VERIFIED"); color = TFT_YELLOW; }
       else if (beaconSent) appendf(buf, sizeof(buf), ", beacon %lum ago", (unsigned long)((millis() - beaconLastMs) / 60000));
@@ -7318,7 +7878,7 @@ static void otHandle(const uint8_t* p, int n, uint32_t now) {
 
 static void otService(uint32_t now) {
   static uint8_t pkt[1200];
-  if (!dmrListen || appMode != MODE_DMR || wifiSetupActive || WiFi.status() != WL_CONNECTED) {
+  if (!dmrListen || appMode != MODE_DMR || screen == SCR_SLEEP || wifiSetupActive || WiFi.status() != WL_CONNECTED) {
     if (otState != OT_OFF) otStop();
     return;
   }
@@ -7379,7 +7939,7 @@ static void dmrService(uint32_t now) {
   static size_t  len = 0, skip = 0;
   static int     lastState = DMR_OFF;
 
-  if (appMode != MODE_DMR || wifiSetupActive) {         // DMR modu kapalı: bağlantıyı bırak
+  if (appMode != MODE_DMR || wifiSetupActive || screen == SCR_SLEEP || wifiMetered) {      // DMR modu kapalı, ekran uykuda ya da veri tasarrufu: bağlantıyı bırak
     dmrListen = false;
     if (dmrState == DMR_ONLINE) {
       dmrClient.stop();
@@ -7583,7 +8143,7 @@ static void drawDmrNow() {
     lcd.drawString(buf, 240, 54);
   } else {
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.drawString(dmrState == DMR_OFF ? "offline, retrying" : "connecting...", 240, 54);
+    lcd.drawString(wifiMetered ? "paused: DATA SAVER is on for this WiFi network" : dmrState == DMR_OFF ? "offline, retrying" : "connecting...", 240, 54);
   }
 
   lcd.drawRect(12, DMR_NOW_Y, 456, DMR_NOW_H, green);
@@ -7758,11 +8318,13 @@ static void satAlarmService(uint32_t unix) {
     if (unix >= satAlarmAos[i]) {                       // doğuş anı: uzun tek ses
       if (unix < satAlarmAos[i] + 60 && audioStart()) { audioBeep(1175, 250); audioBeep(1568, 500); }
       Serial.printf("Uydu uyarisi: %s dogdu\n", SAT_LIST[satAlarmSat[i]].name);
+      screenWake();
       satAlarmAos[i] = 0;
     } else if (satAlarmStage[i] == 0 && unix + lead >= satAlarmAos[i]) {      // ön uyarı: üç kısa ses
       satAlarmStage[i] = 1;
       if (audioStart()) { audioBeep(880, 160); audioBeep(1175, 160); audioBeep(880, 160); }
       Serial.printf("Uydu uyarisi: %s %lu sn sonra doguyor\n", SAT_LIST[satAlarmSat[i]].name, (unsigned long)(satAlarmAos[i] - unix));
+      screenWake();
     }
   }
 }
@@ -9891,7 +10453,11 @@ struct MeshNode {
   int16_t  altM, battery;       // battery: -1 bilinmiyor
   bool     hasPos, hasTemp, hasSnr;
 };
-struct MeshMsg { uint32_t from, to, unixTime; char text[124]; char chan[14]; };
+// id: paket numarası; state: bizim gönderdiğimiz doğrudan mesajın durumu (0 yok, 1 onay bekliyor, 2 alıcı onayladı, 3 hata)
+struct MeshMsg { uint32_t from, to, unixTime; char text[124]; char chan[14]; uint8_t state; uint32_t id; };
+enum { MESH_ACK_NONE = 0, MESH_ACK_WAIT, MESH_ACK_OK, MESH_ACK_FAIL };
+const uint32_t MESH_ACK_WAIT_S = 120;                   // bu kadar saniyede onay gelmezse "NO ACK" yazılır
+static bool meshPubWantAck = false;                     // sıradaki yayın alındı onayı istesin (doğrudan mesajlar)
 struct MeshPkt { uint32_t from, to, unixTime; uint8_t port; bool enc, hasSnr; float snr; };      // paket günlüğü satırı
 const int MESH_PKTS = 60;
 static MeshPkt*  meshPkts = nullptr;                    // eskiden yeniye; saklanmaz
@@ -10064,6 +10630,7 @@ static void meshStoreService(uint32_t now) {
   if (now - lastCheckMs < 2000) return;
   lastCheckMs = now;
   if (!meshStoreDirty) { meshStoreDirtyMs = 0; return; }
+  if (screen == SCR_SLEEP) { if (meshStoreDue()) meshStoreSave(); return; }       // ekran kapalı: titreme görünmez, hemen sakla
   if (meshStoreDirtyMs == 0) { meshStoreDirtyMs = now ? now : 1; return; }
   if (now - meshStoreDirtyMs < MESH_STORE_IDLE_MS || screen == SCR_KEYBOARD || wifiSetupActive) return;
   meshStoreSavedMs = 0;                                 // aralık koşulunu atla
@@ -10106,6 +10673,7 @@ static void meshEnvelope(const uint8_t* data, size_t len) {
   const uint8_t* dec = nullptr;
   size_t decLen = 0;
   bool encrypted = false, hasSnr = false, wantAck = false, wantResp = false;
+  uint32_t reqId = 0;
   float snr = 0;
   p = pkt;
   while (pbNext(p, pkt + pktLen, g)) {                  // MeshPacket
@@ -10143,6 +10711,7 @@ static void meshEnvelope(const uint8_t* data, size_t len) {
     if (d.num == 1)                     port = (uint32_t)d.val;
     else if (d.num == 2 && d.wire == 2) { pay = d.data; payLen = d.len; }
     else if (d.num == 3)                { if (d.val) wantResp = true; }
+    else if (d.num == 6)                reqId = (uint32_t)d.val;
     else if (d.num == 9)                { if (d.val & 2) wantResp = true; }
   }
   pk.port = port > 255 ? 255 : (uint8_t)port;
@@ -10163,6 +10732,8 @@ static void meshEnvelope(const uint8_t* data, size_t len) {
     mm.unixTime = now > 1700000000 ? (uint32_t)now : 0;
     meshCopyText(mm.text, sizeof(mm.text), pay, payLen);
     snprintf(mm.chan, sizeof(mm.chan), "%s", chan);
+    mm.id = id;
+    mm.state = (from == meshMyId && to != 0xFFFFFFFFUL && wantAck) ? MESH_ACK_WAIT : MESH_ACK_NONE;
     if (from != meshMyId && (to == 0xFFFFFFFFUL || to == meshMyId) && meshUnread < 999) meshUnread++;
     meshStoreDirty = true;
   } else if (port == 3) {                               // konum { 1: enlem x1e7, 2: boylam x1e7, 3: yükseklik }
@@ -10183,6 +10754,22 @@ static void meshEnvelope(const uint8_t* data, size_t len) {
     if (from != meshMyId) {
       if (licensed) meshLicYes++; else meshLicNo++;
       if (meshLicYes + meshLicNo > 200) { meshLicYes /= 2; meshLicNo /= 2; }
+    }
+  } else if (port == 5) {                               // yönlendirme: Routing { 3: hata kodu (0: yok) } - doğrudan mesajımızın onayı
+    if (to == meshMyId && meshMyId != 0 && reqId != 0) {
+      bool isAck = false;
+      uint32_t err = 0;
+      while (pbNext(p, pay + payLen, u)) if (u.num == 3) { isAck = true; err = (uint32_t)u.val; }
+      // Yalnızca mesajın alıcısından gelen onay "ulaştı" sayılır; başkasından gelen hata bildirimi de gösterilir
+      for (int i = meshMsgCount - 1; isAck && i >= 0; i--) {
+        MeshMsg& s = meshMsgs[i];
+        if (s.from != meshMyId || s.id != reqId || s.state != MESH_ACK_WAIT) continue;
+        if (err == 0 && from != s.to) break;
+        s.state = err == 0 ? MESH_ACK_OK : MESH_ACK_FAIL;
+        meshStoreDirty = true;
+        Serial.printf("Mesh onay: %08lx mesaji %s (kod %lu)\n", (unsigned long)reqId, err == 0 ? "aliciya ulasti" : "iletilemedi", (unsigned long)err);
+        break;
+      }
     }
   } else if (port == 67) {                              // ölçümler { 2: cihaz { 1: pil %, 2: volt }, 3: çevre { 1: sıcaklık } }
     while (pbNext(p, pay + payLen, u)) {
@@ -10243,7 +10830,7 @@ static void meshHandlePacket(const uint8_t* buf, size_t hdr, size_t total) {
       }
       const uint32_t before = meshPackets;
       meshEnvelope(buf + off, total - off);
-      if (shown <= 6 && meshPackets == before) Serial.println("Mesh yayin: paket cozulemedi ya da tekrar");
+      if (shown <= 6 && meshPackets == before) Serial.println("Mesh yayin: ayni paket baska gecitten de geldi (atlandi) ya da cozulemedi");
     }
   }
 }
@@ -10351,6 +10938,8 @@ static bool meshPublishEx(uint32_t to, int port, const uint8_t* payload, size_t 
   pbTagBytes(pkt, pn, 4, data, dn);
   pbTagFixed32(pkt, pn, 6, (uint32_t)esp_random() | 1);
   pbTagVarint(pkt, pn, 9, 3);                           // atlama sınırı (ağın ayarı: 3)
+  if (meshPubWantAck) pbTagVarint(pkt, pn, 10, 1);      // want_ack: alıcı ROUTING onayı gönderir
+  meshPubWantAck = false;
   pbTagVarint(pkt, pn, 15, 3);                          // başlangıçtaki atlama sınırı
   pbTagBytes(env, en, 1, pkt, pn);
   pbTagBytes(env, en, 2, (const uint8_t*)meshChan, strlen(meshChan));
@@ -10372,6 +10961,15 @@ static bool meshPublish(uint32_t to, int port, const uint8_t* payload, size_t pa
   return meshPublishEx(to, port, payload, payLen, 0, false);
 }
 
+// Ağın lisanslı kipte olup olmadığına karar: en az 10 düğüm bilgisi ve 2'ye 1 çoğunluk gerekir; arada kalan
+// (karışık) ağlarda son değer korunur ki ad ikide bir yeniden duyurulmasın.
+static bool meshNetLicensed() {
+  if (meshLicYes + meshLicNo < 10) return meshInfoLicensed;
+  if (meshLicYes >= 2 * meshLicNo) return true;
+  if (meshLicNo >= 2 * meshLicYes) return false;
+  return meshInfoLicensed;
+}
+
 static void meshMyNames(char* longName, size_t ln, char* shortName, size_t sn) {
   if (cfgCall[0]) snprintf(longName, ln, "%.9s EVB", cfgCall); else snprintf(longName, ln, "EVB %04lx", (unsigned long)(meshNodeId() & 0xFFFF));
   const size_t cl = strlen(cfgCall);
@@ -10385,7 +10983,7 @@ static void meshSendNodeInfoTo(uint32_t to, uint32_t requestId) {
   size_t n = 0;
   snprintf(idText, sizeof(idText), "!%08lx", (unsigned long)meshNodeId());
   meshMyNames(longName, sizeof(longName), shortName, sizeof(shortName));
-  const bool lic = meshLicYes > meshLicNo;
+  const bool lic = meshNetLicensed();
   pbTagBytes(u, n, 1, (const uint8_t*)idText, strlen(idText));
   pbTagBytes(u, n, 2, (const uint8_t*)longName, strlen(longName));
   pbTagBytes(u, n, 3, (const uint8_t*)shortName, strlen(shortName));
@@ -10475,7 +11073,7 @@ static void meshReplyService(uint32_t now) {
   }
   if (meshPosReqTo != 0) { if (meshPosMode != 0) meshSendPositionTo(meshPosReqTo, meshPosReqId); meshPosReqTo = 0; }
   // Ağın lisanslı kipi ilk düğüm bilgimizden sonra anlaşıldıysa adımızı doğru değerle yeniden duyur
-  if (meshLastInfoMs != 0 && meshLicYes + meshLicNo >= 3 && (meshLicYes > meshLicNo) != meshInfoLicensed && (lastFlipMs == 0 || now - lastFlipMs >= 60000UL)) {
+  if (meshLastInfoMs != 0 && meshNetLicensed() != meshInfoLicensed && (lastFlipMs == 0 || now - lastFlipMs >= 1800000UL)) {      // en çok yarım saatte bir
     lastFlipMs = now ? now : 1;
     meshSendNodeInfo();
   }
@@ -10496,7 +11094,9 @@ static void meshPositionService(uint32_t now) {
 static bool meshSendText(const char* text) {
   if (meshState != MESH_ONLINE) return false;
   if (meshLastInfoMs == 0 || millis() - meshLastInfoMs > 3600000UL) meshSendNodeInfo();
+  meshPubWantAck = meshReplyTo != 0xFFFFFFFFUL;         // doğrudan mesaj: alıcıdan onay iste
   const bool ok = meshPublish(meshReplyTo, 1, (const uint8_t*)text, strlen(text));
+  meshPubWantAck = false;
   if (ok) { meshSent++; meshStoreDirty = true; }
   Serial.printf("Mesh mesaj: %s -> %08lx, kanal %s\n", ok ? "yayinlandi" : "GONDERILEMEDI", (unsigned long)meshReplyTo, meshChan);
   return ok;
@@ -10537,6 +11137,17 @@ static void drawMeshStatus() {
   lcd.setTextPadding(0);
 }
 
+// Gönderdiğimiz doğrudan mesajın durumu (kanal mesajlarında ve gelenlerde boş)
+static const char* meshAckText(int index) {              // (dizin alır: Arduino ön bildirimleri yapı türünü tanımaz)
+  if (index < 0 || index >= meshMsgCount) return "";
+  const MeshMsg& m = meshMsgs[index];
+  if (m.state == MESH_ACK_OK)   return "DELIVERED";
+  if (m.state == MESH_ACK_FAIL) return "FAILED";
+  if (m.state != MESH_ACK_WAIT) return "";
+  const time_t now = time(nullptr);
+  return (m.unixTime != 0 && now > 1700000000 && (uint32_t)now > m.unixTime + MESH_ACK_WAIT_S) ? "NO ACK" : "waiting";
+}
+
 static void drawMeshRows() {
   char buf[64], a[8], b[8], when[12];
   const int pages = meshMsgCount > 0 ? (meshMsgCount + MM_ROWS - 1) / MM_ROWS : 1;
@@ -10570,7 +11181,8 @@ static void drawMeshRows() {
     meshNodeLabel(m.to, b, sizeof(b));
     meshAge(m.unixTime, when, sizeof(when));
     const int ni = meshNodeIndex(m.from, false);
-    snprintf(buf, sizeof(buf), "%-4.4s > %-4.4s %.18s", a, b, ni >= 0 ? meshNodes[ni].longName : "");
+    if (m.state != MESH_ACK_NONE) snprintf(buf, sizeof(buf), "%-4.4s > %-4.4s %s", a, b, meshAckText(idx));       // kendi doğrudan mesajımız: ad yerine durumu
+    else                          snprintf(buf, sizeof(buf), "%-4.4s > %-4.4s %.18s", a, b, ni >= 0 ? meshNodes[ni].longName : "");
     lcd.drawFastHLine(15, y, 450, greenDark);
     lcd.setTextSize(2);
     lcd.setTextDatum(top_left);
@@ -10651,6 +11263,14 @@ static void drawMeshMsg() {
   lcd.setTextColor(greenDim, TFT_BLACK);
   snprintf(buf, sizeof(buf), "channel %s - node !%08lx", m.chan[0] ? m.chan : "?", (unsigned long)m.from);
   lcd.drawString(buf, 240, 388);
+  if (m.state != MESH_ACK_NONE) {                       // doğrudan mesajımız: alıcı onayladı mı
+    lcd.setTextSize(2);
+    lcd.setTextColor(m.state == MESH_ACK_OK ? greenBright : (uint16_t)TFT_YELLOW, TFT_BLACK);
+    snprintf(buf, sizeof(buf), "%s", m.state == MESH_ACK_OK ? "DELIVERED: the node confirmed" : m.state == MESH_ACK_FAIL ? "FAILED: the network reported an error" : !strcmp(meshAckText(meshSelMsg), "NO ACK") ? "NO ACK: no confirmation came" : "waiting for confirmation...");
+    lcd.drawString(buf, 240, 360);
+  } else if (m.from == meshMyId && m.to == 0xFFFFFFFFUL) {
+    lcd.drawString("channel messages are not confirmed by the network", 240, 372);
+  }
   uiButton(SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H, "REPLY (DIRECT)", false);
   uiButton(SATP_ALARM_X, SATB_Y, SATP_BTN_W, SATB_H, "BACK", false);
 }
@@ -11012,6 +11632,10 @@ static void meshLoadSettings() {
   meshPosMode = prefs.getUChar("mpos", 0) % 3;
   bgAprs = prefs.getUChar("bga", 0) % 3;
   bgMesh = prefs.getUChar("bgm", 0) % 3;
+  sleepIdx = prefs.getUChar("slp", 0) % 5;
+  ledStatus = prefs.getUChar("lds", 1) != 0;
+  ledMsg = prefs.getUChar("ldm", 1) != 0;
+  ledBright = prefs.getUChar("ldb", 0) % 3;
   prefs.end();
   if (!meshChan[0]) snprintf(meshChan, sizeof(meshChan), MESH_DEFAULT_CHAN);
   if (!meshHost[0]) snprintf(meshHost, sizeof(meshHost), MESH_DEFAULT_HOST);
@@ -11185,6 +11809,7 @@ static void drawModePage() {
 static uint32_t lastFetchReqMs = 0;       // son veri isteğinin zamanı
 
 static void showScreen(int id) {
+  if (screen == SCR_SLEEP && id != SCR_SLEEP) lastActivityMs = millis();      // başka bir yoldan uyandı
   screen = id;
   if (msgNeedsSave()) {                                 // mesajlar değişti: ekran zaten yeniden çizilecek, şimdi sakla
     lcd.fillScreen(TFT_BLACK);
@@ -11193,6 +11818,11 @@ static void showScreen(int id) {
   if (meshStoreDue()) {                                 // MESH mesajları ve düğümleri (dosyaya)
     lcd.fillScreen(TFT_BLACK);
     meshStoreSave();
+  }
+  if (id == SCR_SLEEP) {                                // uyku: siyah ekran (bekleyen kayıtlar yukarıda yapıldı)
+    uiTitledScreen = -1;
+    lcd.fillScreen(TFT_BLACK);
+    return;
   }
   // Ayar sayfalarından çıkıldıysa ve konum/menzil değiştiyse veriyi yenile
   if (dataDirty && (id == SCR_RADAR || id == SCR_LIST || id == SCR_MENU)) {
@@ -11210,6 +11840,9 @@ static void showScreen(int id) {
   else if (id == SCR_MESH_MSG)   drawMeshMsg();
   else if (id == SCR_MESH_NODES) drawMeshNodes();
   else if (id == SCR_MESH_FEED)  drawMeshFeed();
+  else if (id == SCR_SCREEN_LED) drawScreenLed();
+  else if (id == SCR_WIFI)       drawWifiPage();
+  else if (id == SCR_WIFI_NET)   drawWifiNet();
   else if (id == SCR_MESH_NODE)  drawMeshNode();
   else if (id == SCR_MESH_MAP)   drawMeshMap();
   else if (id == SCR_STATIONS)   drawStationListPage();
@@ -11247,6 +11880,7 @@ static void endWifiSetup() {
   if (!wifiSetupActive) return;
   wifiSetupActive = false;
   if (WiFi.status() != WL_CONNECTED && cfgSsid[0]) WiFi.begin(cfgSsid, cfgPass);
+  wifiForgetMs = 0;
 }
 
 static void leaveWifiSetup() {
@@ -11273,7 +11907,18 @@ static void kbPress(int k) {
     if (kbPurpose == KB_RPT_NAME || kbPurpose == KB_RPT_FREQ || kbPurpose == KB_RPT_TONE) { rptKeyboardDone(ok); return; }      // elle röle ekleme
     if (kbPurpose == KB_WIFI_PASS) {
       if (ok) wifiConnectSelected(kbText);
-      else    showScreen(SCR_WIFI_LIST);
+      else    showScreen(wifiKbBack);
+      return;
+    }
+    if (kbPurpose == KB_WIFI_SSID) {                    // gizli ağın adı: sonra şifresi sorulur
+      if (ok && kbText[0]) {
+        snprintf(selSsid, sizeof(selSsid), "%.32s", kbText);
+        selOpen = false;
+        selHidden = true;
+        openKeyboard(KB_WIFI_PASS, "PASSWORD FOR", selSsid, "", 63, 0);
+      } else {
+        showScreen(SCR_WIFI_LIST);
+      }
       return;
     }
     if (kbPurpose == KB_DMR_ID || kbPurpose == KB_DMR_PASS || kbPurpose == KB_DMR_MASTER) {    // sesli dinleme hesabı
@@ -11370,6 +12015,7 @@ static void kbPress(int k) {
         applyLocation(isLat ? v : homeLat, isLat ? homeLon : v);
       }
       saveSettings();
+      if (kbPurpose != KB_CALLSIGN) wifiNetLocSync();   // bağlı ağ konumu hatırlıyorsa o da güncellenir
     }
     showScreen(kbPurpose == KB_CALLSIGN ? SCR_COMMON : SCR_LOCATION);      // açıldığı sayfaya dön
     return;
@@ -11399,21 +12045,29 @@ static void wifiListTap(int x, int y) {
   } else if (inRect(x, y, 152, WL_BTN_Y, 84, WL_BTN_H)) {       // <
     if (scanPage > 0) { scanPage--; drawWifiList(); }
   } else if (inRect(x, y, 244, WL_BTN_Y, 84, WL_BTN_H)) {       // >
-    if ((scanPage + 1) * WL_ROWS < scanCount) { scanPage++; drawWifiList(); }
+    if ((scanPage + 1) * WL_ROWS < scanCount + 1) { scanPage++; drawWifiList(); }
   } else if (inRect(x, y, 336, WL_BTN_Y, 132, WL_BTN_H)) {      // BACK
-    leaveWifiSetup();
+    if (wifiNetCount > 0 && !wifiSetupFromBoot) showScreen(SCR_WIFI);      // kayıtlı ağlar sayfasına
+    else                                        leaveWifiSetup();
   } else {
     for (int r = 0; r < WL_ROWS; r++) {
       const int i = scanPage * WL_ROWS + r;
-      if (i >= scanCount) break;
+      if (i > scanCount) break;
       if (!inRect(x, y, 12, WL_ROW_Y0 + r * WL_ROW_H, 456, WL_ROW_H - 6)) continue;
+      wifiKbBack = SCR_WIFI_LIST;
+      if (i == scanCount) {                             // gizli ağ: önce adı
+        openKeyboard(KB_WIFI_SSID, "NETWORK NAME", "exact name of the hidden network", "", 32, 0);
+        break;
+      }
       snprintf(selSsid, sizeof(selSsid), "%s", scanSsid[i]);
       selOpen = scanOpen[i];
+      selHidden = false;
       if (selOpen) {
         wifiConnectSelected("");
       } else {
         // Kayıtlı ağ seçildiyse eski şifre hazır gelir
-        openKeyboard(KB_WIFI_PASS, "PASSWORD FOR", selSsid, strcmp(selSsid, cfgSsid) == 0 ? cfgPass : "", 63, 0);
+        const int known = wifiNetFind(selSsid);
+        openKeyboard(KB_WIFI_PASS, "PASSWORD FOR", selSsid, known >= 0 ? wifiNets[known].pass : "", 63, 0);
       }
       break;
     }
@@ -11528,7 +12182,7 @@ static void commonTap(int row) {
       drawCommon();
       return;
     case CSET_TOUCH:
-      showScreen(SCR_TOUCH_TEST);
+      showScreen(SCR_SCREEN_LED);
       return;
     default:
       showScreen(SCR_RESET);
@@ -11620,6 +12274,13 @@ static void handleTap(int x, int y) {
       }
       for (int i = 0; i < CSET_ROWS; i++) {
         if (inRect(x, y, SET_X, SET_Y0 + i * SET_DY, SET_W, SET_H)) { commonTap(i); break; }
+      }
+      break;
+
+    case SCR_SCREEN_LED:
+      if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { showScreen(SCR_COMMON); break; }
+      for (int i = 0; i < XSET_ROWS; i++) {
+        if (inRect(x, y, SET_X, SET_Y0 + i * SET_DY, SET_W, SET_H)) { screenLedTap(i); break; }
       }
       break;
 
@@ -11854,6 +12515,17 @@ static void handleTap(int x, int y) {
       wifiListTap(x, y);
       break;
 
+    case SCR_WIFI:
+      wifiPageTap(x, y);
+      break;
+
+    case SCR_WIFI_NET:
+      if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { wifiForgetMs = 0; showScreen(SCR_WIFI); break; }
+      for (int i = 0; i < WNR_ROWS; i++) {
+        if (inRect(x, y, SET_X, SET_Y0 + i * SET_DY, SET_W, SET_H)) { wifiNetTap(i); break; }
+      }
+      break;
+
     case SCR_KEYBOARD: {
       const int k = kbKeyAt(x, y);
       if (k >= 0) kbPress(k);
@@ -11863,6 +12535,7 @@ static void handleTap(int x, int y) {
     case SCR_WIFI_RESULT:
       if (wifiResultOk) {
         if (inRect(x, y, 150, RES_BTN_Y, 180, RES_BTN_H)) {     // OK: radara dön, veriyi hemen iste
+          if (!wifiSetupFromBoot) { showScreen(SCR_WIFI); break; }      // ayarlardan gelindi: kayıtlı ağlar sayfası
           wifiSetupActive = false;
           haveResult = false;
           apiOk = false;
@@ -11873,7 +12546,7 @@ static void handleTap(int x, int y) {
         if (selOpen) wifiConnectSelected("");
         else         showScreen(SCR_KEYBOARD);
       } else if (inRect(x, y, 260, RES_BTN_Y, 180, RES_BTN_H)) {
-        showScreen(SCR_WIFI_LIST);
+        showScreen(wifiKbBack == SCR_WIFI_NET || (wifiNetCount > 0 && !wifiSetupFromBoot && wifiNetFind(selSsid) >= 0) ? (int)SCR_WIFI : (int)SCR_WIFI_LIST);
       }
       break;
   }
@@ -11905,9 +12578,11 @@ static void pollInput(uint32_t now) {
   if (down) {
     touchToScreen(x, y);
     if (screen == SCR_TOUCH_TEST) touchTestPoint(x, y);
+    lastActivityMs = now;
     if (!wasDown && now - lastUpMs > 40) {
       Serial.printf("Dokunma: x=%d y=%d (ekran %d)\n", x, y, screen);
-      handleTap(x, y);
+      if (screen == SCR_SLEEP) screenWake();            // ilk dokunuş yalnızca ekranı açar
+      else                     handleTap(x, y);
     }
   } else if (wasDown) {
     lastUpMs = now;
@@ -11926,7 +12601,8 @@ static void pollInput(uint32_t now) {
     endWifiSetup();
     showScreen(SCR_TOUCH_TEST);
   }
-  if (!boot && bootWasDown && !bootLong && now - bootDownMs >= 30) handleBack();
+  if (boot) lastActivityMs = now;
+  if (!boot && bootWasDown && !bootLong && now - bootDownMs >= 30) { if (screen == SCR_SLEEP) screenWake(); else handleBack(); }
   bootWasDown = boot;
 }
 
@@ -11995,12 +12671,8 @@ void setup() {
   if (splitScreen) displayRotation = 0;   // 800x480: döndürme yok
   applyRotation();
   WiFi.mode(WIFI_STA);
-  if (cfgSsid[0]) {
-    showMessage("Connecting WiFi...", cfgSsid);
-    WiFi.begin(cfgSsid, cfgPass);
-    const uint32_t wifiStart = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - wifiStart < 15000) delay(250);
-  }
+  wifiNetsLoad();
+  wifiBootConnect();                      // kayıtlı ağlardan menzildekine bağlanır
 
   wifiOk = (WiFi.status() == WL_CONNECTED);
   if (wifiOk) {
@@ -12023,8 +12695,8 @@ void setup() {
   lcd.fillScreen(TFT_BLACK);
   if (splitScreen) {
     drawInfoPanel();
-  } else if (!wifiOk) {
-    enterWifiSetup(true);                 // kayıtlı ağ yok ya da bağlanılamadı: ekrandan kur
+  } else if (!wifiOk && wifiNetCount == 0) {
+    enterWifiSetup(true);                 // kayıtlı ağ yok: ekrandan kur
   } else if (appMode != MODE_RADAR) {
     showScreen(homeScreen());
   }
@@ -12035,6 +12707,9 @@ void loop() {
   const uint32_t now = millis();
 
   pollInput(now);
+  sleepService(now);
+  ledService(now);
+  wifiRoamService(now);
 
   aprsService(now);
   dmrService(now);
@@ -12056,7 +12731,7 @@ void loop() {
   }
 
   // Ayar değişikliği ya da yeni WiFi bağlantısı sonrası: veriyi beklemeden iste
-  if (fetchWanted && appMode == MODE_RADAR && !fetchInProgress && !wifiSetupActive) {
+  if (fetchWanted && appMode == MODE_RADAR && screen != SCR_SLEEP && !fetchInProgress && !wifiSetupActive) {
     fetchWanted = false;
     lastFetchReqMs = now;
     requestFetch();
@@ -12081,8 +12756,8 @@ void loop() {
     sweepAngle -= 360.0f;
     // Yeni istek: normalde FETCH_INTERVAL_S'de bir, hata varsa daha seyrek
     // (reddedilen istekleri üst üste yollamak IP'nin engellenmesine yol açabilir)
-    const float gapS = apiOk ? FETCH_INTERVAL_S : FAIL_RETRY_S;
-    if (appMode == MODE_RADAR && !wifiSetupActive && !dataDirty && now - lastFetchReqMs >= (uint32_t)(gapS * 1000.0f)) {
+    const float gapS = (apiOk ? FETCH_INTERVAL_S : FAIL_RETRY_S) * (wifiMetered ? 3.0f : 1.0f);      // veri tasarrufu: üç kat seyrek
+    if (appMode == MODE_RADAR && screen != SCR_SLEEP && !wifiSetupActive && !dataDirty && now - lastFetchReqMs >= (uint32_t)(gapS * 1000.0f)) {
       lastFetchReqMs = now;
       requestFetch();
     }

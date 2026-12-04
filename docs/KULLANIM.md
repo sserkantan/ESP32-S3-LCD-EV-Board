@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v4.5 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v4.8 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -66,13 +66,59 @@ HOME > SETTINGS.
 
 | Satır | Açıklama |
 |---|---|
-| WIFI | Ağ seçimi ve şifre |
+| WIFI | Kayıtlı ağlar, yeni ağ ekleme, ağ seçenekleri (aşağıda) |
 | LOCATION | Konum adı, enlem, boylam |
 | CALLSIGN | Çağrı işareti (ör. TA1ABC ya da TA1ABC-7) |
 | UNITS | Uzaklık, irtifa ve hız birimleri |
 | ROTATION | Ekran yönü |
-| TOUCH TEST | Dokunmatik ekran denemesi |
+| SCREEN & LED | Ekranın kendiliğinden kapanması, durum LED'i, dokunmatik testi (aşağıda) |
 | FACTORY RESET | Bütün ayarları, WiFi bilgisini, mesajları ve harita belleğini siler; onay ister |
+
+### WIFI
+
+Cihaz en çok üç ağı şifreleriyle saklar. Açılışta ve bağlantı kopunca çevreyi tarar ve menzildeki kayıtlı ağa kendiliğinden bağlanır; evden işe gidince şifre girmek gerekmez. Dördüncü ağ eklenince en uzun süredir kullanılmayan silinir.
+
+<table><tr>
+<td align="center"><img src="img/manual/wifi-saved.png" width="240" alt="Kayıtlı ağlar"><br>WIFI</td>
+<td align="center"><img src="img/manual/wifi-network.png" width="240" alt="Ağ seçenekleri"><br>Ağ seçenekleri</td>
+</tr></table>
+
+- **Üst satırlar:** bağlı ağ, sinyal, kanal, IP adresi, MAC adresi ve açılıştan beri kopma sayısı.
+- **ADD:** çevredeki ağları listeler. Listenin son satırı **HIDDEN NETWORK**, adını yayınlamayan ağın adını elle yazmak içindir.
+- **RECONNECT:** yeniden tarar ve menzildeki en uygun kayıtlı ağa bağlanır.
+- **Kayıtlı ağa dokununca** seçenekleri açılır:
+
+| Satır | Açıklama |
+|---|---|
+| CONNECT NOW | Bu ağa şimdi bağlanır |
+| PRIORITY | FIRST: birden çok kayıtlı ağ menzildeyken sinyali zayıf olsa da bu seçilir. Yalnızca bir ağ FIRST olabilir |
+| DATA SAVER | Telefon paylaşımı gibi kotalı ağlar için: yeni harita karosu indirilmez, DMR durur, radar üç kat seyrek yenilenir |
+| LOCATION HERE | Açılınca o anki LOCATION ayarını bu ağa bağlar; ağa her bağlanışta o konum seçilir. Bağlıyken LOCATION'ı değiştirirseniz ağın konumu da güncellenir |
+| PASSWORD | Şifreyi değiştirir |
+| FORGET NETWORK | Ağı siler; ikinci dokunuş onaylar |
+
+- Kayıtlı ağlardan hiçbiri menzilde değilse cihaz 30 saniyede bir aramayı sürdürür.
+- Şifreler cihazın ayar belleğinde şifrelenmeden durur; kartı eline geçiren biri okuyabilir. FACTORY RESET hepsini siler.
+
+### SCREEN & LED
+
+<table><tr>
+<td align="center"><img src="img/manual/screen-led.png" width="240" alt="Ekran ve LED ayarları"><br>SCREEN & LED</td>
+</tr></table>
+
+| Satır | Açıklama |
+|---|---|
+| SCREEN OFF AFTER | Dokunulmadan geçen bu süre sonunda ekran kapanır: NEVER / 1 / 5 / 15 / 30 dk |
+| STATUS LED | Kart üzerindeki LED 5 saniyede bir kısa yanar: yeşil = çalışıyor, kırmızı = WiFi yok |
+| MESSAGE LED | Okunmamış mesaj varken LED yanıp söner: sarı = APRS, mavi = MESH |
+| LED BRIGHTNESS | LOW / MEDIUM / HIGH |
+| TOUCH TEST | Dokunmatik ekran denemesi |
+
+- **Ekran kapalıyken** görüntü siyahtır ve çizim durur. Radar ve DMR veri çekmeyi bırakır; APRS ve MESH bağlantıları (kendi modlarında ya da STAY CONNECTED açıksa) sürer, mesajlar toplanır.
+- **Açmak için** ekrana dokunun ya da BOOT'a basın. Ekran kapandığı sayfada açılır; bu ilk dokunuş bir düğmeye basmış sayılmaz. Kurulu bir uydu uyarısı çalınca ekran kendiliğinden açılır.
+- Klavye ve dokunmatik testi açıkken ekran kapanmaz.
+- LED ekran açıkken de çalışır. Mesajı okuyunca yanıp sönme durur.
+- **Bu kartta ekranın arka ışığı yazılımla kapatılamaz.** Kapalı ekran karanlıkta hafifçe parlar ve güç tasarrufu sınırlıdır.
 
 ## 4. Uçak radarı
 
@@ -254,6 +300,10 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 - **Üstteki durum satırı:** bağlantı durumu, paket ve düğüm sayısı. "login refused" görürseniz kullanıcı adını ve şifreyi kontrol edin.
 - **MAP:** konum bildiren düğümler Türkiye haritasında. Haritaya dokununca o bölge büyür; düğüme dokununca ayrıntısı açılır, kenara dokunmak haritayı kaydırır.
 - **WRITE TO CHANNEL:** kanala mesaj yazar (en çok 64 karakter). Mesaj sayfasındaki **REPLY (DIRECT)** yalnızca o düğüme yazar. Kendi mesajlarınız listede "ME" olarak görünür.
+- **Mesaj ulaştı mı:** REPLY (DIRECT) ile gönderdiğiniz mesaj alıcı düğümden onay ister. Listede adın yerinde durumu yazar: **waiting** (bekleniyor), **DELIVERED** (alıcı düğüm onayladı), **NO ACK** (iki dakikada onay gelmedi), **FAILED** (ağ hata bildirdi). Kanala (ALL) yazılan mesajlar için ağ onay göndermez; bu mesajların radyoya çıkıp çıkmadığı cihazdan görülemez.
+
+<img src="img/manual/mesh-delivered.png" width="240" alt="Doğrudan mesajın durumu">
+
 - **SHARE POSITION (konum paylaşımı):** MESH SETTINGS altındadır, varsayılan **OFF**. Satıra dokundukça OFF > APPROX. 3 km > EXACT sırasıyla değişir. Açıkken, MESH modunda bağlandıktan 30 sn sonra ve ardından 15 dakikada bir, ortak LOCATION ayarındaki konum ağa yayınlanır. APPROX. seçeneğinde konum yaklaşık 3 km'lik bir ızgara noktasına yuvarlanır. Yayınlanan konum ağdaki herkese ve MQTT'yi dinleyen harita sitelerine açıktır; ev adresinizi göstermek istemiyorsanız APPROX. kullanın.
 - **Ağdaki davranış:** cihaz, size doğrudan yazılan mesajlara alındı onayı gönderir, adınızı ya da konumunuzu soran düğümlere yanıt verir (konum yalnızca paylaşım açıksa). Konum paylaşımı açıkken ağ haritaları için harita raporu da yayınlanır; haritada duyarlık en çok yaklaşık 700 m'dir.
 - **STAY CONNECTED (arka planda bağlı kal):** MESH SETTINGS ve APRS SETTINGS altında ayrı ayrı bulunur, varsayılan **OFF**. Kapalıyken moddan çıkınca bağlantı kapanır ve o sırada gelen mesajlar kaçar. Satıra dokundukça OFF > IN ALL MODES > ALL MODES + SOUND sırasıyla değişir. **ALL MODES + SOUND** seçeneğinde yeni mesaj gelince iki kısa ses çalar (hoparlör takılıysa). **IN ALL MODES** seçilince bağlantı radar, uydu, HAM RADIO ve ana menüde de açık kalır; mesajlar toplanır, APRS beacon ve MESH konum yayını sürer. Yalnızca DMR modunda beklemeye alınır. Yeni mesaj gelince ana menüde ilgili satırda "2 NEW" gibi bir sayı, diğer sayfalarda sol üst köşede "APRS 2" / "MESH 2" görünür. Bağlantı açık ve yeni mesaj yokken ana menüde "ON" yazar.

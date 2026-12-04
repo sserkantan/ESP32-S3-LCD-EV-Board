@@ -2,6 +2,31 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 4.8
+- WiFi: en çok üç ağ şifreleriyle saklanır. Açılışta ve bağlantı kopunca çevre taranır, menzildeki kayıtlı ağa kendiliğinden bağlanılır (önce FIRST işaretli, yoksa sinyali en güçlü olan). Dördüncü ağ eklenince en uzun süredir kullanılmayan silinir. Önceki sürümdeki ağ korunur.
+- HOME > SETTINGS > WIFI artık kayıtlı ağlar sayfasını açar: bağlantı bilgisi (sinyal, kanal, IP, MAC, kopma sayısı), kayıtlı ağlar, ADD, RECONNECT.
+- Ağ seçenekleri: CONNECT NOW, PRIORITY (FIRST), DATA SAVER (harita karosu indirmez, DMR durur, radar üç kat seyrek yenilenir), LOCATION HERE (ağa bağlanınca o konum seçilir), PASSWORD, FORGET NETWORK.
+- Gizli ağ: tarama listesinin son satırı HIDDEN NETWORK ile ad elle yazılır.
+- Kayıtlı ağ varken açılışta bağlantı kurulamazsa kurulum ekranı açılmaz; cihaz açılış ekranına geçer ve aramayı sürdürür.
+
+## 4.7.1
+- APRS: numarasında harf-rakam dışı bayt bulunan alındı / ret paketleri ("rej" + numara) artık mesaj listesinde "rej?" olarak görünmüyor; denetim paketi olarak işleniyor.
+
+## 4.7
+- HOME > SETTINGS > **SCREEN & LED** (TOUCH TEST satırının yerine; test bu sayfaya taşındı).
+- SCREEN OFF AFTER: NEVER / 1 / 5 / 15 / 30 dk. Süre dolunca ekran siyaha alınır, çizim durur; radar ve DMR veri çekmez, APRS ve MESH bağlantıları sürer. Dokunmak ya da BOOT ekranı aynı sayfada açar; uydu uyarısı da açar. Bu kartta arka ışık yazılımla kapatılamaz.
+- Kart üzerindeki RGB LED (GPIO4): 5 saniyede bir kısa yeşil yanış (WiFi yoksa kırmızı); okunmamış mesaj varken sarı (APRS) / mavi (MESH) yanıp sönme. Ekran açıkken de çalışır. STATUS LED, MESSAGE LED ve LED BRIGHTNESS ayarları.
+- Ekran kapalıyken DMR modunda da arka plan bağlantıları (STAY CONNECTED) çalışır; MESH kaydı ekran kapalıyken beklemeden yapılır.
+
+## 4.6.1
+- MESH: ağın "lisanslı" kipine karar vermek için artık en az 10 düğüm bilgisi ve 2'ye 1 çoğunluk gerekiyor (önceki sürüm 3 örnekle değiştiriyordu); ad en çok yarım saatte bir yeniden duyurulur.
+- Seri günlükte tekrar eden paket satırının yazısı düzeltildi.
+
+## 4.6
+- MESH: doğrudan mesajlarda alındı onayı. REPLY (DIRECT) ile gönderilen mesaj alıcıdan onay ister; listede ve mesaj sayfasında durumu yazar: waiting / DELIVERED / NO ACK / FAILED.
+- Kanal mesajlarında onay yoktur (Meshtastic ağı MQTT'den gelen paketi MQTT'ye geri bildirmez); mesaj sayfasında bu belirtilir.
+- Saklanan mesaj dosyasının biçimi değişti: 4.5 ile saklanan MESH mesajları bir kez silinir.
+
 ## 4.5
 - MESH mesajları ve düğüm listesi artık kalıcı: cihaz kapanıp açılınca geri gelir (FFat'ta `/mesh.dat`; son 40 mesaj, 80 düğüm). Kayıt sayfa değişirken, en sık dakikada bir yapılır; sayfa hiç değişmezse 10 dakikada bir.
 - MESH MENU > PACKET LOG: son 60 paketin günlüğü (kimden, kime, tür, geçitteki sinyal).

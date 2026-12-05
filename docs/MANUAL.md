@@ -1,6 +1,6 @@
 # User manual
 
-For EVBoard AirRadar v5.4.2. Button and row names are written as they appear on the screen.
+For EVBoard AirRadar v5.9.1. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -50,11 +50,12 @@ The device always starts on the HOME screen. Tapping a tile opens that section. 
 | DMR | Who is talking on which group on BrandMeister |
 | SATELLITES | Amateur satellite passes |
 | MESH | Messages and nodes on the Meshtastic network |
-| HAM RADIO | Beacons, band plan, repeaters, propagation, tools, logbook |
+| HAM RADIO | Beacons, band plan, repeaters, propagation, tools, logbook, POTA spots |
 | CLOCK | Station clock: UTC and local time, locator, sunrise and sunset, day/night map (described in the [HAM RADIO section](#clock)) |
+| GPS | Position from a GPS module connected to the board (see [GPS](#9c-gps)) |
 | SETTINGS | Settings shared by all modes |
 
-The empty tile is reserved for a future feature; tapping it does nothing. The top right corner of the APRS and MESH tiles shows the number of unread messages ("2 NEW"), "ON" while connected in the background, or "SOS" during an emergency alarm.
+The top right corner of the APRS and MESH tiles shows the number of unread messages ("2 NEW"), "ON" while connected in the background, or "SOS" during an emergency alarm.
 
 The bottom lines show WiFi status, date and time, location name, callsign and firmware version.
 
@@ -211,6 +212,9 @@ Shows the APRS stations around you on an OpenStreetMap map. If a callsign is set
 <img src="img/manual/aprs-map.png" width="240" alt="Map view"><br>Map view. Map: © OpenStreetMap contributors.
 
 - **Tapping a station** opens its details (last heard, distance, speed, comment; for weather stations temperature, wind, humidity, pressure).
+- **Weather graph:** a weather station's page has a **GRAPH** button. It shows temperature, pressure and wind (gusts as dots) over the time the device has been listening, up to 24 hours. One point is kept every 10 minutes for up to 8 weather stations, only while APRS is connected (STAY CONNECTED keeps it going in the other modes). The history is lost at power-off. With fewer than two points the page says "Collecting data".
+
+<img src="img/manual/aprs-wx-graph.png" width="240" alt="Weather graph"><br>Weather graph
 - **Map tiles** are downloaded once and stored on the device. When storage fills up, the device makes room by deleting tiles outside your own location and the area you are currently viewing.
 
 <table><tr>
@@ -302,7 +306,9 @@ Shows who is talking right now on the talkgroups you selected on the BrandMeiste
 - **List:** the last 35 calls. The CC column is the country, taken from the country code at the start of the DMR ID.
 - **Paging:** tap the lower half of the list for older calls, the upper half for newer ones.
 - **GROUPS:** the talkgroups to watch. With TURKEY (286…) on, all groups starting with 286 are watched; five more group numbers can be entered.
-- **The LISTEN and VOL buttons are experimental.** The device can log in to BrandMeister, but the audio arrives in DMR's own codec (AMBE) and cannot be played.
+- **LISTEN** plays the audio of the watched talkgroups through the speaker. The device logs in to BrandMeister with your DMR ID and hotspot password (GROUPS > ACCOUNT); the voice arrives in DMR's own codec (AMBE+2) and is decoded on the device in software. **VOL- / VOL+** set the volume.
+- The decoder is open source (OpenDMR / mbelib-neo) and sounds a little more metallic than a radio. The device only listens; it does not transmit.
+- At the end of every call the serial monitor shows how long decoding took (`DMR ses: konusma cozuldu ...`); it must stay under 60 ms per packet. If the board is too slow the page says "decoding too slow".
 
 This mode downloads data continuously (about 25 MB per hour).
 
@@ -371,7 +377,7 @@ Shows the traffic that Meshtastic nodes forward to an MQTT server and sends mess
 
 - **SHARE POSITION:** under MESH SETTINGS, **OFF** by default. Each tap steps through OFF > APPROX. 3 km > EXACT. When on, the position from the common LOCATION setting is published to the network 30 seconds after connecting and then every 15 minutes. With APPROX. the position is rounded to a grid point about 3 km across. A published position is visible to everyone on the network and to map sites that listen to MQTT; use APPROX. if you do not want to show your home address.
 - **Behaviour on the network:** the device acknowledges messages sent directly to you and answers nodes that ask for your name or position (position only while sharing is on). While position sharing is on it also publishes a map report for network maps; on the map the precision is at most about 700 m.
-- **STAY CONNECTED:** found separately under MESH SETTINGS and APRS SETTINGS, **OFF** by default. When off, the connection closes as you leave the mode and messages arriving meanwhile are missed. A tap switches between OFF and IN ALL MODES. With **IN ALL MODES** the connection stays open in radar, satellites, HAM RADIO and on the home screen; messages are collected, and the APRS beacon and MESH position keep being sent. Only DMR mode suspends it. The sound of a new message is chosen under HOME > SETTINGS > SOUND. When a message arrives, the home screen shows a count such as "2 NEW" on the relevant tile, and other pages show "APRS 2" / "MESH 2" in the top left corner. While connected with no new messages, the home screen shows "ON".
+- **STAY CONNECTED:** found separately under MESH SETTINGS and APRS SETTINGS, **OFF** by default. When off, the connection closes as you leave the mode and messages arriving meanwhile are missed. A tap switches between OFF and IN ALL MODES. With **IN ALL MODES** the connection stays open in every mode, DMR included, and while the screen is off; messages are collected, and the APRS beacon and MESH position keep being sent. Only if internal memory runs low in DMR mode is it held back until you leave DMR mode (the serial monitor says so). The sound of a new message is chosen under HOME > SETTINGS > SOUND. When a message arrives, the home screen shows a count such as "2 NEW" on the relevant tile, and other pages show "APRS 2" / "MESH 2" in the top left corner. While connected with no new messages, the home screen shows "ON".
 
 <img src="img/manual/home-new-messages.png" width="240" alt="New message count on the home screen">
 
@@ -385,7 +391,7 @@ Shows the traffic that Meshtastic nodes forward to an MQTT server and sends mess
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. Six tiles: four pages, a tools menu and the logbook. The station clock has its own tile on the HOME screen.
+HOME > HAM RADIO. Eight tiles: four pages, a tools menu, the logbook, POTA spots and emergency frequencies; one tile is empty. The station clock has its own tile on the HOME screen.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menu"><br>HAM RADIO</td>
@@ -503,12 +509,69 @@ A small logbook for your contacts (QSOs): up to 500, stored on the device.
 2. The contact is saved at once with the current time (UTC). Frequency and mode are taken from the previous contact, reports start as 59 (599 for CW and RTTY).
 3. On the CONTACT page correct what differs: FREQUENCY, MODE (each tap steps through FM, SSB, CW, AM, DMR, C4FM, DSTAR, FT8, FT4, RTTY), REPORT SENT, REPORT RECEIVED, NOTE.
 
+- The CONTACT page shows the country of the callsign under the rows (from the PREFIX LOOKUP table).
 - The list shows the newest contact first; **<** and **>** turn the pages, tapping a row opens the contact.
 - **DELETE** asks for a second tap within 4 seconds.
 - The time of a contact cannot be edited. If the device had no clock yet (no internet since power-on) the contact is stored without a time.
 - **Getting the log out:** HOME > SETTINGS > WIFI > WEB, then **DOWNLOAD ADIF** in the browser. The file can be imported into logging programs and services that accept ADIF. It contains callsign, date, time, band, frequency, mode, reports, the note as comment, your callsign and your locator.
 - When the logbook is full (500) new contacts are refused; download the ADIF file and use CLEAR LOGBOOK on the web page.
 - ADIF files cannot be imported into the device, and the logbook is not part of the settings backup.
+
+### EMERGENCY
+
+HOME > HAM RADIO > EMERGENCY. Disaster and emergency health radio frequencies for reference.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-emergency.png" width="240" alt="Emergency frequencies"><br>EMERGENCY</td>
+</tr></table>
+
+- **Wide area coverage system, link:** 435.125 / 440.125 and 435.150 / 440.150 MHz.
+- **Disaster, VHF for all agencies:** TX 147.875, RX 147.375, simplex 147.875 MHz.
+- **Emergency health system, VHF:** five channels between 168.000 and 168.850 MHz with their tones.
+- Source: Republic of Turkey Ministry of Health (table from a ministry presentation). TX and RX are as seen by the agency radio; the TONE column is as written in the source.
+- These are not amateur frequencies. Use them for listening; transmitting on them needs the agency's authorisation. Check the source for changes before relying on them.
+
+## 9b. POTA
+
+HOME > HAM RADIO > POTA. Shows who is on the air from a park right now (Parks on the Air), newest spot first.
+
+<table><tr>
+<td align="center"><img src="img/manual/pota-list.png" width="240" alt="POTA spots"><br>POTA SPOTS</td>
+<td align="center"><img src="img/manual/pota-spot.png" width="240" alt="A spot"><br>A spot</td>
+</tr></table>
+
+- Each row: frequency, mode, activator and region; below it the park reference and name, the age of the spot and the distance from your location.
+- **FILTER** steps through ALL, NEAR (within 3000 km), CW, SSB (all phone modes) and DIGI; the button shows the current choice. `<` and `>` turn the pages.
+- Tapping a row opens the spot: country of the callsign, park, locator, distance and bearing, who spotted it and the comment.
+- **LOG IT** writes the contact into the logbook with the activator's callsign, frequency, mode and the park as note; correct the reports there.
+- Spots whose comment says QRT (the activator has stopped) are not shown.
+- The list comes from pota.app and is downloaded only while this page is open, every 3 minutes (every 10 minutes on a DATA SAVER network). One download is about 40 kB or more. Needs WiFi and the clock.
+- Park names are shown in plain Latin letters; other letters are dropped.
+
+## 9c. GPS
+
+HOME > GPS. A GPS module can be connected directly to the board and its position used as the device location.
+
+<table><tr>
+<td align="center"><img src="img/manual/gps-fix.png" width="240" alt="GPS"><br>GPS</td>
+</tr></table>
+
+**Wiring** (header J5 next to the BOOT button; a module with 3.3 V serial output such as NEO-6M / NEO-7M / NEO-M8N; boards with a regulator, like the common NEO-6M board, are fed from 5V):
+
+| GPS module | J5 pin |
+|---|---|
+| VCC | 5V (or 3V3 if the module has no regulator) |
+| GND | GND |
+| TX | IO19 |
+| RX | not connected |
+
+- IO19 is the only free pin of the board: it is the data line of the second USB socket (marked **USB**). Power and program the board through the socket marked **UART** and leave the USB socket empty while the receiver is on.
+- **RECEIVER** turns the serial input on IO19 on or off (off by default; the setting is stored).
+- **Speed:** found automatically. The device starts with the speed that worked last time and, if the data cannot be read, tries 9600, 38400, 115200, 4800, 19200 and 57600 baud in turn (FINDING THE SPEED). The RECEIVER row shows the speed in use.
+- **Checking the module:** while the GPS page is open every sentence that arrives is printed on the serial monitor (115200), starting with `NMEA`; unreadable ones start with `NMEA ??`.
+- **STATUS:** NO DATA (nothing arrives: check the wiring, TX of the module goes to IO19), SEARCHING with the number of satellites, or FIX. A cold start outdoors can take a few minutes; indoors there may be no fix at all.
+- With a fix the page shows position, locator, altitude, speed, course and the GPS time.
+- **USE AS MY LOCATION** copies the current fix into the device location (named "GPS"); radar, distances, satellite passes and the locator then use it. It is a single copy: the location does not follow the GPS afterwards.
 
 ## 10. BOOT button
 

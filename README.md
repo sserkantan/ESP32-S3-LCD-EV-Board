@@ -66,6 +66,7 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 - Uzaklığa ya da son duyulma zamanına göre sıralı istasyon listesi.
 - İsteğe bağlı konum bildirme (beacon) ve durum yazısı. Varsayılan olarak kapalıdır.
 - Mesajlaşma: gönderme, alma, alındı onayları ve yeniden deneme; hızlı alıcılar ve hızlı metinler; mesajlar cihazda saklanır.
+- Hava istasyonları için sıcaklık, basınç ve rüzgâr grafiği (cihazın dinlediği süre boyunca, en çok 24 saat).
 - Acil durum alarmı: Mic-E "Emergency" durumlu bir paket gelince ekran açılır, LED kırmızı yanıp söner, hoparlörden uyarı çalar.
 
 **DMR izleme**
@@ -94,15 +95,17 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 - Türkiye röleleri: konuma en yakından başlayan liste, bant ve mod süzgeçleri, il haritası, frekans / kayma / ton ayrıntısı. Liste bu depodaki `Code/repeaters.csv` dosyasından indirilir; kendi rölenizi cihazda elle de ekleyebilirsiniz.
 - Yayılım göstergeleri: güneş akısı, Kp, güneş rüzgârı (NOAA SWPC).
 - Araçlar: lokatora mesafe ve yön, anten ve RF hesaplayıcı, fonetik alfabe, Q kodları, RST, önekten ülke bulma; Mors çalıştırıcı, kodlayıcı (hoparlör) ve çözücü (kart üzerindeki mikrofon).
+- POTA spotları: şu anda parklardan yayında olanlar; süzgeç, uzaklık ve tek dokunuşla deftere yazma.
 - Görüşme defteri (LOGBOOK): en çok 500 QSO; web panelinden ADIF dosyası olarak indirilir.
 
 **Genel**
-- Açılışta kutu düzeninde HOME ekranı: beş mod, HAM RADIO, istasyon saati ve ortak ayarlar.
+- Açılışta kutu düzeninde HOME ekranı: beş mod, HAM RADIO, istasyon saati, GPS ve ortak ayarlar.
 - Kurulum tamamen dokunmatik ekrandan: WiFi ağı ve şifresi, konum, çağrı işareti, birimler, ekran yönü.
 - WiFi: üç ağ şifreleriyle saklanır, menzildekine kendiliğinden bağlanılır; ağa göre konum ve veri tasarrufu seçenekleri.
 - Web paneli: uzun metinleri telefondan ya da bilgisayardan yazmak, ayarları yedeklemek ve defteri indirmek için; ekrandaki PIN ile girilir, şifreleri göstermez.
 - Ekranın kendiliğinden kapanması, kart üzerindeki RGB LED ile durum ve mesaj bildirimi.
 - Ses ayarları: ses düzeyi, APRS ve MESH için ayrı mesaj tonu, dokunma sesi, sessiz saatler.
+- GPS: karta bağlanan bir GPS modülünden konum, lokatör ve saat (J5 bağlantısı, IO19).
 - Ayarlar cihazın belleğinde saklanır; HOME > SETTINGS > FACTORY RESET hepsini siler.
 
 ## Donanım
@@ -131,8 +134,12 @@ Arduino, dosyanın kendi adını taşıyan bir klasörde durmasını ister:
 
 ```
 EVBoard_AirRadar/
-└── EVBoard_AirRadar.ino
+├── EVBoard_AirRadar.ino
+└── src/
+    └── ambe/          (DMR voice decoder, GPL-2.0)
 ```
+
+`src/ambe` klasörü DMR ses çözücüsüdür; sketch ile birlikte kopyalayın. Arduino IDE onu kendiliğinden derler.
 
 ### 3. Tools menüsü
 
@@ -200,7 +207,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 - **Kapsama gönüllü alıcılara bağlıdır.** Ticari servislerde görünen bir uçak ya da istasyon burada görünmeyebilir.
 - **Güzergâh bilgisi yanlış olabilir.** Uçağın konumu ve yönüyle bağdaşmayan kayıtlar gösterilmez, ama akla yatkın görünen yanlış bir kayıt yine çıkabilir.
-- **DMR sesi çalınmaz.** DMR ekranındaki LISTEN düğmesi BrandMeister'a Open Terminal protokolüyle giriş yapar, ancak ses DMR'ın kendi kodeğiyle (AMBE) gelir ve cihaz bunu çözemez. Düğme deneysel olarak bırakılmıştır.
+- **DMR sesi yazılımla çözülür.** LISTEN, BrandMeister'dan gelen AMBE+2 sesini cihazda açık kaynaklı bir çözücüyle (OpenDMR / mbelib-neo) çalar; ses telsize göre biraz daha metaliktir. Cihaz yalnızca dinler.
 - **APRS istasyon listesi ve kurulan uydu uyarıları cihaz kapanınca silinir.** APRS mesajları (son 35), MESH mesajları (son 40) ve görüşme defteri saklanır.
 - **Cihaz bir uydunun o an açık olup olmadığını bilmez;** yalnızca gökyüzündeki yerini hesaplar. Bazı uydular programla ya da yalnızca güneş ışığında çalışır.
 - **Uydu listesi sabittir** (sekiz uydu); frekanslar koda yazılıdır.
@@ -238,6 +245,8 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
 
 ## Lisans
 
-Henüz belirlenmedi. Depoya bir `LICENSE` dosyası ekleyin.
+GNU GPL v2.0 (`LICENSE`). 5.8 sürümünden itibaren proje, GPL lisanslı DMR ses çözücüsünü (`EVBoard_AirRadar/src/ambe`, [OpenDMR](https://github.com/MW0MWZ/OpenDMR): mbelib-neo ve OP25 kodu) içerdiği için bütünüyle GPL v2.0 ile dağıtılır. Önceki sürümler MIT lisansıyla yayımlanmıştı.
+
+Çözücü kodu eğitim amaçlı sunulmuştur; AMBE+2 yöntemi bazı ülkelerde patentle korunuyor olabilir. Kullanmadan önce bulunduğunuz yerin kurallarına bakın.
 
 73

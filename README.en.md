@@ -66,6 +66,7 @@ These images come from the host simulation: the same drawing code as on the devi
 - Station list sorted by distance or by last heard.
 - Optional position beacon and status text. Off by default.
 - Messaging: send, receive, acknowledgements and retries; quick stations and quick texts; messages are stored on the device.
+- Temperature, pressure and wind graph for weather stations (over the time the device has been listening, up to 24 hours).
 - Emergency alarm: a packet with the Mic-E "Emergency" status turns the screen on, flashes the LED red and sounds the speaker.
 
 **DMR monitor**
@@ -94,15 +95,17 @@ These images come from the host simulation: the same drawing code as on the devi
 - Repeaters in Turkey: nearest-first list, band and mode filters, province map, frequency / shift / tone details. The list is downloaded from `Code/repeaters.csv` in this repository; you can also add your own repeaters on the device.
 - Propagation indicators: solar flux, Kp, solar wind (NOAA SWPC).
 - Tools: distance and bearing to a locator, antenna and RF calculator, phonetic alphabet, Q codes, RST, prefix-to-country lookup; Morse trainer, encoder (speaker) and decoder (on-board microphone).
+- POTA spots: who is on the air from a park right now; filter, distance, and one tap to log the contact.
 - Logbook: up to 500 contacts (QSOs); downloaded as an ADIF file from the web panel.
 
 **General**
-- Starts on a tiled HOME screen: five modes, HAM RADIO, the station clock and the common settings.
+- Starts on a tiled HOME screen: five modes, HAM RADIO, the station clock, GPS and the common settings.
 - Everything is set up on the touch screen: WiFi network and password, location, callsign, units, screen rotation.
 - WiFi: three networks are stored with their passwords and the one in range is joined automatically; per-network location and data saver options.
 - Web panel: for typing long texts from a phone or computer, backing up the settings and downloading the logbook; opened with the PIN on the screen, never shows passwords.
 - Automatic screen-off, and status and message indication with the on-board RGB LED.
 - Sound settings: volume, separate message tones for APRS and MESH, key click, quiet hours.
+- GPS: position, locator and time from a GPS module wired to the board (header J5, IO19).
 - Settings are stored on the device; HOME > SETTINGS > FACTORY RESET erases them all.
 
 ## Hardware
@@ -131,8 +134,12 @@ Arduino needs the sketch in a folder with the same name:
 
 ```
 EVBoard_AirRadar/
-└── EVBoard_AirRadar.ino
+├── EVBoard_AirRadar.ino
+└── src/
+    └── ambe/          (DMR voice decoder, GPL-2.0)
 ```
+
+The `src/ambe` folder is the DMR voice decoder; copy it together with the sketch. The Arduino IDE compiles it by itself.
 
 ### 3. Tools menu
 
@@ -200,7 +207,7 @@ This project uses data from the services below. Each has its own terms; followin
 
 - **Coverage depends on volunteer receivers.** An aircraft or station visible on commercial services may not appear here.
 - **Route information can be wrong.** Records that contradict the aircraft's position and heading are hidden, but a wrong record that looks plausible can still be shown.
-- **DMR audio is not played.** The LISTEN button on the DMR screen logs in to BrandMeister with the Open Terminal protocol, but the audio arrives in DMR's own codec (AMBE), which the device cannot decode. The button is left in as experimental.
+- **DMR audio is decoded in software.** LISTEN plays the AMBE+2 voice from BrandMeister with an open-source decoder on the device (OpenDMR / mbelib-neo); it sounds a little more metallic than a radio. The device only listens.
 - **The APRS station list and armed satellite alarms are lost at power-off.** APRS messages (the last 35), MESH messages (the last 40) and the logbook are kept.
 - **The device does not know whether a satellite is switched on;** it only computes where it is in the sky. Some satellites work on a schedule or only in sunlight.
 - **The satellite list is fixed** (eight satellites); frequencies are written into the code.
@@ -238,6 +245,8 @@ Software comes first; extra hardware is left for last. The order may change; thi
 
 ## License
 
-Not chosen yet. Add a `LICENSE` file to the repository.
+GNU GPL v2.0 (`LICENSE`). Since version 5.8 the project includes the GPL-licensed DMR voice decoder (`EVBoard_AirRadar/src/ambe`, [OpenDMR](https://github.com/MW0MWZ/OpenDMR): mbelib-neo and OP25 code), so the whole project is distributed under GPL v2.0. Earlier versions were published under the MIT license.
+
+The decoder source is provided for educational purposes; the AMBE+2 method may be covered by patents in some countries. Check the rules where you live before using it.
 
 73

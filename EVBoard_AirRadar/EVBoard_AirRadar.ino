@@ -61,13 +61,12 @@
 //      geçiş sırasında anlık yönü. Yörünge verisi CelesTrak'tan günde iki
 //      kez alınır ve cihazda saklanır; hesap cihazda yapılır.
 //    * DMR izleme: BrandMeister ağında, seçtiğiniz konuşma gruplarında o an kimin
-//      konuştuğunu ve son konuşanları gösterir (ses yok). Gruplar DMR modundayken
+//      konuştuğunu ve son konuşanları gösterir. Gruplar DMR modundayken
 //      MENU > SETTINGS'ten seçilir: 286 ile başlayanlar (Türkiye) ve beş grup numarası.
 //      LISTEN düğmesi sesli dinlemeyi dener: cihaz BrandMeister'a sizin DMR
 //      numaranız ve hotspot şifrenizle (GROUPS > ACCOUNT) girer ve GROUP
-//      satırlarındaki grupları (ve 286) ister. Ses yalnızca sunucu çözülmüş
-//      ses gönderirse çalınır; DMR kodeğiyle (AMBE) gelirse cihaz çözemez ve
-//      bunu ekranda bildirir. VOL- / VOL+ ses düzeyini ayarlar.
+//      satırlarındaki grupları (ve 286) ister. Ses DMR kodeğiyle (AMBE+2) gelir ve
+//      cihazda yazılımla çözülür (src/ambe). VOL- / VOL+ ses düzeyini ayarlar.
 //    * MENU > SETTINGS hangi moddaysanız onun ayarlarını gösterir: radar modunda
 //      menzil, birimler, etiketler; APRS modunda çağrı işareti, harita parlaklığı,
 //      etiketler, istasyonların tutulma süresi.
@@ -96,6 +95,8 @@
 #include <time.h>
 #include <ctype.h>
 #include <stdarg.h>
+#include <mbedtls/platform.h>                // TLS belleğini PSRAM'e yönlendirmek için
+#include "src/ambe/dmr_ambe.h"            // DMR ses çözücüsü (OpenDMR / mbelib-neo, GPL-2.0)
 
 // Ekran sürücüsü yalnızca ESP32-S3'te var; yanlış kart seçiliyse açıkça söyle
 #if defined(ARDUINO) && !defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -214,7 +215,10 @@ public:
         cfg.vsync_front_porch = 13;
         pclkNeg = true;
       } else {                          // SUB2: GC9503, 480x480
-        cfg.freq_write        = 16000000;
+        // 12 MHz: yaklaşık 45 Hz tazeleme. 16 MHz'te (60 Hz) ekran, PSRAM ve flaş yolu yoğunken (DMR sesi
+        // çözülürken, TLS bağlantısı kurulurken) satır kaydırıp titriyordu: panel her saniye PSRAM'den
+        // 32 MB okuyor, 12 MHz'te 24 MB.
+        cfg.freq_write        = 12000000;
         cfg.hsync_pulse_width = 10;
         cfg.hsync_back_porch  = 10;
         cfg.hsync_front_porch = 20;
@@ -1471,6 +1475,54 @@ static bool aprsParseLine(const char* line) {
   return false;
 }
 
+// ---------- APRS: hava istasyonlarının geçmişi (grafik için) ----------
+// En çok 8 hava istasyonu için 10 dakikada bir ölçüm, 24 saat. Yalnızca APRS bağlıyken birikir;
+// cihaz kapanınca silinir. Zaman olarak çalışma süresi (dakika) tutulur: saat gerekmez.
+const int WX_STN = 8, WX_PTS = 144, WX_STEP_MIN = 10;
+struct WxPoint { uint32_t min; int16_t t10; uint16_t p10; uint8_t hum, wind, gust, pad; };      // t10: 0,1 C (yoksa -32768); p10: 0,1 hPa (yoksa 0); 255: yok
+struct WxHist  { char name[10]; uint16_t count; uint32_t lastMin; WxPoint pt[WX_PTS]; };
+static WxHist* wxHist = nullptr;                        // PSRAM
+
+static int wxFind(const char* name) {
+  if (wxHist == nullptr) return -1;
+  for (int i = 0; i < WX_STN; i++) if (wxHist[i].name[0] && strcmp(wxHist[i].name, name) == 0) return i;
+  return -1;
+}
+
+// stations[idx] için yeni ölçümü kaydeder: son noktadan 10 dakika geçmediyse o nokta güncellenir
+static void wxRecord(int idx, uint32_t nowMs) {
+  if (wxHist == nullptr) {
+    wxHist = (WxHist*)ps_malloc(sizeof(WxHist) * WX_STN);
+    if (wxHist == nullptr) return;
+    memset(wxHist, 0, sizeof(WxHist) * WX_STN);
+  }
+  const AprsStation& st = stations[idx];
+  const uint32_t nowMin = nowMs / 60000UL;
+  int h = wxFind(st.name);
+  if (h < 0) {                                          // boş yer, yoksa en uzun süredir güncellenmeyen
+    h = 0;
+    for (int i = 0; i < WX_STN; i++) {
+      if (!wxHist[i].name[0]) { h = i; break; }
+      if (wxHist[i].lastMin < wxHist[h].lastMin) h = i;
+    }
+    memset(&wxHist[h], 0, sizeof(WxHist));
+    snprintf(wxHist[h].name, sizeof(wxHist[h].name), "%s", st.name);
+  }
+  WxHist& w = wxHist[h];
+  if (w.count == 0 || nowMin - w.pt[w.count - 1].min >= (uint32_t)WX_STEP_MIN) {
+    if (w.count >= WX_PTS) { memmove(&w.pt[0], &w.pt[1], sizeof(WxPoint) * (WX_PTS - 1)); w.count = WX_PTS - 1; }
+    w.pt[w.count].min = nowMin;
+    w.count++;
+  }
+  WxPoint& q = w.pt[w.count - 1];
+  q.t10  = st.tempC > -900 ? (int16_t)lroundf(st.tempC * 10.0f) : (int16_t)-32768;
+  q.p10  = st.pressureHpa > 300 ? (uint16_t)lroundf(st.pressureHpa * 10.0f) : (uint16_t)0;
+  q.hum  = st.humidity >= 0 ? (uint8_t)st.humidity : (uint8_t)255;
+  q.wind = st.windKmh > -900 ? (uint8_t)(st.windKmh > 254 ? 254 : lroundf(st.windKmh)) : (uint8_t)255;
+  q.gust = st.gustKmh > -900 ? (uint8_t)(st.gustKmh > 254 ? 254 : lroundf(st.gustKmh)) : (uint8_t)255;
+  w.lastMin = nowMin;
+}
+
 static int aprsFindStation(const char* name) {
   for (int i = 0; i < stationCount; i++) {
     if (strcmp(stations[i].name, name) == 0) return i;
@@ -1535,6 +1587,7 @@ static bool aprsUpdateStations(uint32_t nowMs) {
     if (p.rainMm > -900)      st.rainMm = p.rainMm;
     if (p.humidity >= 0)      st.humidity = (int16_t)p.humidity;
     if (p.windDir >= 0)       st.windDir = (int16_t)p.windDir;
+    wxRecord(i, nowMs);
   }
   st.emergency = (p.micMsg == 0);
   st.heardMs = nowMs;
@@ -2910,6 +2963,103 @@ static void propRun() {
   propReady = true;
 }
 
+// ---------- POTA spotları: veri ----------
+// Kaynak: api.pota.app/spot/activator (pota.app sitesinin kendi kullandığı açık liste; anahtar gerekmez).
+// Yalnızca POTA sayfası açıkken, 3 dakikada bir (DATA SAVER ağında 10 dakikada bir) indirilir.
+#define POTA_URL "https://api.pota.app/spot/activator"
+const int      POTA_MAX = 160;
+const uint32_t POTA_REFRESH_S = 180, POTA_REFRESH_SAVER_S = 600, POTA_MIN_GAP_S = 60, POTA_RETRY_S = 20;
+struct PotaSpot {
+  uint32_t unix, freqHz;
+  float    lat, lon;
+  uint16_t distKm;
+  bool     qrt;                 // yorumda QRT geçiyor: aktivatör bırakmış
+  char     act[12], ref[10], loc[8], mode[6], grid[8], spotter[12], name[44], comment[32];
+};
+static PotaSpot* potaSpots = nullptr;                   // PSRAM: gösterilen liste
+static PotaSpot* potaPend = nullptr;                    // PSRAM: indirme görevinin yazdığı liste
+static int      potaCount = 0, potaPendCount = 0, potaHttp = 0, potaPendHttp = 0;
+static uint32_t potaFetchedUnix = 0, potaTriedUnix = 0;
+static volatile bool potaJob = false, potaBusy = false, potaReady = false;
+
+// Metni ekranda gösterilebilir ASCII'ye indirir (yazı tipinde başka harf yok)
+static void potaText(const char* in, char* out, size_t cap) {
+  size_t n = 0;
+  for (const unsigned char* s = (const unsigned char*)in; *s && n + 1 < cap; s++) {
+    if (*s >= 32 && *s < 127) { if (!(*s == ' ' && (n == 0 || out[n - 1] == ' '))) out[n++] = (char)*s; }
+  }
+  while (n > 0 && out[n - 1] == ' ') n--;
+  out[n] = 0;
+}
+
+// Arka plan görevinde: listeyi indirir, kayıtları tek tek çözer (kayıtlar düz nesnelerdir)
+static void potaRun() {
+  potaPendCount = 0;
+  potaPendHttp = 0;
+  if (WiFi.status() != WL_CONNECTED || tileBuf == nullptr || potaPend == nullptr) { potaPendHttp = -1; potaReady = true; return; }
+  size_t len = 0;
+  int code = satDownload(POTA_URL, len);
+  if (code < 0) {                                       // bağlantı kurulamadı (çoğu kez geçici): bir kez daha dene
+    Serial.printf("POTA: baglanti hatasi %d (ic bellek %u, en buyuk blok %u, PSRAM bos %u), yeniden deneniyor\n", code, (unsigned)ESP.getFreeHeap(), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+    vTaskDelay(pdMS_TO_TICKS(2000));
+    code = satDownload(POTA_URL, len);
+  }
+  if (code != HTTP_CODE_OK) {
+    Serial.printf("POTA: indirilemedi, hata %d (bos bellek %u, en buyuk blok %u)\n", code, (unsigned)ESP.getFreeHeap(), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+    potaPendHttp = code != 0 ? code : -1;
+    potaReady = true;
+    return;
+  }
+  size_t i = 0;
+  while (i < len && potaPendCount < POTA_MAX) {
+    while (i < len && tileBuf[i] != '{') i++;
+    size_t j = i + 1;
+    bool inStr = false;
+    while (j < len) {                                   // kapanan parantez: tırnak içindekiler sayılmaz
+      const char ch = (char)tileBuf[j];
+      if (inStr) { if (ch == '\\') j++; else if (ch == '"') inStr = false; }
+      else if (ch == '"') inStr = true;
+      else if (ch == '}') break;
+      j++;
+    }
+    if (j >= len) break;
+#if ARDUINOJSON_VERSION_MAJOR >= 7
+    JsonDocument doc(&psramAllocator);
+#else
+    DynamicJsonDocument doc(2048);
+#endif
+    if (!deserializeJson(doc, (const char*)(tileBuf + i), j - i + 1)) {
+      PotaSpot s;
+      memset(&s, 0, sizeof(s));
+      potaText(doc["activator"] | "", s.act, sizeof(s.act));
+      const double khz = doc["frequency"].is<const char*>() ? atof(doc["frequency"].as<const char*>()) : (doc["frequency"] | 0.0);
+      if (s.act[0] && khz >= 100.0 && khz < 4000000.0 && doc["invalid"].isNull()) {
+        s.freqHz = (uint32_t)llround(khz * 1000.0);
+        s.unix = (uint32_t)satParseEpoch(doc["spotTime"] | "");
+        s.lat = doc["latitude"] | 0.0f;
+        s.lon = doc["longitude"] | 0.0f;
+        potaText(doc["reference"] | "", s.ref, sizeof(s.ref));
+        potaText(doc["locationDesc"] | "", s.loc, sizeof(s.loc));
+        { char* comma = strchr(s.loc, ','); if (comma) *comma = 0; }       // birden çok bölge: ilki
+        potaText(doc["mode"] | "", s.mode, sizeof(s.mode));
+        potaText(doc["grid6"] | "", s.grid, sizeof(s.grid));
+        potaText(doc["spotter"] | "", s.spotter, sizeof(s.spotter));
+        potaText(doc["name"] | "", s.name, sizeof(s.name));
+        potaText(doc["comments"] | "", s.comment, sizeof(s.comment));
+        if (!s.name[0]) snprintf(s.name, sizeof(s.name), "%s", s.ref);
+        const char* c = doc["comments"] | "";
+        for (; *c; c++) if (toupper((unsigned char)c[0]) == 'Q' && toupper((unsigned char)c[1]) == 'R' && toupper((unsigned char)c[2]) == 'T') { s.qrt = true; break; }
+        int k = potaPendCount++;                        // en yeni başta
+        while (k > 0 && potaPend[k - 1].unix < s.unix) { potaPend[k] = potaPend[k - 1]; k--; }
+        potaPend[k] = s;
+      }
+    }
+    i = j + 1;
+  }
+  Serial.printf("POTA: %d spot okundu (%u bayt)\n", potaPendCount, (unsigned)len);
+  potaReady = true;
+}
+
 // ---------- Röleler: liste verisi ----------
 // Liste, projenin GitHub deposundaki CSV dosyasından indirilir, cihazda (FFat) saklanır ve
 // haftada bir yenilenir. Sütunlar başlık satırındaki adlarıyla bulunur; sıra değişebilir.
@@ -3109,6 +3259,10 @@ static void fetchTask(void*) {
     if (propJob) {
       propJob = false;
       propRun();
+    }
+    if (potaJob) {
+      potaJob = false;
+      potaRun();
     }
     if (meshJob) {
       meshJob = false;
@@ -3421,7 +3575,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_MODE, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -4324,7 +4478,7 @@ static void drawListPage() {
 // ============================================================================
 // [6] DOKUNMATİK ARAYÜZ: menü, WiFi kurulumu, ekran klavyesi  (480x480 ekran)
 // ============================================================================
-#define FW_VERSION "5.4.2"
+#define FW_VERSION "5.9.1"
 
 // ---------- Çalışma modu ve harita ayarları ----------
 // Cihaz üç moddan birinde çalışır: uçak radarı, APRS haritası ya da DMR izleme.
@@ -5336,9 +5490,24 @@ static int    scanCount = 0, scanPage = 0;
 
 static char selSsid[33] = "";             // listeden seçilen ağ
 static bool selOpen = false;
-// (DMR modunda arka plan bağlantıları bekler; ekran uykudayken DMR akışı da durduğu için yeniden açılır)
-static bool aprsActive() { return !wifiSetupActive && (appMode == MODE_APRS || (bgAprs && (appMode != MODE_DMR || screen == SCR_SLEEP))); }
-static bool meshActive() { return !wifiSetupActive && (appMode == MODE_MESH || (bgMesh && (appMode != MODE_DMR || screen == SCR_SLEEP))); }
+// Arka plan bağlantıları DMR modunda da sürer (ekran açılıp kapanınca yeniden bağlanılmaz). DMR modunda
+// iç bellek azalırsa (DMR akışı TLS kullanır, şifreleme iç bellekte çalışır) bu moddan çıkana kadar bekletilir.
+static bool bgLowMem = false;
+static bool aprsActive() { return !wifiSetupActive && (appMode == MODE_APRS || (bgAprs && !(appMode == MODE_DMR && bgLowMem))); }
+static bool meshActive() { return !wifiSetupActive && (appMode == MODE_MESH || (bgMesh && !(appMode == MODE_DMR && bgLowMem))); }
+
+// Ana döngüden: DMR modunda iç belleği izler; azalırsa arka plan bağlantılarını DMR modu boyunca bekletir
+static void bgMemService(uint32_t now) {
+  static uint32_t lastMs = 0;
+  if (appMode != MODE_DMR) { bgLowMem = false; return; }
+  if (bgLowMem || (!bgAprs && !bgMesh) || now - lastMs < 2000) return;
+  lastMs = now;
+  const size_t freeInt = heap_caps_get_free_size(MALLOC_CAP_INTERNAL), block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+  if (freeInt < 28000 || block < 16000) {
+    bgLowMem = true;
+    Serial.printf("Arka plan: ic bellek az (bos %u, en buyuk blok %u), DMR modunda APRS/MESH bekletiliyor\n", (unsigned)freeInt, (unsigned)block);
+  }
+}
 
 static void showScreen(int id);
 // ---------- Ekran uykusu ve LED (HOME > SETTINGS > SCREEN & LED) ----------
@@ -6782,6 +6951,14 @@ static void drawStationRows() {
   }
 }
 
+// Hava istasyonu sayfasının düğmeleri: eşit genişlikte n düğme
+static int stnBtnW(int n) { return (456 - (n - 1) * 8) / n; }
+static int stnBtnX(int k, int n) { return 12 + k * (stnBtnW(n) + 8); }
+static const char* stnBtnName(int k, int n) {
+  static const char* const THREE[3] = {"MESSAGE", "GRAPH", "BACK"};
+  return n == 3 ? THREE[k] : (k == 0 ? "GRAPH" : "BACK");
+}
+
 static void drawStation() {
   const AprsStation& st = selStation;
   char buf[48];
@@ -6801,9 +6978,113 @@ static void drawStation() {
   lcd.drawString(buf, 240, 72);
   lcd.drawFastHLine(15, 130, 450, greenDark);
   drawStationRows();
-  // Nesnelere mesaj yazılmaz; gerçek istasyonlarda MESSAGE düğmesi de çıkar
+  // Nesnelere mesaj yazılmaz; gerçek istasyonlarda MESSAGE düğmesi de çıkar. Hava istasyonlarında GRAPH eklenir.
+  if (st.hasWx) {
+    const int n = st.isObject ? 2 : 3;
+    for (int k = 0; k < n; k++) uiButton(stnBtnX(k, n), DET_BTN_Y, stnBtnW(n), DET_BTN_H, stnBtnName(k, n), false);
+    return;
+  }
   if (!st.isObject) uiButton(DET_BACK_X, DET_BTN_Y, DET_BACK_W, DET_BTN_H, "MESSAGE", false);
   uiButton(st.isObject ? 150 : DET_TRACK_X, DET_BTN_Y, st.isObject ? 180 : DET_TRACK_W, DET_BTN_H, "BACK", false);
+}
+
+// ---------- APRS: hava grafiği ----------
+const int WXG_X = 58, WXG_W = 406, WXG_Y0 = 52, WXG_H = 100, WXG_DY = 110;
+
+// Bir panel: kind 0 sıcaklık, 1 basınç, 2 rüzgâr (çizgi) ve hamle (noktalar)
+static void drawWxPanel(int h, int kind, uint32_t nowMin, uint32_t spanMin) {
+  static const char* const NAME[3] = {"TEMPERATURE C", "PRESSURE hPa", "WIND km/h"};
+  const WxHist& w = wxHist[h];
+  const int y0 = WXG_Y0 + kind * WXG_DY;
+  const uint16_t col = kind == 0 ? (uint16_t)TFT_YELLOW : kind == 1 ? lcd.color565(90, 200, 255) : (uint16_t)TFT_WHITE;
+  char buf[64];
+  float lo = 1e9f, hi = -1e9f, last = 0;
+  bool any = false;
+  for (int i = 0; i < w.count; i++) {
+    const WxPoint& q = w.pt[i];
+    float v;
+    if (kind == 0)      { if (q.t10 == -32768) continue; v = q.t10 / 10.0f; }
+    else if (kind == 1) { if (q.p10 == 0) continue; v = q.p10 / 10.0f; }
+    else                { if (q.wind == 255) continue; v = q.wind; if (q.gust != 255 && q.gust > v) { if (q.gust > hi) hi = q.gust; } }
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+    last = v;
+    any = true;
+  }
+  lcd.drawRect(WXG_X, y0, WXG_W, WXG_H, greenDim);
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_left);
+  lcd.setTextColor(col, TFT_BLACK);
+  if (!any) { snprintf(buf, sizeof(buf), "%s: not reported by this station", NAME[kind]); lcd.drawString(buf, WXG_X + 6, y0 + 5); return; }
+  if (kind == 2) { lo = 0; if (hi < 10) hi = 10; }                        // rüzgâr sıfırdan başlar
+  else {
+    const float minSpan = kind == 0 ? 2.0f : 2.0f;                        // düz çizgi abartılmasın
+    if (hi - lo < minSpan) { const float mid = (hi + lo) / 2; lo = mid - minSpan / 2; hi = mid + minSpan / 2; }
+  }
+  if (kind == 0 && w.pt[w.count - 1].hum != 255) snprintf(buf, sizeof(buf), "%s   now %.1f   humidity %d %%", NAME[kind], last, (int)w.pt[w.count - 1].hum);
+  else if (kind == 2 && w.pt[w.count - 1].gust != 255) snprintf(buf, sizeof(buf), "%s   now %.0f   gust %d (dots)", NAME[kind], last, (int)w.pt[w.count - 1].gust);
+  else snprintf(buf, sizeof(buf), kind == 2 ? "%s   now %.0f" : "%s   now %.1f", NAME[kind], last);
+  lcd.drawString(buf, WXG_X + 6, y0 + 5);
+  lcd.setTextColor(green, TFT_BLACK);
+  lcd.setTextDatum(middle_right);
+  snprintf(buf, sizeof(buf), kind == 2 ? "%.0f" : "%.1f", hi); lcd.drawString(buf, WXG_X - 4, y0 + 20);
+  snprintf(buf, sizeof(buf), kind == 2 ? "%.0f" : "%.1f", lo); lcd.drawString(buf, WXG_X - 4, y0 + WXG_H - 8);
+  const int py0 = y0 + 20, ph = WXG_H - 28;                               // çizim alanı (üstte yazı için yer)
+  int px = -1, py = -1;
+  uint32_t pmin = 0;
+  for (int i = 0; i < w.count; i++) {
+    const WxPoint& q = w.pt[i];
+    float v;
+    if (kind == 0)      { if (q.t10 == -32768) continue; v = q.t10 / 10.0f; }
+    else if (kind == 1) { if (q.p10 == 0) continue; v = q.p10 / 10.0f; }
+    else                { if (q.wind == 255) continue; v = q.wind; }
+    const uint32_t ago = nowMin - q.min;
+    if (ago > spanMin) continue;
+    const int x = WXG_X + WXG_W - 4 - (int)((uint64_t)ago * (uint32_t)(WXG_W - 8) / spanMin);
+    const int y = py0 + ph - (int)lroundf((v - lo) / (hi - lo) * ph);
+    if (px >= 0 && q.min - pmin <= 45) lcd.drawLine(px, py, x, y, col);   // 45 dakikadan uzun boşlukta çizgi kesilir
+    lcd.fillRect(x - 1, y - 1, 3, 3, col);
+    if (kind == 2 && q.gust != 255 && q.gust > q.wind) lcd.fillRect(x - 1, py0 + ph - (int)lroundf((q.gust - lo) / (hi - lo) * ph) - 1, 2, 2, TFT_YELLOW);
+    px = x; py = y; pmin = q.min;
+  }
+}
+
+static uint32_t wxDrawMs = 0;
+static void drawWx() {
+  char buf[64];
+  snprintf(buf, sizeof(buf), "%.9s WEATHER", selStation.name);
+  uiTitle(buf);
+  wxDrawMs = millis();
+  const int h = wxFind(selStation.name);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+  if (h < 0 || wxHist[h].count < 2) {
+    uiCenterText("Collecting data.", 170, TFT_WHITE);
+    uiCenterText("One point every 10 minutes", 214, green);
+    uiCenterText("while APRS is connected.", 240, green);
+    uiCenterText("STAY CONNECTED keeps it going", 284, green);
+    uiCenterText("in the other modes.", 310, green);
+    return;
+  }
+  const WxHist& w = wxHist[h];
+  const uint32_t nowMin = millis() / 60000UL;
+  uint32_t span = nowMin - w.pt[0].min;
+  if (span < 60) span = 60;                             // en az bir saatlik eksen
+  for (int k = 0; k < 3; k++) drawWxPanel(h, k, nowMin, span);
+  lcd.setTextSize(1);
+  lcd.setTextColor(green, TFT_BLACK);
+  lcd.setTextDatum(top_left);
+  if (span >= 120) snprintf(buf, sizeof(buf), "%.1f h ago", span / 60.0f); else snprintf(buf, sizeof(buf), "%d min ago", (int)span);
+  lcd.drawString(buf, WXG_X, WXG_Y0 + 3 * WXG_DY - 6);
+  lcd.setTextDatum(top_right);
+  lcd.drawString("now", WXG_X + WXG_W, WXG_Y0 + 3 * WXG_DY - 6);
+  lcd.setTextDatum(top_center);
+  snprintf(buf, sizeof(buf), "%d points, kept until power off", (int)w.count);
+  lcd.drawString(buf, WXG_X + WXG_W / 2, WXG_Y0 + 3 * WXG_DY - 6);
+}
+
+// Ana döngüden: grafik sayfası açıkken dakikada bir yenilenir
+static void wxService(uint32_t now) {
+  if (screen == SCR_APRS_WX && now - wxDrawMs >= 60000UL) drawWx();
 }
 
 // ---------- APRS: istasyon listesi sayfası ----------
@@ -7980,9 +8261,10 @@ static void dmrHandleText(char* t, uint32_t now) {
 // BrandMeister'ın kullanıcıların kendi cihazları için sunduğu yol: cihaz, sizin
 // DMR numaranız ve SelfCare'deki hotspot şifrenizle ana sunucuya (UDP 54006) girer
 // ve seçili grupları ister. Yalnızca dinler; ağa ses göndermez.
-// Ses normalde DMR'ın kendi kodeğiyle (AMBE, 27 baytlık paketler) gelir ve bu
-// cihaz onu çözemez. Protokolde sunucudan çözülmüş ses isteme seçeneği vardır;
-// cihaz onu ister. Sunucu kabul ederse ses çalınır, etmezse ekranda bildirilir.
+// Ses DMR'ın kendi kodeğiyle (AMBE+2) gelir: 27 baytlık paket = 3 x 72 bitlik çerçeve,
+// DMR'ın havadaki (serpiştirilmiş) bit sırasıyla. Çerçeveler ayrı bir görevde
+// src/ambe'deki çözücüyle 8 kHz sese çevrilip çalınır. (Protokoldeki çözülmüş ses
+// isteme seçeneği de gönderilir; sunucu kabul ederse o ses doğrudan çalınır.)
 // Protokolün ayrıntıları BrandMeister'ın kendi "callrec" programından ve açık
 // kaynaklı pyspot_rx istemcisinden alındı.
 const uint16_t OT_PORT = 54006;
@@ -7993,6 +8275,62 @@ static int       otState = OT_OFF;
 static uint32_t  otSeq = 0, otKeepMs = 0, otAckMs = 0, otLoginMs = 0, otTalkMs = 0, otFrames = 0, otSubSig = 0;
 static int       otChallenges = 0;
 static bool      otLinear = false, otAmbeSeen = false, otFirstFrame = true;
+
+// ---- AMBE+2 çözme görevi ----
+// Ana döngüyü bekletmemek için çözme ayrı görevde (çekirdek 0) yapılır; paketler bir sıradan gelir.
+// Bir paket (60 ms ses) 60 ms'den kısa sürede çözülmelidir; süreler konuşma sonunda seri porta yazılır.
+struct AmbeItem { uint8_t kind; uint8_t data[27]; };   // kind 0: ses paketi, 1: yeni konuşma (çözücü sıfırlanır)
+static QueueHandle_t     ambeQueue = nullptr;
+static TaskHandle_t      ambeTaskHandle = nullptr;
+static bool              ambeTried = false, ambeOk = false;
+static uint32_t         ambeDecoded = 0, ambeDropped = 0, ambeErrs = 0, ambeUsSum = 0, ambeUsMax = 0, ambeUsLast = 0;      // (yalnızca istatistik)
+
+static void ambeTask(void*) {
+  AmbeItem it;
+  int16_t pcm[160];
+  for (;;) {
+    if (xQueueReceive(ambeQueue, &it, portMAX_DELAY) != pdTRUE) continue;
+    if (it.kind == 1) { dmrAmbeReset(); continue; }
+    const uint32_t t0 = micros();
+    for (int k = 0; k < 3; k++) {
+      ambeErrs += (uint32_t)dmrAmbeDecodeAir(it.data + 9 * k, pcm);
+      if (audioReady && audioRing) audioPushPcm8k((const uint8_t*)pcm, (int)sizeof(pcm));
+    }
+    const uint32_t us = micros() - t0;
+    ambeUsLast = us;
+    ambeUsSum += us;
+    if (us > ambeUsMax) ambeUsMax = us;
+    ambeDecoded++;
+  }
+}
+
+// Çözücüyü ilk dinlemede kurar (tablolar PSRAM'e, görev yığını 8 kB iç bellek)
+static bool ambeStart() {
+  if (ambeTried) return ambeOk;
+  ambeTried = true;
+  if (!dmrAmbeInit()) { Serial.println("DMR ses: AMBE cozucu icin bellek yok"); return false; }
+  ambeQueue = xQueueCreate(24, sizeof(AmbeItem));      // 24 paket: yaklaşık 1,4 saniye
+  if (ambeQueue == nullptr || xTaskCreatePinnedToCore(ambeTask, "ambe", 8192, nullptr, 1, &ambeTaskHandle, 0) != pdPASS) {
+    Serial.println("DMR ses: AMBE cozme gorevi baslatilamadi");
+    return false;
+  }
+  ambeOk = true;
+  Serial.printf("DMR ses: AMBE+2 cozucu hazir (bos bellek %u)\n", (unsigned)ESP.getFreeHeap());
+  return true;
+}
+
+// Konuşma bitti: süreleri bildirir, çözücüyü sıradaki konuşma için sıfırlatır
+static void ambeTalkEnd() {
+  if (!ambeOk) return;
+  if (ambeDecoded > 0) {
+    Serial.printf("DMR ses: konusma cozuldu, %lu paket, ortalama %lu ms, en uzun %lu ms (60 ms icinde olmali), atilan %lu, duzeltilen bit %lu\n",
+                  (unsigned long)ambeDecoded, (unsigned long)(ambeUsSum / ambeDecoded / 1000), (unsigned long)(ambeUsMax / 1000), (unsigned long)ambeDropped, (unsigned long)ambeErrs);
+  }
+  ambeDecoded = ambeDropped = ambeErrs = ambeUsSum = ambeUsMax = 0;
+  AmbeItem it;
+  it.kind = 1;
+  xQueueSend(ambeQueue, &it, 0);
+}
 static char      otTalker[28] = "";       // sesi gelen konuşma: "TA1ABC > 286"
 static bool      otSubPending = false;    // gruplar henüz istenmedi (ayar onayı bekleniyor)
 static uint32_t  otSubAtMs = 0, otSubSentMs = 0;
@@ -8097,6 +8435,7 @@ static void otStop() {
   }
   otState = OT_OFF;
   otTalker[0] = '\0';
+  ambeTalkEnd();                                        // (yarım kalan konuşma: çözücü sıfırlanır)
 }
 
 // Sunucudan gelen bir paket
@@ -8164,12 +8503,19 @@ static void otHandle(const uint8_t* p, int n, uint32_t now) {
     otTalkMs = now;
   } else if (type == 0x0912) {                          // konuşma bitti
     otTalker[0] = '\0';
+    ambeTalkEnd();
     dmrDirty = true;
   } else if (type == 0x0920) {                          // ses
     otFrames++;
     otTalkMs = now;
     const bool ambe = (plen == 27);                     // 3 x 9 bayt AMBE: bu cihaz çözemez
     if (ambe) otAmbeSeen = true;
+    if (ambe && ambeOk) {                               // çözme görevine (sıra doluysa paket atılır)
+      AmbeItem it;
+      it.kind = 0;
+      memcpy(it.data, q, 27);
+      if (xQueueSend(ambeQueue, &it, 0) != pdTRUE) ambeDropped++;
+    }
     else if (plen >= 160 && (plen & 1) == 0) {          // çözülmüş ses: 8 kHz, 16 bit
       otLinear = true;
       if (audioReady && audioRing) audioPushPcm8k(q, plen);
@@ -8177,7 +8523,7 @@ static void otHandle(const uint8_t* p, int n, uint32_t now) {
     if (otFirstFrame) {
       otFirstFrame = false;
       dmrDirty = true;
-      Serial.printf("DMR ses paketi: %d bayt (%s)\n", plen, ambe ? "AMBE kodlu, cozulemiyor" : "cozulmus ses");
+      Serial.printf("DMR ses paketi: %d bayt (%s)\n", plen, !ambe ? "cozulmus ses" : ambeOk ? "AMBE kodlu, cihazda cozuluyor" : "AMBE kodlu, cozucu yok");
     }
   } else if (type == 0x0929) {                          // hata bildirimi
     Serial.printf("DMR ses: sunucu hata kodu bildirdi (%d bayt)\n", plen);
@@ -8207,6 +8553,7 @@ static void otService(uint32_t now) {
     otFrames = 0;
     otLinear = otAmbeSeen = false;
     otFirstFrame = true;
+    ambeStart();
     Serial.printf("DMR ses: %s adresine giris deneniyor\n", dmrMaster);
   }
   if (now - otKeepMs >= 5000) {                         // 5 saniyede bir kimlik + canlılık paketi
@@ -8438,7 +8785,8 @@ static void drawDmrNow() {
     lcd.drawString(audioStatus, 240, 54);
   } else if (dmrListen) {                               // sesli dinleme durumu
     if (otState != OT_ONLINE)             snprintf(buf, sizeof(buf), "audio: logging in to %.40s...", dmrMaster);
-    else if (otAmbeSeen && !otLinear)     snprintf(buf, sizeof(buf), "audio arrives AMBE-coded: this device cannot play it");
+    else if (otAmbeSeen && !otLinear && !ambeOk) snprintf(buf, sizeof(buf), "audio decoder could not start (memory)");
+    else if (otTalker[0] && ambeUsLast > 60000) snprintf(buf, sizeof(buf), "audio: decoding too slow (%lu ms per 60 ms)", (unsigned long)(ambeUsLast / 1000));
     else if (otTalker[0])                 snprintf(buf, sizeof(buf), "audio: %.27s - vol %d/6", otTalker, dmrVolIdx + 1);
     else {
       if (strncmp(groups, "286*", 4) == 0) memmove(groups + 3, groups + 4, strlen(groups + 4) + 1);   // seste yalnızca 286'nın kendisi
@@ -9638,11 +9986,18 @@ static void greatCircle(double lat1, double lon1, double lat2, double lon2, doub
 }
 
 // ----- Menü -----
-const int HAM_ITEMS = 6;                  // (saat HOME ekranındadır)
-const int HAM_COLS = 3, HAM_X0 = 13, HAM_W = 146, HAM_DX = 154, HAM_Y0 = 50, HAM_H = 165, HAM_DY = 173;
+const int HAM_ITEMS = 8, HAM_TILES = 9;   // (saat HOME ekranındadır; bir kutu boş)
+const int HAM_COLS = 3, HAM_X0 = 13, HAM_W = 146, HAM_DX = 154, HAM_Y0 = 50, HAM_H = 108, HAM_DY = 114;
 const int TOOL_ITEMS = 7, TOOL_X = 60, TOOL_W = 360, TOOL_H = 44, TOOL_Y0 = 52, TOOL_DY = 50;
 static int hamTileX(int i) { return HAM_X0 + (i % HAM_COLS) * HAM_DX; }
 static int hamTileY(int i) { return HAM_Y0 + (i / HAM_COLS) * HAM_DY; }
+
+// POTA simgesi: ağaç
+static void drawPotaIcon(int cx, int cy, uint16_t c) {
+  lcd.fillTriangle(cx, cy - 19, cx - 11, cy - 4, cx + 11, cy - 4, c);
+  lcd.fillTriangle(cx, cy - 10, cx - 15, cy + 9, cx + 15, cy + 9, c);
+  lcd.fillRect(cx - 2, cy + 9, 5, 9, c);
+}
 
 // Kutuların simgeleri; (cx, cy) simgenin ortası
 static void drawHamIcon(int item, int cx, int cy, uint16_t c) {
@@ -9683,6 +10038,13 @@ static void drawHamIcon(int item, int cx, int cy, uint16_t c) {
         lcd.drawLine(cx + (int)lroundf(cosf(a) * 12), cy + (int)lroundf(sinf(a) * 12), cx + (int)lroundf(cosf(a) * 18), cy + (int)lroundf(sinf(a) * 18), c);
       }
       break;
+    case 8: {                                           // acil durum: üçgen ve ünlem
+      lcd.drawTriangle(cx, cy - 19, cx - 21, cy + 17, cx + 21, cy + 17, c);
+      lcd.drawTriangle(cx, cy - 17, cx - 19, cy + 16, cx + 19, cy + 16, c);
+      lcd.fillRect(cx - 2, cy - 7, 5, 13, c);
+      lcd.fillRect(cx - 2, cy + 9, 5, 4, c);
+      break;
+    }
     case 6:                                             // defter: açık kitap
       lcd.drawRect(cx - 19, cy - 14, 19, 28, c);
       lcd.drawRect(cx, cy - 14, 19, 28, c);
@@ -9701,22 +10063,22 @@ static void drawHamIcon(int item, int cx, int cy, uint16_t c) {
 }
 
 static void drawHam() {
-  static const char* const NAMES[HAM_ITEMS] = {"BEACONS", "BAND PLAN", "REPEATERS", "PROPAGATION", "TOOLS", "LOGBOOK"};
-  static const char* const HINT1[HAM_ITEMS] = {"NCDXF / IARU beacons:", "Turkey 144-146 MHz", "Turkey: nearest first,", "solar flux, K index,", "grid and bearing,", "your contacts (QSOs),"};
-  static const char* const HINT2[HAM_ITEMS] = {"who is on the air now", "and 430-440 MHz", "map, tones and shift", "solar wind (NOAA)", "calculator, references", "ADIF from the web page"};
+  static const char* const NAMES[HAM_ITEMS] = {"BEACONS", "BAND PLAN", "REPEATERS", "PROPAGATION", "TOOLS", "LOGBOOK", "POTA", "EMERGENCY"};
+  static const char* const HINT[HAM_ITEMS] = {"NCDXF / IARU beacons", "Turkey 2 m and 70 cm", "Turkey: list and map", "solar flux, K index", "calculators, Morse", "your contacts, ADIF", "parks on the air now", "disaster, health radio"};
   uiTitle("HAM RADIO");
-  for (int i = 0; i < HAM_ITEMS; i++) {
+  for (int i = 0; i < HAM_TILES; i++) {
     const int x = hamTileX(i), y = hamTileY(i);
+    if (i >= HAM_ITEMS) { lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenDim); continue; }      // boş kutu
     lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenBright);
-    drawHamIcon(i + 1, x + HAM_W / 2, y + 44, greenBright);       // (simge 0: saat, HOME'da kullanılır)
+    if (i == 6) drawPotaIcon(x + HAM_W / 2, y + 34, greenBright);
+    else        drawHamIcon(i + 1, x + HAM_W / 2, y + 34, greenBright);       // (simge 0: saat, HOME'da kullanılır)
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(greenBright, TFT_BLACK);
-    lcd.drawString(NAMES[i], x + HAM_W / 2, y + 92);
+    lcd.drawString(NAMES[i], x + HAM_W / 2, y + 72);
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
-    lcd.drawString(HINT1[i], x + HAM_W / 2, y + 120);
-    lcd.drawString(HINT2[i], x + HAM_W / 2, y + 136);
+    lcd.drawString(HINT[i], x + HAM_W / 2, y + 94);
   }
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "HOME", false);
 }
@@ -11306,6 +11668,19 @@ static void drawLogQsoRow(int row) {
   }
 }
 
+// Çağrı işaretinin ülkesi (PREFIX LOOKUP tablosundan), satırların altında küçük yazıyla
+static void drawLogQsoCountry() {
+  char buf[72], block[12];
+  const char* name = pfxLookup(qsoLog[qsoSel].call, block, sizeof(block));
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  lcd.setTextPadding(440);
+  lcd.setTextColor(green, TFT_BLACK);
+  if (name) snprintf(buf, sizeof(buf), "%s: %s", qsoLog[qsoSel].call, name); else buf[0] = 0;
+  lcd.drawString(buf, 240, 393);
+  lcd.setTextPadding(0);
+}
+
 static void drawLogQsoButtons() {
   const bool sure = qsoDelMs != 0 && millis() - qsoDelMs < 4000;
   uiButton(LQ_DEL_X, LOG_BTN_Y, LQ_BTN_W, LOG_BTN_H, sure ? "TAP AGAIN" : "DELETE", sure);
@@ -11316,6 +11691,7 @@ static void drawLogQso() {
   if (qsoLog == nullptr || qsoSel < 0 || qsoSel >= qsoCount) { screen = SCR_LOG; drawLog(); return; }
   uiTitle("CONTACT");
   for (int i = 0; i < LQ_ROWS; i++) drawLogQsoRow(i);
+  drawLogQsoCountry();
   drawLogQsoButtons();
 }
 
@@ -11413,6 +11789,484 @@ static void logTap(int x, int y) {
   }
 }
 
+// ---------- GPS (HOME > GPS) ----------
+// Kartta boşta kalan tek uç IO19'dur: ikinci USB girişinin ("USB" yazan) D- hattı, J5 bağlantısında da var.
+// GPS modülünün TX ucu oraya bağlanır (VCC -> 3V3, GND -> GND). Kart "UART" girişinden beslenir ve
+// programlanır; "USB" girişine bir şey takılmaz. NMEA; hız kendiliğinden bulunur (önce son çalışan hız, sonra
+// sırayla ötekiler). Alıcı ayarı kapalıyken uca dokunulmaz. GPS sayfası açıkken gelen cümleler seri porta yazılır.
+const int PIN_GPS_RX = 19;
+enum { GSET_RX = 0, GSET_STATUS, GSET_POS, GSET_GRID, GSET_MOVE, GSET_TIME, GSET_USE, GSET_ROWS };
+static bool     gpsOn = false, gpsStarted = false;       // NVS: gps
+static char     gpsLine[100];
+static int      gpsLen = 0;
+static uint32_t gpsBytes = 0, gpsSentences = 0, gpsBad = 0, gpsLastByteMs = 0, gpsFixMs = 0, gpsDrawMs = 0;
+static bool     gpsValid = false;                        // son RMC "A" (geçerli) idi
+static double   gpsLat = 0, gpsLon = 0;
+static float    gpsAltM = NAN, gpsKmh = NAN, gpsCourse = NAN, gpsHdop = NAN;
+static int      gpsSats = -1;
+static char     gpsUtc[24] = "", gpsNote[28] = "";
+const int GPS_BAUDS = 6;
+static const uint32_t GPS_BAUD[GPS_BAUDS] = {9600, 38400, 115200, 4800, 19200, 57600};
+static uint8_t  gpsBaudIdx = 0;                          // NVS: gpsbd (son çalışan hız)
+static bool     gpsLocked = false;                       // bu hızda geçerli cümle geldi
+static uint32_t gpsScanMs = 0, gpsScanBytes = 0, gpsGoodMs = 0;
+
+static void gpsOpen() {
+  if (gpsStarted) Serial1.end();
+  Serial1.begin(GPS_BAUD[gpsBaudIdx], SERIAL_8N1, PIN_GPS_RX, -1);
+  gpsStarted = true;
+  gpsLocked = false;
+  gpsLen = 0;
+  gpsScanMs = millis();
+  gpsScanBytes = gpsBytes;
+}
+
+static void gpsBegin() {
+  if (gpsStarted) return;
+  pinMode(PIN_GPS_RX, INPUT_PULLUP);                    // (ucu USB'den alıp giriş yapar)
+  gpsBytes = gpsSentences = gpsBad = 0;
+  gpsValid = false;
+  gpsSats = -1;
+  gpsOpen();
+  Serial.printf("GPS: alici acildi (IO19, %lu baud ile basliyor)\n", (unsigned long)GPS_BAUD[gpsBaudIdx]);
+}
+
+static void gpsEnd() {
+  if (!gpsStarted) return;
+  Serial1.end();
+  gpsStarted = false;
+  gpsValid = false;
+}
+
+static void gpsLoad() {
+  Preferences prefs;
+  prefs.begin("airradar", true);
+  gpsOn = prefs.getUChar("gps", 0) != 0;
+  gpsBaudIdx = prefs.getUChar("gpsbd", 0) % GPS_BAUDS;
+  prefs.end();
+  if (gpsOn) gpsBegin();
+}
+
+// Konum şu an güvenilir mi? (son 5 saniyede geçerli bir konum cümlesi geldi)
+static bool gpsHasFix() { return gpsStarted && gpsValid && millis() - gpsFixMs < 5000; }
+
+// "ddmm.mmmm" / "dddmm.mmmm" -> derece
+static double gpsDeg(const char* f, char hemi) {
+  const double v = atof(f);
+  const int d = (int)(v / 100.0);
+  const double deg = d + (v - d * 100.0) / 60.0;
+  return (hemi == 'S' || hemi == 'W') ? -deg : deg;
+}
+
+// Tam bir NMEA cümlesi ("$" ile başlar, satır sonu yok). Sağlama toplamı tutmayan atılır.
+static void gpsSentence(char* s) {
+  char* star = strchr(s, '*');
+  const bool show = screen == SCR_GPS;                   // sayfa açıkken cümleler seri porta da yazılır
+  if (s[0] != '$' || star == nullptr || strlen(star) < 3) { gpsBad++; if (show && gpsLocked) Serial.printf("NMEA ?? %.80s\n", s); return; }
+  uint8_t sum = 0;
+  for (const char* c = s + 1; c < star; c++) sum ^= (uint8_t)*c;
+  if (sum != (uint8_t)strtol(star + 1, nullptr, 16)) { gpsBad++; if (show && gpsLocked) Serial.printf("NMEA ?? %.80s  (saglama toplami tutmuyor)\n", s); return; }
+  if (show) Serial.printf("NMEA %s\n", s);
+  *star = 0;
+  gpsSentences++;
+  gpsGoodMs = millis();
+  if (!gpsLocked) {                                      // bu hız doğru: kilitlen ve hatırla
+    gpsLocked = true;
+    Serial.printf("GPS: %lu baud ile okunuyor\n", (unsigned long)GPS_BAUD[gpsBaudIdx]);
+    Preferences prefs;
+    prefs.begin("airradar", true);
+    const uint8_t saved = prefs.getUChar("gpsbd", 0);
+    prefs.end();
+    if (saved != gpsBaudIdx) { prefs.begin("airradar", false); prefs.putUChar("gpsbd", gpsBaudIdx); prefs.end(); }
+  }
+  char* f[20];
+  int n = 0;
+  f[n++] = s;
+  for (char* c = s; *c && n < 20; c++) if (*c == ',') { *c = 0; f[n++] = c + 1; }
+  if (strlen(f[0]) < 6) return;
+  const char* type = f[0] + 3;                           // "$GPRMC", "$GNRMC" ... : konuşan sistem önemsiz
+  if (!strcmp(type, "RMC") && n >= 10) {
+    gpsValid = f[2][0] == 'A';
+    if (gpsValid && f[3][0] && f[5][0]) {
+      gpsLat = gpsDeg(f[3], f[4][0]);
+      gpsLon = gpsDeg(f[5], f[6][0]);
+      gpsKmh = f[7][0] ? (float)(atof(f[7]) * 1.852) : NAN;
+      gpsCourse = f[8][0] ? (float)atof(f[8]) : NAN;
+      gpsFixMs = millis();
+    }
+    if (strlen(f[1]) >= 6 && strlen(f[9]) == 6)
+      snprintf(gpsUtc, sizeof(gpsUtc), "20%.2s-%.2s-%.2s %.2s:%.2s:%.2s", f[9] + 4, f[9] + 2, f[9], f[1], f[1] + 2, f[1] + 4);
+  } else if (!strcmp(type, "GGA") && n >= 10) {
+    gpsSats = f[7][0] ? atoi(f[7]) : -1;
+    gpsHdop = f[8][0] ? (float)atof(f[8]) : NAN;
+    gpsAltM = (f[6][0] > '0' && f[9][0]) ? (float)atof(f[9]) : NAN;
+  }
+}
+
+static void drawGpsRow(int row) {
+  char v[40], g[12];
+  const bool fix = gpsHasFix();
+  switch (row) {
+    case GSET_RX:
+      if (!gpsOn)          snprintf(v, sizeof(v), "OFF");
+      else if (gpsLocked)  snprintf(v, sizeof(v), "ON  IO19  %lu baud", (unsigned long)GPS_BAUD[gpsBaudIdx]);
+      else                 snprintf(v, sizeof(v), "ON  IO19  trying %lu", (unsigned long)GPS_BAUD[gpsBaudIdx]);
+      drawValueRow(row, "RECEIVER", v);
+      break;
+    case GSET_STATUS:
+      if (!gpsOn)                                       snprintf(v, sizeof(v), "-");
+      else if (gpsBytes == 0)                           snprintf(v, sizeof(v), "NO DATA: check wiring");
+      else if (millis() - gpsLastByteMs > 3000)         snprintf(v, sizeof(v), "DATA STOPPED");
+      else if (!gpsLocked)                              snprintf(v, sizeof(v), gpsSentences == 0 ? "FINDING THE SPEED" : "UNREADABLE DATA");
+      else if (!fix && gpsSats >= 0)                    snprintf(v, sizeof(v), "SEARCHING  %d sats", gpsSats);
+      else if (!fix)                                    snprintf(v, sizeof(v), "SEARCHING");
+      else if (gpsSats >= 0)                            snprintf(v, sizeof(v), "FIX  %d sats", gpsSats);
+      else                                              snprintf(v, sizeof(v), "FIX");
+      drawValueRow(row, "STATUS", v);
+      break;
+    case GSET_POS:
+      if (fix) snprintf(v, sizeof(v), "%.5f / %.5f", gpsLat, gpsLon); else snprintf(v, sizeof(v), "-");
+      drawValueRow(row, "POSITION", v);
+      break;
+    case GSET_GRID:
+      if (fix) { maidenhead(gpsLat, gpsLon, g); if (isnan(gpsAltM)) snprintf(v, sizeof(v), "%s", g); else snprintf(v, sizeof(v), "%s   %d m", g, (int)lroundf(gpsAltM)); }
+      else snprintf(v, sizeof(v), "-");
+      drawValueRow(row, "LOCATOR, ALTITUDE", v);
+      break;
+    case GSET_MOVE:
+      if (fix && !isnan(gpsKmh)) { if (isnan(gpsCourse) || gpsKmh < 2.0f) snprintf(v, sizeof(v), "%d km/h", (int)lroundf(gpsKmh)); else snprintf(v, sizeof(v), "%d km/h  %03d deg", (int)lroundf(gpsKmh), ((int)lroundf(gpsCourse)) % 360); }
+      else snprintf(v, sizeof(v), "-");
+      drawValueRow(row, "SPEED, COURSE", v);
+      break;
+    case GSET_TIME:
+      drawValueRow(row, "GPS TIME (UTC)", gpsOn && gpsUtc[0] ? gpsUtc : "-");
+      break;
+    default:
+      drawValueRow(row, "USE AS MY LOCATION", gpsNote[0] ? gpsNote : ">");
+      break;
+  }
+}
+
+static void drawGps() {
+  uiTitle("GPS");
+  gpsDrawMs = millis();
+  for (int i = 0; i < GSET_ROWS; i++) drawGpsRow(i);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+}
+
+// Ana döngüden: gelen baytları okur; GPS sayfası açıkken satırları saniyede bir yeniler
+static void gpsService(uint32_t now) {
+  if (gpsStarted) {
+    for (int k = 0; k < 256 && Serial1.available() > 0; k++) {
+      const int ch = Serial1.read();
+      if (ch < 0) break;
+      gpsBytes++;
+      gpsLastByteMs = now;
+      if (ch == '$') gpsLen = 0;                         // yeni cümle
+      if (ch == '\r' || ch == '\n') {
+        if (gpsLen > 0) { gpsLine[gpsLen] = 0; gpsSentence(gpsLine); }
+        gpsLen = 0;
+      } else if (gpsLen < (int)sizeof(gpsLine) - 1) {
+        gpsLine[gpsLen++] = (char)ch;
+      } else {
+        gpsLen = 0;                                      // çok uzun: bozuk
+        gpsBad++;
+      }
+    }
+  }
+  if (gpsStarted) {
+    // Hız arama: veri geliyor ama 2,5 saniyedir anlaşılır cümle yoksa sıradaki hız denenir.
+    // Kilitliyken 6 saniye boyunca yalnızca bozuk veri gelirse arama yeniden başlar.
+    if (!gpsLocked && now - gpsScanMs >= 2500 && gpsBytes - gpsScanBytes >= 20) {
+      gpsBaudIdx = (uint8_t)((gpsBaudIdx + 1) % GPS_BAUDS);
+      Serial.printf("GPS: okunamayan veri, %lu baud deneniyor\n", (unsigned long)GPS_BAUD[gpsBaudIdx]);
+      gpsOpen();
+    } else if (!gpsLocked && now - gpsScanMs >= 2500) {
+      gpsScanMs = now;                                   // (hiç veri yok: aynı hızda beklenir)
+      gpsScanBytes = gpsBytes;
+    } else if (gpsLocked && now - gpsGoodMs >= 6000 && now - gpsLastByteMs < 1000) {
+      gpsLocked = false;
+      gpsScanMs = now;
+      gpsScanBytes = gpsBytes;
+    }
+  }
+  if (screen == SCR_GPS && now - gpsDrawMs >= 1000) {
+    gpsDrawMs = now;
+    for (int i = GSET_RX; i <= GSET_TIME; i++) drawGpsRow(i);
+  }
+}
+
+static void gpsTap(int x, int y) {
+  if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { gpsNote[0] = 0; showScreen(SCR_HOME); return; }
+  if (inRect(x, y, SET_X, SET_Y0 + GSET_RX * SET_DY, SET_W, SET_H)) {
+    gpsOn = !gpsOn;
+    if (gpsOn) gpsBegin(); else gpsEnd();
+    Preferences prefs;
+    prefs.begin("airradar", false);
+    prefs.putUChar("gps", gpsOn ? 1 : 0);
+    prefs.end();
+    gpsNote[0] = 0;
+    drawGps();
+    return;
+  }
+  if (inRect(x, y, SET_X, SET_Y0 + GSET_USE * SET_DY, SET_W, SET_H)) {
+    if (!gpsHasFix()) { snprintf(gpsNote, sizeof(gpsNote), "NO FIX YET"); drawGpsRow(GSET_USE); return; }
+    const double lat = round(gpsLat * 1e5) / 1e5, lon = round(gpsLon * 1e5) / 1e5;
+    snprintf(homeName, sizeof(homeName), "GPS");
+    applyLocation(lat, lon);
+    lcd.fillScreen(TFT_BLACK);                          // (kayıt sırasında ekran titrer)
+    saveSettings();
+    snprintf(gpsNote, sizeof(gpsNote), "SET");
+    Serial.printf("GPS: konum ayarlandi %.5f / %.5f\n", lat, lon);
+    drawGps();
+  }
+}
+
+// ---------- POTA spotları: sayfalar (HAM RADIO > POTA) ----------
+enum { PF_ALL = 0, PF_NEAR, PF_CW, PF_PHONE, PF_DIGI, PF_COUNT };
+static const char* const POTA_FILTER[PF_COUNT] = {"ALL", "NEAR", "CW", "SSB", "DIGI"};
+const int PB_FIL_X = 98, PB_FIL_W = 160, PB_BACK_X = 266, PB_BACK_W = 116;       // FILTER düğmesi seçili süzgeci de yazar
+const float POTA_NEAR_KM = 3000.0f;
+static uint8_t  potaFilter = PF_ALL;
+static uint8_t  potaView[POTA_MAX];                     // süzgeçten geçenlerin potaSpots[] içindeki yerleri
+static int      potaViewCount = 0, potaPage = 0, potaSel = -1;
+static uint32_t potaDrawMs = 0;
+static char     potaNote[28] = "";
+
+static int potaModeClass(const char* m) {               // 0 CW, 1 fonik, 2 sayısal
+  if (!strcmp(m, "CW")) return 0;
+  if (!m[0] || !strcmp(m, "SSB") || !strcmp(m, "USB") || !strcmp(m, "LSB") || !strcmp(m, "FM") || !strcmp(m, "AM")) return 1;
+  return 2;
+}
+
+static void potaBuildView() {
+  potaViewCount = 0;
+  for (int i = 0; i < potaCount; i++) {
+    const PotaSpot& s = potaSpots[i];
+    if (s.qrt) continue;                                // bırakmış aktivatörler gösterilmez
+    if (potaFilter == PF_NEAR && s.distKm > POTA_NEAR_KM) continue;
+    if (potaFilter >= PF_CW && potaModeClass(s.mode) != potaFilter - PF_CW) continue;
+    potaView[potaViewCount++] = (uint8_t)i;
+  }
+  const int pages = potaViewCount > 0 ? (potaViewCount + LOG_ROWS - 1) / LOG_ROWS : 1;
+  if (potaPage >= pages) potaPage = pages - 1;
+  if (potaPage < 0) potaPage = 0;
+}
+
+static void potaAge(uint32_t unix, char* out, size_t n) {
+  const uint32_t now = (uint32_t)time(nullptr);
+  if (unix == 0 || now < 1700000000UL || now < unix) { snprintf(out, n, "--"); return; }
+  const uint32_t m = (now - unix) / 60;
+  if (m < 100) snprintf(out, n, "%lu min", (unsigned long)m); else snprintf(out, n, "%lu h", (unsigned long)(m / 60));
+}
+
+static void potaRequest() {
+  if (potaBusy || fetchTaskHandle == nullptr || WiFi.status() != WL_CONNECTED) return;
+  if (potaSpots == nullptr) potaSpots = (PotaSpot*)ps_malloc(sizeof(PotaSpot) * POTA_MAX);
+  if (potaPend == nullptr)  potaPend = (PotaSpot*)ps_malloc(sizeof(PotaSpot) * POTA_MAX);
+  if (potaSpots == nullptr || potaPend == nullptr) return;
+  potaTriedUnix = (uint32_t)time(nullptr);
+  potaBusy = true;
+  potaJob = true;
+  xTaskNotifyGive(fetchTaskHandle);
+}
+
+static void drawSpots() {
+  char buf[96], a[16];
+  potaBuildView();
+  const int pages = potaViewCount > 0 ? (potaViewCount + LOG_ROWS - 1) / LOG_ROWS : 1;
+  uiTitle("POTA SPOTS");
+  potaDrawMs = millis();
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  lcd.setTextColor(potaHttp != 0 ? (uint16_t)TFT_YELLOW : greenDim, TFT_BLACK);
+  if (WiFi.status() != WL_CONNECTED)      snprintf(buf, sizeof(buf), "NO WIFI");
+  else if (potaBusy && potaCount == 0)    snprintf(buf, sizeof(buf), "downloading from pota.app ...");
+  else if (potaHttp != 0)                 snprintf(buf, sizeof(buf), potaCount ? "DOWNLOAD FAILED (%d) - showing the last list, trying again" : "DOWNLOAD FAILED (%d) - trying again in 20 seconds", potaHttp);
+  else if (potaFetchedUnix == 0)          snprintf(buf, sizeof(buf), "waiting for the clock ...");
+  else { potaAge(potaFetchedUnix, a, sizeof(a)); snprintf(buf, sizeof(buf), "%d spots - filter %s - updated %s ago - page %d / %d", potaViewCount, POTA_FILTER[potaFilter], a, potaPage + 1, pages); }
+  lcd.drawString(buf, 240, 50);
+  if (potaViewCount == 0 && potaFetchedUnix != 0) uiCenterText(potaCount ? "No spot passes this filter." : "No spots right now.", 200, TFT_WHITE);
+  for (int r = 0; r < LOG_ROWS; r++) {
+    const int k = potaPage * LOG_ROWS + r;
+    if (k >= potaViewCount) break;
+    const PotaSpot& s = potaSpots[potaView[k]];
+    const int y = LOG_Y0 + r * LOG_H;
+    lcd.drawFastHLine(10, y + LOG_H - 1, 460, greenDim);
+    lcd.setTextDatum(top_left);
+    lcd.setTextSize(2);
+    lcd.setTextColor(greenBright, TFT_BLACK);
+    snprintf(buf, sizeof(buf), "%8.3f %-4.4s %-10.10s", s.freqHz / 1e6, s.mode[0] ? s.mode : "?", s.act);
+    lcd.drawString(buf, 10, y + 3);
+    lcd.setTextDatum(top_right);
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    lcd.drawString(s.loc, 470, y + 3);
+    lcd.setTextSize(1);
+    lcd.setTextColor(green, TFT_BLACK);
+    potaAge(s.unix, a, sizeof(a));
+    snprintf(buf, sizeof(buf), "%s  %d km", a, (int)s.distKm);
+    lcd.drawString(buf, 470, y + 26);
+    lcd.setTextDatum(top_left);
+    snprintf(buf, sizeof(buf), "%s  %.46s", s.ref, s.name);
+    lcd.drawString(buf, 10, y + 26);
+  }
+  uiButton(LOG_PREV_X, LOG_BTN_Y, LOG_PN_W, LOG_BTN_H, "<", false);
+  snprintf(buf, sizeof(buf), "FILTER %s", POTA_FILTER[potaFilter]);
+  uiButton(PB_FIL_X, LOG_BTN_Y, PB_FIL_W, LOG_BTN_H, buf, potaFilter != PF_ALL);
+  uiButton(PB_BACK_X, LOG_BTN_Y, PB_BACK_W, LOG_BTN_H, "BACK", false);
+  uiButton(LOG_NEXT_X, LOG_BTN_Y, LOG_PN_W, LOG_BTN_H, ">", false);
+}
+
+static void drawSpot() {
+  char v[64], a[16], block[12];
+  if (potaSel < 0 || potaSel >= potaCount) { screen = SCR_SPOTS; drawSpots(); return; }
+  const PotaSpot& s = potaSpots[potaSel];
+  lcd.fillScreen(TFT_BLACK);
+  lcd.drawRect(MARGIN, MARGIN, 470, 470, green);
+  lcd.setTextDatum(top_center);
+  lcd.setTextSize(3);
+  lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+  lcd.drawString(s.act, 240, 10);
+  lcd.setTextSize(2);
+  lcd.setTextColor(greenBright, TFT_BLACK);
+  const char* country = pfxLookup(s.act, block, sizeof(block));
+  lcd.drawString(country ? country : "POTA activator", 240, 46);
+  lcd.setTextColor(green, TFT_BLACK);
+  snprintf(v, sizeof(v), "%s  %s", s.ref, s.loc);
+  lcd.drawString(v, 240, 72);
+  lcd.setTextSize(1);
+  lcd.setTextColor(potaNote[0] ? (uint16_t)TFT_YELLOW : greenDim, TFT_BLACK);
+  lcd.drawString(potaNote[0] ? potaNote : "Parks on the Air - pota.app", 240, 104);
+  lcd.drawFastHLine(15, 130, 450, greenDark);
+  int row = 0;
+  snprintf(v, sizeof(v), "%.4f MHz  %s", s.freqHz / 1e6, s.mode);
+  detailRow(row++, "FREQUENCY", v, TFT_YELLOW);
+  snprintf(v, sizeof(v), "%.24s", s.name);
+  detailRow(row++, "PARK", v, TFT_WHITE);
+  if (strlen(s.name) > 24) { snprintf(v, sizeof(v), "%.24s", s.name + 24); detailRow(row++, "", v, TFT_WHITE); }
+  if (s.grid[0]) detailRow(row++, "LOCATOR", s.grid, TFT_WHITE);
+  fmtDistance(a, sizeof(a), distanceKm(homeLat, homeLon, s.lat, s.lon));
+  snprintf(v, sizeof(v), "%.15s  BRG %03d", a, ((int)lroundf(bearingDeg(homeLat, homeLon, s.lat, s.lon))) % 360);
+  detailRow(row++, "DISTANCE", v, TFT_WHITE);
+  potaAge(s.unix, a, sizeof(a));
+  if (a[0] == '-') snprintf(v, sizeof(v), "time unknown"); else snprintf(v, sizeof(v), "%s ago", a);
+  detailRow(row++, "SPOTTED", v, TFT_WHITE);
+  if (s.spotter[0]) { snprintf(v, sizeof(v), "%.24s", s.spotter); detailRow(row++, "BY", v, TFT_WHITE); }
+  if (s.comment[0]) { snprintf(v, sizeof(v), "%.24s", s.comment); detailRow(row++, "COMMENT", v, TFT_WHITE); }
+  uiButton(DET_BACK_X, DET_BTN_Y, DET_BACK_W, DET_BTN_H, "LOG IT", false);
+  uiButton(DET_TRACK_X, DET_BTN_Y, DET_TRACK_W, DET_BTN_H, "BACK", false);
+}
+
+// Ana döngüden: indirilen listeyi alır; sayfa açıkken yeniler
+static void potaService(uint32_t now) {
+  if (potaReady) {
+    potaReady = false;
+    potaBusy = false;
+    potaHttp = potaPendHttp;
+    if (potaPendHttp == 0) {
+      char selAct[12] = "", selRef[10] = "";            // açık spot yeni listede de bulunsun
+      if (potaSel >= 0 && potaSel < potaCount) { snprintf(selAct, sizeof(selAct), "%s", potaSpots[potaSel].act); snprintf(selRef, sizeof(selRef), "%s", potaSpots[potaSel].ref); }
+      memcpy(potaSpots, potaPend, sizeof(PotaSpot) * (size_t)potaPendCount);
+      potaCount = potaPendCount;
+      for (int i = 0; i < potaCount; i++) { const float km = distanceKm(homeLat, homeLon, potaSpots[i].lat, potaSpots[i].lon); potaSpots[i].distKm = (uint16_t)(km > 65000 ? 65000 : km); }
+      potaFetchedUnix = (uint32_t)time(nullptr);
+      if (screen == SCR_SPOT) {
+        int found = -1;
+        for (int i = 0; i < potaCount; i++) if (!strcmp(potaSpots[i].act, selAct) && !strcmp(potaSpots[i].ref, selRef)) { found = i; break; }
+        if (found >= 0) potaSel = found; else { potaSel = -1; showScreen(SCR_SPOTS); }
+      }
+    }
+    if (screen == SCR_SPOTS) drawSpots();
+  }
+  if (screen != SCR_SPOTS && screen != SCR_SPOT) return;
+  if (screen == SCR_SPOTS && now - potaDrawMs >= 60000UL && !potaBusy) drawSpots();        // "x min ago" yazıları yenilensin
+  if (potaBusy) return;
+  const uint32_t unix = (uint32_t)time(nullptr);
+  if (unix < 1700000000UL || (potaTriedUnix != 0 && unix - potaTriedUnix < (potaHttp != 0 ? POTA_RETRY_S : POTA_MIN_GAP_S))) return;
+  if (potaHttp != 0 || potaFetchedUnix == 0 || unix - potaFetchedUnix >= (wifiMetered ? POTA_REFRESH_SAVER_S : POTA_REFRESH_S)) { potaRequest(); if (potaBusy && screen == SCR_SPOTS && potaCount == 0) drawSpots(); }
+}
+
+static void potaTap(int x, int y) {
+  if (screen == SCR_SPOTS) {
+    if (y >= LOG_BTN_Y - 4) {
+      const int pages = potaViewCount > 0 ? (potaViewCount + LOG_ROWS - 1) / LOG_ROWS : 1;
+      if (inRect(x, y, PB_BACK_X, LOG_BTN_Y, PB_BACK_W, LOG_BTN_H))      showScreen(SCR_HAM);
+      else if (inRect(x, y, PB_FIL_X, LOG_BTN_Y, PB_FIL_W, LOG_BTN_H)) { potaFilter = (uint8_t)((potaFilter + 1) % PF_COUNT); potaPage = 0; drawSpots(); }
+      else if (inRect(x, y, LOG_PREV_X, LOG_BTN_Y, LOG_PN_W, LOG_BTN_H)) { if (potaPage > 0) { potaPage--; drawSpots(); } }
+      else if (inRect(x, y, LOG_NEXT_X, LOG_BTN_Y, LOG_PN_W, LOG_BTN_H)) { if (potaPage + 1 < pages) { potaPage++; drawSpots(); } }
+      return;
+    }
+    if (y >= LOG_Y0 && y < LOG_Y0 + LOG_ROWS * LOG_H) {
+      const int k = potaPage * LOG_ROWS + (y - LOG_Y0) / LOG_H;
+      if (k < potaViewCount) { potaSel = potaView[k]; potaNote[0] = 0; showScreen(SCR_SPOT); }
+    }
+    return;
+  }
+  if (inRect(x, y, DET_TRACK_X, DET_BTN_Y, DET_TRACK_W, DET_BTN_H)) { showScreen(SCR_SPOTS); return; }
+  if (inRect(x, y, DET_BACK_X, DET_BTN_Y, DET_BACK_W, DET_BTN_H) && potaSel >= 0 && potaSel < potaCount) {      // deftere yaz: çağrı, frekans, mod, not olarak park
+    const PotaSpot& s = potaSpots[potaSel];
+    char err[64] = "";
+    const char* m = s.mode;
+    const int mode = !strcmp(m, "CW") ? 2 : !strcmp(m, "FM") ? 0 : !strcmp(m, "AM") ? 3 : !strcmp(m, "FT8") ? 7 : !strcmp(m, "FT4") ? 8 : !strcmp(m, "RTTY") ? 9 : 1;
+    char note[25];
+    snprintf(note, sizeof(note), "POTA %s", s.ref);
+    const int i = qsoAdd(s.act, s.freqHz / 1e6, mode, qsoRstFor(mode), qsoRstFor(mode), note, err, sizeof(err));
+    if (i < 0) { snprintf(potaNote, sizeof(potaNote), "%.27s", qsoCount >= QSO_MAX ? "LOGBOOK FULL" : "COULD NOT ADD TO LOGBOOK"); drawSpot(); return; }
+    qsoSel = i;
+    qsoPage = 0;
+    qsoDelMs = 0;
+    showScreen(SCR_LOG_QSO);
+  }
+}
+
+// ---------- HAM RADIO > EMERGENCY: afet ve acil sağlık telsiz frekansları ----------
+// Kaynak: T.C. Sağlık Bakanlığı sunumu ("VHF Frekansları"; kullanıcının gönderdiği tablo, olduğu gibi).
+// Gönderme / alma, kurum telsizinin gözünden yazılmıştır. TON sütunu kaynaktaki gibidir (CTCSS, yuvarlanmış).
+static void emgSection(int& y, const char* title, const char* const* head, int cols, const char* const* rows, int nrows) {
+  static const int X4[4] = {44, 150, 280, 410}, X3[3] = {90, 240, 390}, X2[2] = {170, 340};
+  const int* X = cols == 4 ? X4 : cols == 3 ? X3 : X2;
+  lcd.setTextDatum(top_center);
+  lcd.setTextSize(1);
+  lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+  lcd.drawString(title, 240, y);
+  y += 13;
+  lcd.setTextColor(green, TFT_BLACK);
+  for (int k = 0; k < cols; k++) lcd.drawString(head[k], X[k], y);
+  y += 12;
+  lcd.drawFastHLine(20, y, 440, greenDim);
+  y += 4;
+  lcd.setTextSize(2);
+  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+  for (int r = 0; r < nrows; r++) {
+    for (int k = 0; k < cols; k++) lcd.drawString(rows[r * cols + k], X[k], y);
+    y += 21;
+  }
+  y += 7;
+}
+
+static void drawHamEmg() {
+  static const char* const H_LINK[3] = {"", "TX (MHz)", "RX (MHz)"};
+  static const char* const R_LINK[6] = {"1", "435.125", "440.125", "2", "435.150", "440.150"};
+  static const char* const H_AFAD[3] = {"TX (MHz)", "RX (MHz)", "SIMPLEX"};
+  static const char* const R_AFAD[3] = {"147.875", "147.375", "147.875"};
+  static const char* const H_HEALTH[4] = {"CH", "TX (MHz)", "RX (MHz)", "TONE"};
+  static const char* const R_HEALTH[20] = {"1", "168.000", "168.550", "103", "2", "168.275", "168.775", "107", "3", "168.2875", "168.7875", "110",
+                                           "4", "168.300", "168.800", "100", "5", "168.350", "168.850", "94"};
+  uiTitle("EMERGENCY FREQUENCIES");
+  int y = 50;
+  emgSection(y, "WIDE AREA COVERAGE SYSTEM - LINK", H_LINK, 3, R_LINK, 2);
+  emgSection(y, "DISASTER - VHF FOR ALL AGENCIES", H_AFAD, 3, R_AFAD, 1);
+  emgSection(y, "EMERGENCY HEALTH SYSTEM - VHF", H_HEALTH, 4, R_HEALTH, 5);
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("Source: Republic of Turkey Ministry of Health.", 240, y);
+  lcd.drawString("TX / RX as seen by the agency radio; TONE as in the source.", 240, y + 13);
+  lcd.drawString("For listening only: these are not amateur frequencies,", 240, y + 26);
+  lcd.drawString("transmitting on them needs the agency's authorisation.", 240, y + 39);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+}
+
 // HAM RADIO ekranlarındaki dokunmalar
 static void hamTap(int x, int y) {
   switch (screen) {
@@ -11424,6 +12278,8 @@ static void hamTap(int x, int y) {
         if (i == 3) { showScreen(SCR_HAM_PROP); break; }
         if (i == 4) { showScreen(SCR_HAM_TOOLS); break; }
         if (i == 5) { qsoPage = 0; showScreen(SCR_LOG); break; }
+        if (i == 6) { potaPage = 0; showScreen(SCR_SPOTS); break; }
+        if (i == 7) { showScreen(SCR_HAM_EMG); break; }
         if (i == 1) { bpPage = 0; }
         showScreen(i == 0 ? SCR_HAM_BEACONS : SCR_HAM_BAND);
         break;
@@ -13454,9 +14310,9 @@ static void meshKeyboardDone(bool ok) {
 }
 
 // ---------- Açılış ekranı (HOME) ----------
-// Üçer kutuluk üç sıra. Bir kutu ileride eklenecek özellikler için boş durur.
+// Üçer kutuluk üç sıra.
 const int HOME_COLS = 3, HOME_TILES = 9, HOME_X0 = 13, HOME_W = 146, HOME_DX = 154, HOME_Y0 = 50, HOME_H = 108, HOME_DY = 114;
-enum { HT_RADAR = 0, HT_APRS, HT_DMR, HT_SAT, HT_MESH, HT_HAM, HT_CLOCK, HT_FREE, HT_SETTINGS };
+enum { HT_RADAR = 0, HT_APRS, HT_DMR, HT_SAT, HT_MESH, HT_HAM, HT_CLOCK, HT_GPS, HT_SETTINGS };
 static int homeTileX(int i) { return HOME_X0 + (i % HOME_COLS) * HOME_DX; }
 static int homeTileY(int i) { return HOME_Y0 + (i / HOME_COLS) * HOME_DY; }
 
@@ -13571,15 +14427,23 @@ static void drawHomeCounts() {
 }
 
 static void drawHome() {
-  static const char* const NAMES[HOME_TILES] = {"RADAR", "APRS", "DMR", "SATELLITES", "MESH", "HAM RADIO", "CLOCK", "", "SETTINGS"};
-  static const int8_t ICON[HOME_TILES] = {MODE_RADAR, MODE_APRS, MODE_DMR, MODE_SAT, 7, 4, 10, -1, 9};      // 7: mesh, 4: HAM RADIO, 10: saat, 9: ayarlar
+  static const char* const NAMES[HOME_TILES] = {"RADAR", "APRS", "DMR", "SATELLITES", "MESH", "HAM RADIO", "CLOCK", "GPS", "SETTINGS"};
+  static const int8_t ICON[HOME_TILES] = {MODE_RADAR, MODE_APRS, MODE_DMR, MODE_SAT, 7, 4, 10, 11, 9};      // 7: mesh, 4: HAM RADIO, 10: saat, 11: GPS, 9: ayarlar
   uiTitle("HOME");
   for (int i = 0; i < HOME_TILES; i++) {
     const int x = homeTileX(i), y = homeTileY(i);
     if (ICON[i] < 0) { lcd.drawRoundRect(x, y, HOME_W, HOME_H, 8, greenDim); continue; }      // boş kutu
     const uint16_t c = (i == HT_SETTINGS) ? green : greenBright;        // ayarlar kutusu biraz daha sönük
     lcd.drawRoundRect(x, y, HOME_W, HOME_H, 8, c);
-    if (ICON[i] == 10) drawHamIcon(0, x + HOME_W / 2, y + 46, c);
+    if (ICON[i] == 11) {                                // GPS: nişangâh
+      const int cx = x + HOME_W / 2, cy = y + 46;
+      lcd.drawCircle(cx, cy, 13, c);
+      lcd.drawCircle(cx, cy, 12, c);
+      lcd.fillCircle(cx, cy, 4, c);
+      lcd.drawFastHLine(cx - 20, cy, 9, c); lcd.drawFastHLine(cx + 12, cy, 9, c);
+      lcd.drawFastVLine(cx, cy - 20, 9, c); lcd.drawFastVLine(cx, cy + 12, 9, c);
+    }
+    else if (ICON[i] == 10) drawHamIcon(0, x + HOME_W / 2, y + 46, c);
     else               drawHomeIcon(ICON[i], x + HOME_W / 2, y + 46, c);
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
@@ -14195,6 +15059,11 @@ static void showScreen(int id) {
   else if (id == SCR_HAM_PREFIX) drawHamPrefix();
   else if (id == SCR_HAM_MORSE)  drawHamMorse();
   else if (id == SCR_HAM_CWRX)   drawHamCwRx();
+  else if (id == SCR_APRS_WX)    drawWx();
+  else if (id == SCR_SPOTS)      drawSpots();
+  else if (id == SCR_SPOT)       drawSpot();
+  else if (id == SCR_GPS)        drawGps();
+  else if (id == SCR_HAM_EMG)    drawHamEmg();
   else if (id == SCR_LOG_QSO)    drawLogQso();
   else if (id == SCR_WIFI)       drawWifiPage();
   else if (id == SCR_WIFI_NET)   drawWifiNet();
@@ -14606,6 +15475,7 @@ static void handleTap(int x, int y) {
         if (i == HT_SETTINGS)  showScreen(SCR_COMMON);
         else if (i == HT_HAM)  showScreen(SCR_HAM);
         else if (i == HT_CLOCK) showScreen(SCR_HAM_CLOCK);
+        else if (i == HT_GPS)   showScreen(SCR_GPS);
         else if (i == HT_MESH) setMode(MODE_MESH);
         else if (i <= HT_SAT)  setMode(i);              // (boş kutular bir şey yapmaz)
         break;
@@ -14622,6 +15492,10 @@ static void handleTap(int x, int y) {
     case SCR_HAM_BAND:
     case SCR_HAM_SEG:
       hamTap(x, y);
+      break;
+
+    case SCR_HAM_EMG:
+      if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) showScreen(SCR_HAM);
       break;
 
     case SCR_HAM_RPT:
@@ -14720,7 +15594,32 @@ static void handleTap(int x, int y) {
       }
       break;
 
+    case SCR_APRS_WX:
+      if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) showScreen(SCR_STATION);
+      break;
+
+    case SCR_SPOTS:
+    case SCR_SPOT:
+      potaTap(x, y);
+      break;
+
+    case SCR_GPS:
+      gpsTap(x, y);
+      break;
+
     case SCR_STATION:
+      if (selStation.hasWx) {                             // hava istasyonu: MESSAGE (nesne değilse) | GRAPH | BACK
+        const int n = selStation.isObject ? 2 : 3;
+        for (int k = 0; k < n; k++) {
+          if (!inRect(x, y, stnBtnX(k, n), DET_BTN_Y, stnBtnW(n), DET_BTN_H)) continue;
+          const char* name = stnBtnName(k, n);
+          if (name[0] == 'M')      composeMessage(selStation.name);
+          else if (name[0] == 'G') showScreen(SCR_APRS_WX);
+          else                     showScreen(stationFromList ? SCR_STATIONS : SCR_APRS);
+          break;
+        }
+        break;
+      }
       if (selStation.isObject) {
         if (inRect(x, y, 150, DET_BTN_Y, 180, DET_BTN_H)) showScreen(stationFromList ? SCR_STATIONS : SCR_APRS);
       } else if (inRect(x, y, DET_TRACK_X, DET_BTN_Y, DET_TRACK_W, DET_BTN_H)) {
@@ -15009,9 +15908,25 @@ static void refreshDataViews() {
 }
 
 
+// ---------- Şifreleme (TLS) belleği ----------
+// TLS el sıkışması iki adet ~17 kB'lık tampon ister. Çekirdek bunları iç bellekten alır; APRS, MESH ve
+// DMR ses çözücüsü açıkken en büyük iç bellek bloğu ~30 kB'a iniyor ve HTTPS indirmeleri -1 ile
+// düşüyordu. Önce iç bellek denenir (hızlı, ekranın PSRAM yolunu yormaz); büyük bir tampon iç bellekte
+// 16 kB pay bırakmadan sığmıyorsa PSRAM'den alınır.
+static void* tlsCalloc(size_t n, size_t size) {
+  const size_t bytes = n * size;
+  void* p = nullptr;
+  if (bytes < 4096 || heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) >= bytes + 16384)
+    p = heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (p == nullptr) p = heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  return p ? p : heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
+static void tlsFree(void* p) { heap_caps_free(p); }
+
 void setup() {
   Serial.begin(115200);
   delay(200);
+  mbedtls_platform_set_calloc_free(tlsCalloc, tlsFree);   // (ilk TLS bağlantısından önce)
 
   if (!psramFound()) {
     // Kare tamponu PSRAM'de durur; PSRAM yoksa ekran çalışamaz
@@ -15062,6 +15977,7 @@ void setup() {
   applyRotation();
   WiFi.mode(WIFI_STA);
   wifiNetsLoad();
+  gpsLoad();                              // GPS alıcısı açıksa seri girişi başlatır
   wifiBootConnect();                      // kayıtlı ağlardan menzildekine bağlanır
 
   wifiOk = (WiFi.status() == WL_CONNECTED);
@@ -15103,6 +16019,10 @@ void loop() {
   webService();
   morseService();
   cwService(now);
+  wxService(now);
+  potaService(now);
+  bgMemService(now);
+  gpsService(now);
   wifiRoamService(now);
 
   aprsService(now);

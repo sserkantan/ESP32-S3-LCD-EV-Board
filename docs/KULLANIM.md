@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v5.4.2 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v5.9.1 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -50,11 +50,12 @@ Cihaz her açılışta HOME ekranıyla başlar. Bir kutuya dokunmak o bölümü 
 | DMR | BrandMeister'da kim, hangi grupta konuşuyor |
 | SATELLITES | Amatör uyduların geçişleri |
 | MESH | Meshtastic ağındaki mesajlar ve düğümler |
-| HAM RADIO | İşaret istasyonları, bant planı, röleler, yayılım, araçlar, defter |
+| HAM RADIO | İşaret istasyonları, bant planı, röleler, yayılım, araçlar, defter, POTA spotları |
 | CLOCK | İstasyon saati: UTC ve yerel saat, lokator, gün doğumu ve batımı, gece-gündüz haritası ([HAM RADIO bölümünde](#clock) anlatılır) |
+| GPS | Karta bağlı GPS modülünden konum ([GPS](#9c-gps) bölümü) |
 | SETTINGS | Bütün modların ortak ayarları |
 
-Boş kutu ileride eklenecek bir özellik için ayrılmıştır; dokununca bir şey olmaz. APRS ve MESH kutularının sağ üst köşesinde okunmamış mesaj sayısı ("2 NEW"), arka planda bağlıyken "ON", acil durum alarmında "SOS" görünür.
+APRS ve MESH kutularının sağ üst köşesinde okunmamış mesaj sayısı ("2 NEW"), arka planda bağlıyken "ON", acil durum alarmında "SOS" görünür.
 
 Altta WiFi durumu, tarih ve saat, konum adı, çağrı işareti ve yazılım sürümü yazar.
 
@@ -211,6 +212,9 @@ OpenStreetMap haritası üzerinde çevrenizdeki APRS istasyonlarını gösterir.
 <img src="img/manual/aprs-map.png" width="240" alt="Harita görünümü"><br>Harita görünümü. Harita: © OpenStreetMap katkıcıları.
 
 - **İstasyona dokunmak:** ayrıntı (son duyulma, uzaklık, hız, yorum; hava istasyonlarında sıcaklık, rüzgâr, nem, basınç).
+- **Hava grafiği:** hava istasyonunun sayfasında **GRAPH** düğmesi vardır. Cihazın dinlediği süre boyunca (en çok 24 saat) sıcaklığı, basıncı ve rüzgârı (hamleler nokta olarak) gösterir. En çok 8 hava istasyonu için 10 dakikada bir nokta saklanır; yalnızca APRS bağlıyken birikir (STAY CONNECTED başka modlarda da sürdürür). Geçmiş, cihaz kapanınca silinir. İkiden az nokta varsa sayfada "Collecting data" yazar.
+
+<img src="img/manual/aprs-wx-graph.png" width="240" alt="Hava grafiği"><br>Hava grafiği
 - **Harita karoları** bir kez indirilir ve cihazda saklanır. Bellek dolunca cihaz, kendi konumunuzun ve o an baktığınız yerin dışındaki karoları silerek yer açar.
 
 <table><tr>
@@ -302,7 +306,9 @@ BrandMeister ağında, seçtiğiniz konuşma gruplarında o an kimin konuştuğu
 - **Liste:** son 35 konuşma. CC sütunu ülke kodudur; DMR numarasının başındaki ülke kodundan bulunur.
 - **Sayfa değiştirme:** listenin alt yarısına dokununca eski konuşmalar, üst yarısına dokununca yeniler gelir.
 - **GROUPS:** izlenecek gruplar. TURKEY (286…) açıkken 286 ile başlayan bütün gruplar izlenir; ayrıca beş grup numarası girilebilir.
-- **LISTEN ve VOL düğmeleri deneyseldir.** Cihaz BrandMeister'a giriş yapabilir, ama ses DMR'ın kendi kodeğiyle (AMBE) geldiği için çalınamaz.
+- **LISTEN** izlenen grupların sesini hoparlörden çalar. Cihaz BrandMeister'a DMR numaranız ve hotspot şifrenizle (GROUPS > ACCOUNT) girer; ses DMR'ın kendi kodeğiyle (AMBE+2) gelir ve cihazda yazılımla çözülür. **VOL- / VOL+** ses düzeyini ayarlar.
+- Çözücü açık kaynaklıdır (OpenDMR / mbelib-neo) ve telsize göre biraz daha metalik duyulur. Cihaz yalnızca dinler, yayın yapmaz.
+- Her konuşmanın sonunda seri monitörde çözmenin ne kadar sürdüğü yazar (`DMR ses: konusma cozuldu ...`); paket başına 60 ms'nin altında kalmalıdır. Kart yetişemezse sayfada "decoding too slow" yazar.
 
 Bu mod sürekli veri çeker (yaklaşık saatte 25 MB).
 
@@ -371,7 +377,7 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 
 - **SHARE POSITION (konum paylaşımı):** MESH SETTINGS altındadır, varsayılan **OFF**. Satıra dokundukça OFF > APPROX. 3 km > EXACT sırasıyla değişir. Açıkken, MESH modunda bağlandıktan 30 sn sonra ve ardından 15 dakikada bir, ortak LOCATION ayarındaki konum ağa yayınlanır. APPROX. seçeneğinde konum yaklaşık 3 km'lik bir ızgara noktasına yuvarlanır. Yayınlanan konum ağdaki herkese ve MQTT'yi dinleyen harita sitelerine açıktır; ev adresinizi göstermek istemiyorsanız APPROX. kullanın.
 - **Ağdaki davranış:** cihaz, size doğrudan yazılan mesajlara alındı onayı gönderir, adınızı ya da konumunuzu soran düğümlere yanıt verir (konum yalnızca paylaşım açıksa). Konum paylaşımı açıkken ağ haritaları için harita raporu da yayınlanır; haritada duyarlık en çok yaklaşık 700 m'dir.
-- **STAY CONNECTED (arka planda bağlı kal):** MESH SETTINGS ve APRS SETTINGS altında ayrı ayrı bulunur, varsayılan **OFF**. Kapalıyken moddan çıkınca bağlantı kapanır ve o sırada gelen mesajlar kaçar. Satıra dokununca OFF ile IN ALL MODES arasında değişir. Yeni mesajın sesi HOME > SETTINGS > SOUND altında seçilir. **IN ALL MODES** seçilince bağlantı radar, uydu, HAM RADIO ve ana menüde de açık kalır; mesajlar toplanır, APRS beacon ve MESH konum yayını sürer. Yalnızca DMR modunda beklemeye alınır. Yeni mesaj gelince ana menüde ilgili kutuda "2 NEW" gibi bir sayı, diğer sayfalarda sol üst köşede "APRS 2" / "MESH 2" görünür. Bağlantı açık ve yeni mesaj yokken ana menüde "ON" yazar.
+- **STAY CONNECTED (arka planda bağlı kal):** MESH SETTINGS ve APRS SETTINGS altında ayrı ayrı bulunur, varsayılan **OFF**. Kapalıyken moddan çıkınca bağlantı kapanır ve o sırada gelen mesajlar kaçar. Satıra dokununca OFF ile IN ALL MODES arasında değişir. Yeni mesajın sesi HOME > SETTINGS > SOUND altında seçilir. **IN ALL MODES** seçilince bağlantı DMR dahil bütün modlarda ve ekran kapalıyken de açık kalır; mesajlar toplanır, APRS beacon ve MESH konum yayını sürer. Yalnızca DMR modunda iç bellek azalırsa DMR modundan çıkana kadar bekletilir (seri monitörde yazar). Yeni mesaj gelince ana menüde ilgili kutuda "2 NEW" gibi bir sayı, diğer sayfalarda sol üst köşede "APRS 2" / "MESH 2" görünür. Bağlantı açık ve yeni mesaj yokken ana menüde "ON" yazar.
 
 <img src="img/manual/home-new-messages.png" width="240" alt="Ana menüde yeni mesaj sayısı">
 
@@ -385,7 +391,7 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. Altı kutu: dört sayfa, bir araçlar menüsü (TOOLS) ve görüşme defteri (LOGBOOK). İstasyon saatinin HOME ekranında kendi kutusu vardır.
+HOME > HAM RADIO. Sekiz kutu: dört sayfa, araçlar menüsü (TOOLS), görüşme defteri (LOGBOOK), POTA spotları ve acil durum frekansları (EMERGENCY); bir kutu boştur. İstasyon saatinin HOME ekranında kendi kutusu vardır.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menüsü"><br>HAM RADIO</td>
@@ -503,12 +509,69 @@ Görüşmeleriniz (QSO) için küçük bir defter: en çok 500 kayıt, cihazda s
 2. Kayıt o anki saatle (UTC) hemen saklanır. Frekans ve mod bir önceki kayıttan alınır; raporlar 59 olarak başlar (CW ve RTTY'de 599).
 3. CONTACT sayfasında farklı olanı düzeltin: FREQUENCY, MODE (her dokunuşta FM, SSB, CW, AM, DMR, C4FM, DSTAR, FT8, FT4, RTTY sırasıyla değişir), REPORT SENT (verilen rapor), REPORT RECEIVED (alınan rapor), NOTE.
 
+- CONTACT sayfasında satırların altında çağrı işaretinin ülkesi görünür (PREFIX LOOKUP tablosundan).
 - Liste en yeni görüşmeyle başlar; **<** ve **>** sayfa çevirir, satıra dokunmak görüşmeyi açar.
 - **DELETE** 4 saniye içinde ikinci bir dokunuş ister.
 - Görüşmenin saati düzenlenemez. Cihaz henüz saati almadıysa (açıldığından beri internet yoksa) kayıt saatsiz saklanır.
 - **Defteri dışarı almak:** HOME > SETTINGS > WIFI > WEB, ardından tarayıcıda **DOWNLOAD ADIF**. Dosya, ADIF kabul eden log programlarına ve servislerine aktarılabilir. İçinde çağrı işareti, tarih, saat, bant, frekans, mod, raporlar, yorum olarak not, kendi çağrı işaretiniz ve lokatörünüz bulunur.
 - Defter dolunca (500) yeni kayıt alınmaz; ADIF dosyasını indirip web sayfasındaki CLEAR LOGBOOK ile boşaltın.
 - ADIF dosyası cihaza geri yüklenemez; defter ayar yedeğine de girmez.
+
+### EMERGENCY
+
+HOME > HAM RADIO > EMERGENCY. Başvuru için afet ve acil sağlık telsiz frekansları.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-emergency.png" width="240" alt="Acil durum frekansları"><br>EMERGENCY</td>
+</tr></table>
+
+- **Geniş alan kaplama sistemi, link:** 435,125 / 440,125 ve 435,150 / 440,150 MHz.
+- **Afet durumunda tüm kurumların kullanacağı VHF:** gönderme 147,875, alma 147,375, simpleks 147,875 MHz.
+- **Acil sağlık sistemi VHF:** 168,000 ile 168,850 MHz arasında beş kanal ve tonları.
+- Kaynak: T.C. Sağlık Bakanlığı (bakanlık sunumundaki tablo). Gönderme ve alma kurum telsizinin gözünden yazılmıştır; TON sütunu kaynaktaki gibidir.
+- Bunlar amatör frekansları değildir. Dinlemek için kullanın; bu frekanslarda yayın yapmak kurumun iznini gerektirir. Güvenmeden önce kaynaktaki değişiklikleri kontrol edin.
+
+## 9b. POTA
+
+HOME > HAM RADIO > POTA. Şu anda bir parktan yayında olanları gösterir (Parks on the Air); en yeni spot üsttedir.
+
+<table><tr>
+<td align="center"><img src="img/manual/pota-list.png" width="240" alt="POTA spotları"><br>POTA SPOTS</td>
+<td align="center"><img src="img/manual/pota-spot.png" width="240" alt="Bir spot"><br>Bir spot</td>
+</tr></table>
+
+- Her satırda frekans, mod, aktivatör ve bölge; altında park kodu ve adı, spotun yaşı ve konumunuza uzaklığı.
+- **FILTER** sırayla ALL, NEAR (3000 km içinde), CW, SSB (bütün fonik modlar) ve DIGI süzgeçlerini seçer; düğmede seçili olan yazar. `<` ve `>` sayfa çevirir.
+- Satıra dokunmak spotu açar: çağrı işaretinin ülkesi, park, lokatör, uzaklık ve yön, spotu giren istasyon ve yorum.
+- **LOG IT** görüşmeyi deftere yazar: aktivatörün çağrı işareti, frekans, mod ve not olarak park kodu. Raporları defterde düzeltin.
+- Yorumunda QRT geçen (aktivatörün bıraktığı) spotlar gösterilmez.
+- Liste pota.app'ten gelir ve yalnızca bu sayfa açıkken, 3 dakikada bir indirilir (DATA SAVER ağında 10 dakikada bir). Bir indirme 40 kB ya da daha fazladır. WiFi ve saat gerekir.
+- Park adları yalın Latin harfleriyle gösterilir; başka harfler atılır.
+
+## 9c. GPS
+
+HOME > GPS. Karta doğrudan bir GPS modülü bağlanabilir ve konumu cihazın konumu olarak kullanılabilir.
+
+<table><tr>
+<td align="center"><img src="img/manual/gps-fix.png" width="240" alt="GPS"><br>GPS</td>
+</tr></table>
+
+**Bağlantı** (BOOT düğmesinin yanındaki J5 bağlantısı; 3,3 V seri çıkışlı bir modül, ör. NEO-6M / NEO-7M / NEO-M8N; yaygın NEO-6M kartı gibi regülatörlü kartlar 5V ile beslenir):
+
+| GPS modülü | J5 ucu |
+|---|---|
+| VCC | 5V (modülde regülatör yoksa 3V3) |
+| GND | GND |
+| TX | IO19 |
+| RX | bağlanmaz |
+
+- IO19 kartın boşta kalan tek ucudur: ikinci USB girişinin (**USB** yazan) veri hattıdır. Kartı **UART** yazan girişten besleyin ve programlayın; alıcı açıkken USB girişine bir şey takmayın.
+- **RECEIVER** IO19'daki seri girişi açar ya da kapatır (başlangıçta kapalıdır; ayar saklanır).
+- **Hız:** kendiliğinden bulunur. Cihaz son çalışan hızla başlar; veri okunamıyorsa sırayla 9600, 38400, 115200, 4800, 19200 ve 57600 baud dener (FINDING THE SPEED). RECEIVER satırında kullanılan hız yazar.
+- **Modülü denetlemek:** GPS sayfası açıkken gelen her cümle seri monitöre (115200) `NMEA` ile başlayan satır olarak yazılır; okunamayanlar `NMEA ??` ile başlar.
+- **STATUS:** NO DATA (veri gelmiyor: bağlantıyı kontrol edin, modülün TX ucu IO19'a gider), uydu sayısıyla SEARCHING ya da FIX. Açık havada ilk konum birkaç dakika sürebilir; kapalı yerde hiç konum alınamayabilir.
+- Konum alınınca sayfada konum, lokatör, yükseklik, hız, yön ve GPS saati görünür.
+- **USE AS MY LOCATION** o anki konumu cihazın konumu olarak kaydeder ("GPS" adıyla); radar, uzaklıklar, uydu geçişleri ve lokatör bunu kullanır. Tek seferlik bir kopyadır: konum sonradan GPS'i izlemez.
 
 ## 10. BOOT tuşu
 

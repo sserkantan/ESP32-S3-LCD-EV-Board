@@ -2,6 +2,47 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 5.9.1
+- Ekran (SUB2): piksel saati 16 MHz'ten 12 MHz'e indirildi (yaklaşık 60 Hz yerine 45 Hz). DMR sesi çözülürken ve TLS bağlantısı kurulurken görüntü bir satır kayıp titriyordu: panel görüntüyü PSRAM'den okuyor ve yol yoğunlaşınca yetişemiyordu.
+- TLS belleği: önce iç bellek denenir; büyük tampon 16 kB pay bırakmadan sığmıyorsa PSRAM kullanılır (5.8.2'de her zaman PSRAM'di).
+
+## 5.9
+- HAM RADIO > **EMERGENCY**: afet ve acil sağlık telsiz frekansları (geniş alan kaplama link, tüm kurumların afet VHF frekansı, acil sağlık sistemi VHF kanalları ve tonları). Kaynak: T.C. Sağlık Bakanlığı. Dinleme amaçlı başvuru sayfası.
+
+## 5.8.2
+- HTTPS indirmeleri (POTA, harita, uydu verisi, DMR akışı): şifreleme (TLS) belleği PSRAM'den ayrılır. İç bellekte en büyük blok ~30 kB'a inince TLS el sıkışması kurulamıyor, POTA -1 hatası veriyordu.
+- SOTA eklenmeyecek: SOTA API koşulları, yapay zekâyla yazılmış yazılımın önceden onay almadan bağlanmasına izin vermiyor.
+
+## 5.8.1
+- APRS ve MESH arka plan bağlantıları (STAY CONNECTED) DMR modunda da açık kalır; ekran kapanıp açılınca ya da moddan çıkınca yeniden bağlanılmaz. DMR modunda iç bellek azalırsa (boş < 28 kB ya da en büyük blok < 16 kB) bu moddan çıkana kadar bekletilir ve seri porta yazılır.
+
+## 5.8
+- **DMR sesi**: LISTEN artık BrandMeister'dan gelen AMBE+2 sesini cihazda çözüp hoparlörden çalar. Çözücü OpenDMR'dan (mbelib-neo, GPL-2.0) alındı: `EVBoard_AirRadar/src/ambe`. Çerçeveler havadaki (serpiştirilmiş) bit sırasıyla gelir; ayrı bir görevde çözülür. Konuşma sonunda çözme süreleri seri porta yazılır.
+- Ham AMBE dökümü (5.7.2) kaldırıldı.
+- Lisans: proje GPL v2.0'a geçti (çözücü GPL lisanslı).
+- Kurulum: sketch klasöründeki `src/ambe` klasörü de kopyalanmalı; Arduino IDE onu kendiliğinden derler.
+
+## 5.7.2
+- DMR: LISTEN açıkken gelen ham AMBE ses paketleri seri porta yazılır (`AMBE` ile başlayan satırlar; konuşma başına ilk 250 paket). Ses çözücüyü geliştirmek için geçici bir tanı çıktısıdır.
+
+## 5.7.1
+- GPS: seri hız kendiliğinden bulunur (9600, 38400, 115200, 4800, 19200, 57600); çalışan hız hatırlanır ve RECEIVER satırında gösterilir.
+- GPS: sayfa açıkken gelen NMEA cümleleri seri porta yazılır (modülü denetlemek için).
+
+## 5.7
+- HOME > **GPS**: karta doğrudan bağlanan GPS modülü (TX -> J5 bağlantısındaki IO19, 9600 baud NMEA). Durum, uydu sayısı, konum, lokatör, yükseklik, hız, GPS saati; USE AS MY LOCATION ile cihaz konumuna kopyalama. Alıcı ayarı başlangıçta kapalıdır.
+- POTA: bağlantı hatasında (-1) indirme hemen bir kez daha, olmazsa 20 saniye sonra yeniden denenir; hata seri porta bellek durumuyla birlikte yazılır.
+- POTA: FILTER düğmesi seçili süzgeci gösterir (FILTER ALL / NEAR / CW / SSB / DIGI).
+
+## 5.6
+- HAM RADIO > **POTA**: Parks on the Air spotları (pota.app). Frekans, mod, aktivatör, park, spotun yaşı, uzaklık; ALL / NEAR / CW / PHONE / DIGITAL süzgeci; spot sayfasında LOG IT ile deftere yazma. Yalnızca sayfa açıkken 3 dakikada bir indirilir.
+- HAM RADIO menüsü 3 x 3 kutu oldu (yedi bölüm, iki boş kutu). HOME'daki boş kutu GPS için ayrıldı.
+- SOTA eklenmedi: eski adres kapatılmış, yeni servisin kullanım koşulları okunmadan eklenmeyecek.
+
+## 5.5
+- APRS: hava istasyonu sayfasında **GRAPH**. Sıcaklık, basınç ve rüzgâr grafiği; 8 istasyon için 10 dakikada bir nokta, en çok 24 saat. APRS bağlıyken birikir, kapanınca silinir.
+- LOGBOOK: görüşme sayfasında çağrı işaretinin ülkesi.
+
 ## 5.4.2
 - Mors çözücü: mikrofon girişi iki kanalı sırayla veriyordu (saniyede 32000 örnek); ses yarı hızda ve yarı frekansta görünüyordu. Örnek hızı ölçülüyor, iki katıysa tek kanal alınıyor. Hız göstergesi ve ton aralığı artık doğru.
 - Mors çözücü: sinyalden önceki tıkırtılar hızı yanlış öğretmiyor (çok daha güçlü bir işaret gelince öğrenilen hız atılır; 20 ms'den kısa işaretler sayılmaz; en düşük eşik yükseltildi).

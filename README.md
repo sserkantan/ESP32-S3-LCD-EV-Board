@@ -239,7 +239,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 ## Nasıl sınandı
 
-Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Uydu yörünge hesabı `sgp4` ve `skyfield` kütüphaneleriyle karşılaştırıldı. Tüm özellikler ESP32S3 EV Board v1.5 kartta kullanılarak doğrulandı; 5.10 - 5.12 ile gelen özellikler (VHF/UHF açılışları, squawk alarmı, DTMF, meydan hava raporu) henüz kartta denenmedi.
+Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Uydu yörünge hesabı `sgp4` ve `skyfield` kütüphaneleriyle karşılaştırıldı. Tüm özellikler ESP32S3 EV Board v1.5 kartta kullanılarak doğrulandı.
 
 ## Yapılması planlananlar
 

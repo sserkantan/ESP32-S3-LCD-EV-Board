@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v5.11 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v5.13.3.2 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -187,12 +187,13 @@ Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS
 - **Veriden düşen uçak** 90 saniye boyunca tahmini konumuyla gösterilir.
 - **Güzergâh** gönüllülerin tuttuğu bir veritabanından gelir ve yanlış olabilir; uçağın konumu ve yönüyle bağdaşmayan güzergâh gösterilmez.
 - **Acil durum kodu (sürüm 5.11):** menzildeki bir uçak 7500 (kaçırılma), 7600 (telsiz arızası) ya da 7700 (genel acil durum) yayınlarsa radar onu kırmızı çizer, sol üstte kodu ve çağrı adını yazar, sesli uyarı verir ve LED hızlı kırmızı yanar. Aynı uçak 30 dakikada bir kez öter; uyarı uçağın ayrıntı sayfası açılınca, uçak listeden çıkınca ya da 10 dakika sonra susar. Ayar APRS acil durum alarmıyla ortaktır: SETTINGS > SOUND > EMERGENCY ALARM.
-- **AIRPORT WEATHER (MENU, sürüm 5.11):** seçtiğiniz meydanın METAR'ı ve TAF'ı (NOAA Aviation Weather Center, aviationweather.gov). **STATION** ile dört harfli ICAO kodunu girin (ör. LTAC, LTFM). Rapor çözülür: rüzgâr (G = hamle), görüş, hava olayı, bulutlar, sıcaklık ve çiy noktası, QNH; sağ üstte uçuş kategorisi (VFR / MVFR / IFR / LIFR, ABD sınırlarına göre). Altta ham TAF, değişim gruplarından bölünmüş olarak. Sayfa açıkken 10 dakikada bir yenilenir; **UPDATE** en çok dakikada bir. Uçuş planlaması için değildir.
+- **AIRPORT WEATHER (MENU, sürüm 5.11):** önce konumunuzun 400 km çevresindeki METAR veren meydanların listesi gelir (sürüm 5.12): ICAO kodu, adı, uzaklığı, rüzgâr, sıcaklık ve uçuş kategorisi; en yakın 20 meydan, 10'arlı iki sayfa (**PAGE**). Meydan listesi günde bir (konum değişince hemen), raporlar sayfa açıkken 10 dakikada bir yenilenir. Bir satıra dokununca o meydanın ayrıntısı açılır; listede olmayan bir meydan için **CODE** ile dört harfli ICAO kodunu girin (ör. EGLL). Ayrıntı sayfası METAR ve TAF'ı gösterir (NOAA Aviation Weather Center, aviationweather.gov); orada **STATION** başka bir kod girmeye, **BACK** listeye dönmeye yarar. Rapor çözülür: rüzgâr (G = hamle), görüş, hava olayı, bulutlar, sıcaklık ve çiy noktası, QNH; sağ üstte uçuş kategorisi (VFR / MVFR / IFR / LIFR, ABD sınırlarına göre). Altta ham TAF, değişim gruplarından bölünmüş olarak. Sayfa açıkken 10 dakikada bir yenilenir; **UPDATE** en çok dakikada bir. Uçuş planlaması için değildir.
 
 <table><tr>
 <td align="center"><img src="img/manual/radar-menu.png" width="240" alt="Radar menüsü"><br>MENU</td>
 <td align="center"><img src="img/manual/radar-settings.png" width="240" alt="Radar ayarları"><br>RADAR SETTINGS</td>
-<td align="center"><img src="img/manual/radar-metar.png" width="240" alt="Meydan hava raporu"><br>AIRPORT WEATHER</td>
+<td align="center"><img src="img/manual/radar-metar-list.png" width="240" alt="Çevredeki meydanlar"><br>AIRPORT WEATHER</td>
+<td align="center"><img src="img/manual/radar-metar.png" width="240" alt="Meydan hava raporu"><br>Meydan ayrıntısı</td>
 </tr></table>
 
 | Ayar | Açıklama |
@@ -307,11 +308,12 @@ BrandMeister ağında, seçtiğiniz konuşma gruplarında o an kimin konuştuğu
 <td align="center"><img src="img/manual/dmr-settings.png" width="240" alt="DMR ayarları"><br>GROUPS</td>
 </tr></table>
 
-- **Üst kutu:** o an konuşanın çağrı işareti, adı, konuşma grubu, ülkesi ve konuşma süresi.
-- **Liste:** son 35 konuşma. CC sütunu ülke kodudur; DMR numarasının başındaki ülke kodundan bulunur.
-- **Sayfa değiştirme:** listenin alt yarısına dokununca eski konuşmalar, üst yarısına dokununca yeniler gelir.
-- **GROUPS:** izlenecek gruplar. TURKEY (286…) açıkken 286 ile başlayan bütün gruplar izlenir; ayrıca beş grup numarası girilebilir.
-- **LISTEN** izlenen grupların sesini hoparlörden çalar. Cihaz BrandMeister'a DMR numaranız ve hotspot şifrenizle (GROUPS > ACCOUNT) girer; ses DMR'ın kendi kodeğiyle (AMBE+2) gelir ve cihazda yazılımla çözülür. **VOL- / VOL+** ses düzeyini ayarlar.
+- **Üst kutu (sürüm 5.13):** dinlenen konuşma grubu (ör. TG 28642) ve yalnızca o grupta konuşan: çağrı işareti, adı, ülkesi, konuşma süresi. Kimse konuşmuyorsa o grupta son konuşan ve saati.
+- **Liste:** izlenen bütün gruplardaki son 35 konuşma; dinlenen grubun satırları beyaz (konuşuyorsa sarı), diğerleri yeşil. CC sütunu ülke kodudur; DMR numarasının başındaki ülke kodundan bulunur.
+- **Grup seçme:** listede bir satıra dokununca o satırın grubu dinlenmeye başlar (seçim saklanır). Ses her zaman tek gruptan gelir; iki grubun sesi karışmaz.
+- **Sayfa değiştirme:** listenin üstündeki **<** ve **>** düğmeleri.
+- **GROUPS:** listede hangi grupların görüneceği. TURKEY (286…) açıkken 286 ile başlayan bütün gruplar izlenir; ayrıca beş grup numarası girilebilir.
+- **LISTEN** dinlenen grubun sesini hoparlörden çalar. Cihaz BrandMeister'a DMR numaranız ve hotspot şifrenizle (GROUPS > ACCOUNT) girer; ses DMR'ın kendi kodeğiyle (AMBE+2) gelir ve cihazda yazılımla çözülür. **VOL- / VOL+** ses düzeyini ayarlar.
 - Çözücü açık kaynaklıdır (OpenDMR / mbelib-neo) ve telsize göre biraz daha metalik duyulur. Cihaz yalnızca dinler, yayın yapmaz.
 - Her konuşmanın sonunda seri monitörde çözmenin ne kadar sürdüğü yazar (`DMR ses: konusma cozuldu ...`); paket başına 60 ms'nin altında kalmalıdır. Kart yetişemezse sayfada "decoding too slow" yazar.
 
@@ -466,7 +468,7 @@ Röle bilgisi gönüllülerin tuttuğu listelerden derlenmiştir ve sahada doğr
 
 Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, güneş rüzgârı hızı ve manyetik alan (Bz, Bt). Veri NOAA SWPC'den gelir, sayfa açıkken 30 dakikada bir yenilenir. Alttaki yorum satırları bu göstergelere dayanan genel kurallardır, tahmin değildir.
 
-**OPENINGS** düğmesi VHF/UHF açılışlarını gösterir (sürüm 5.10). Kaynak, TA3HX'in [APRS-Agent](https://aprsagent.com) servisidir; servis, bir igate'in 144.800'de bir istasyonu kendi geçmişine göre olağandışı uzaktan doğrudan duyduğu yolları (tropo, sporadik-E) yayınlar. Her satırda ne zaman olduğu, Maidenhead karesi, servisin otomatik yorumu (ör. tropo/medium), karenin size uzaklığı ve yollar (gönderen > duyan igate, km) yazar. Aynı yol tekrar tekrar bildirildiyse bir kez gösterilir. Evinizin karesi okunur; kare sınırına yakınsanız komşu kare de. **ALERT** (OFF / 300 / 1000 / ANY): bu uzaklık içinde yeni bir açılış bildirilince sesli uyarı (sessiz saatlere uyar; aynı yol 7 gün içinde bir daha ötmez). Uyarı açıkken akış 30 dakikada bir okunur, kapalıyken yalnızca sayfa açıkken. Son üç saatte yakın bir açılış varsa HAM RADIO'daki PROPAGATION kutusunda sarı "VHF OPENING NOW" yazar. Akışın kullanımı için TA3HX'ten izin alınmıştır.
+**OPENINGS** düğmesi VHF/UHF açılışlarını gösterir (sürüm 5.10). Kaynak, TA3HX'in [APRS-Agent](https://aprsagent.com) servisidir; servis, bir igate'in 144.800'de bir istasyonu kendi geçmişine göre olağandışı uzaktan doğrudan duyduğu yolları (tropo, sporadik-E) yayınlar. Her olayda ne zaman olduğu, servisin otomatik yorumu (ör. tropo/medium), olayın size uzaklığı ve yönü (ör. 637 km SSE), yakınındaki il ve Maidenhead karesi, sonra yollar yazar: gönderen istasyon > onu duyan igate, mesafe ve yanında ikisinin ülkesi (ör. Turkey > Cyprus). Aynı yol tekrar tekrar bildirildiyse bir kez gösterilir. Evinizin karesi okunur; kare sınırına yakınsanız komşu kare de. **ALERT** (OFF / 300 / 1000 / ANY): bu uzaklık içinde yeni bir açılış bildirilince sesli uyarı (sessiz saatlere uyar; aynı yol 7 gün içinde bir daha ötmez). Uyarı açıkken akış 30 dakikada bir okunur, kapalıyken yalnızca sayfa açıkken. Son üç saatte yakın bir açılış varsa HAM RADIO'daki PROPAGATION kutusunda sarı "VHF OPENING NOW" yazar. Akışın kullanımı için TA3HX'ten izin alınmıştır.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Yayılım"><br>PROPAGATION</td>

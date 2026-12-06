@@ -1,3 +1,5 @@
+/* EVBoard AirRadar: Arduino -Os derler; ses çözme gerçek zamanlı olmalı, bu dosya -O2 ile derlenir */
+#pragma GCC optimize("O2")
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
  * Copyright (C) 2025 by arancormonk <180709949+arancormonk@users.noreply.github.com>

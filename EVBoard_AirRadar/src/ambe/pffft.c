@@ -1,3 +1,5 @@
+/* EVBoard AirRadar: Arduino -Os derler; ses çözme gerçek zamanlı olmalı, bu dosya -O2 ile derlenir */
+#pragma GCC optimize("O2")
 /* Copyright (c) 2013  Julien Pommier ( pommier@modartt.com )
 
    Based on original fortran 77 code from FFTPACKv4 from NETLIB

@@ -1,6 +1,6 @@
 # User manual
 
-For EVBoard AirRadar v5.11. Button and row names are written as they appear on the screen.
+For EVBoard AirRadar v5.13.3. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -188,11 +188,12 @@ Shows the aircraft around the location you chose. The data comes from two volunt
 - **The route** comes from a volunteer-maintained database and can be wrong; a route that does not fit the aircraft's position and heading is not shown.
 
 - **Emergency squawk (version 5.11):** if an aircraft in range transmits 7500 (hijack), 7600 (radio failure) or 7700 (general emergency), the radar draws it in red, writes the code and callsign in the top left corner, sounds an alarm and the LED flashes red. The same aircraft rings once in 30 minutes; the alarm stops when you open the aircraft's page, when it leaves the list, or after 10 minutes. The setting is shared with the APRS emergency alarm: SETTINGS > SOUND > EMERGENCY ALARM.
-- **AIRPORT WEATHER (MENU, version 5.11):** METAR and TAF for the airport you choose (NOAA Aviation Weather Center, aviationweather.gov). Enter the four-letter ICAO code with **STATION** (e.g. LTAC, LTFM). The report is decoded: wind (G = gusts), visibility, weather, clouds, temperature and dew point, QNH, and the flight category at the top right (VFR / MVFR / IFR / LIFR, US limits). The raw TAF is shown below, split at its change groups. Refreshed every 10 minutes while the page is open; **UPDATE** at most once a minute. Not for flight planning.
+- **AIRPORT WEATHER (MENU, version 5.11):** first a list of the airports with METAR within 400 km of your location (version 5.12): ICAO code, name, distance, wind, temperature and flight category; the nearest 20, two pages of 10 (**PAGE**). The airport list is refreshed once a day (at once when your location changes), the reports every 10 minutes while the page is open. Tap a row for that airport's details; for an airport not on the list enter its four-letter ICAO code with **CODE** (e.g. EGLL). The details page shows the METAR and TAF (NOAA Aviation Weather Center, aviationweather.gov); there **STATION** enters another code and **BACK** returns to the list. The report is decoded: wind (G = gusts), visibility, weather, clouds, temperature and dew point, QNH, and the flight category at the top right (VFR / MVFR / IFR / LIFR, US limits). The raw TAF is shown below, split at its change groups. Refreshed every 10 minutes while the page is open; **UPDATE** at most once a minute. Not for flight planning.
 
 <table><tr>
 <td align="center"><img src="img/manual/radar-menu.png" width="240" alt="Radar menu"><br>MENU</td>
-<td align="center"><img src="img/manual/radar-metar.png" width="240" alt="Airport weather"><br>AIRPORT WEATHER</td>
+<td align="center"><img src="img/manual/radar-metar-list.png" width="240" alt="Nearby airports"><br>AIRPORT WEATHER</td>
+<td align="center"><img src="img/manual/radar-metar.png" width="240" alt="Airport weather"><br>Airport details</td>
 <td align="center"><img src="img/manual/radar-settings.png" width="240" alt="Radar settings"><br>RADAR SETTINGS</td>
 </tr></table>
 
@@ -308,11 +309,12 @@ Shows who is talking right now on the talkgroups you selected on the BrandMeiste
 <td align="center"><img src="img/manual/dmr-settings.png" width="240" alt="DMR settings"><br>GROUPS</td>
 </tr></table>
 
-- **Top box:** the callsign, name, talkgroup and country of the current speaker, and how long they have been talking.
-- **List:** the last 35 calls. The CC column is the country, taken from the country code at the start of the DMR ID.
-- **Paging:** tap the lower half of the list for older calls, the upper half for newer ones.
-- **GROUPS:** the talkgroups to watch. With TURKEY (286…) on, all groups starting with 286 are watched; five more group numbers can be entered.
-- **LISTEN** plays the audio of the watched talkgroups through the speaker. The device logs in to BrandMeister with your DMR ID and hotspot password (GROUPS > ACCOUNT); the voice arrives in DMR's own codec (AMBE+2) and is decoded on the device in software. **VOL- / VOL+** set the volume.
+- **Top box (version 5.13):** the talkgroup you listen to (e.g. TG 28642) and only who is talking in it: callsign, name, country, how long. If no one is talking, the last talker in that group and the time.
+- **List:** the last 35 calls in all watched groups; rows of the listened group are white (yellow while talking), the others green. The CC column is the country, from the country code at the start of the DMR ID.
+- **Choosing a group:** tap a row to listen to that row's talkgroup (the choice is stored). Audio always comes from one group, so two groups never mix.
+- **Paging:** the **<** and **>** buttons above the list.
+- **GROUPS:** which groups appear in the list. With TURKEY (286…) on, every group starting with 286 is watched; up to five more group numbers can be entered.
+- **LISTEN** plays the audio of the listened talkgroup through the speaker. The device logs in to BrandMeister with your DMR ID and hotspot password (GROUPS > ACCOUNT); the voice arrives in DMR's own codec (AMBE+2) and is decoded on the device in software. **VOL- / VOL+** set the volume.
 - The decoder is open source (OpenDMR / mbelib-neo) and sounds a little more metallic than a radio. The device only listens; it does not transmit.
 - At the end of every call the serial monitor shows how long decoding took (`DMR ses: konusma cozuldu ...`); it must stay under 60 ms per packet. If the board is too slow the page says "decoding too slow".
 
@@ -467,7 +469,7 @@ The repeater data is compiled from volunteer-maintained lists and has not been v
 
 Solar flux (10.7 cm), the planetary K index with a three-day chart, solar wind speed and the magnetic field (Bz, Bt). The data comes from NOAA SWPC and is refreshed every 30 minutes while the page is open. The comment lines at the bottom are rules of thumb based on these indicators, not a forecast.
 
-The **OPENINGS** button shows VHF/UHF openings (version 5.10). The source is TA3HX's [APRS-Agent](https://aprsagent.com) service, which reports paths where an igate hears a station on 144.800 directly from unusually far away compared with its own history (tropo, sporadic E). Each row gives when it happened, the Maidenhead square, the service's automated reading (e.g. tropo/medium), the square's distance from you and the paths (sender > igate that heard it, km). A path reported again and again is shown once. Your home square is read, plus the neighbouring one if you are near its edge. **ALERT** (OFF / 300 / 1000 / ANY): a sound when a new opening is reported within that distance (quiet hours apply; the same path does not ring again within 7 days). With the alert on the feed is read every 30 minutes, with it off only while the page is open. If there was a nearby opening in the last three hours, the PROPAGATION tile under HAM RADIO says "VHF OPENING NOW" in yellow. The feed is used with TA3HX's permission.
+The **OPENINGS** button shows VHF/UHF openings (version 5.10). The source is TA3HX's [APRS-Agent](https://aprsagent.com) service, which reports paths where an igate hears a station on 144.800 directly from unusually far away compared with its own history (tropo, sporadic E). Each opening gives when it happened, the service's automated reading (e.g. tropo/medium), its distance and direction from you (e.g. 637 km SSE), the nearest province and the Maidenhead square, then the paths: sending station > igate that heard it, distance, and the two countries beside it (e.g. Turkey > Cyprus). A path reported again and again is shown once. Your home square is read, plus the neighbouring one if you are near its edge. **ALERT** (OFF / 300 / 1000 / ANY): a sound when a new opening is reported within that distance (quiet hours apply; the same path does not ring again within 7 days). With the alert on the feed is read every 30 minutes, with it off only while the page is open. If there was a nearby opening in the last three hours, the PROPAGATION tile under HAM RADIO says "VHF OPENING NOW" in yellow. The feed is used with TA3HX's permission.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Propagation"><br>PROPAGATION</td>

@@ -54,7 +54,7 @@ A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](http
   </tr>
   <tr>
     <td align="center"><img src="docs/img/manual/ham-openings.png" width="250" alt="VHF/UHF openings"><br>VHF/UHF openings</td>
-    <td align="center"><img src="docs/img/manual/radar-metar.png" width="250" alt="Airport weather"><br>Airport weather</td>
+    <td align="center"><img src="docs/img/manual/radar-metar-list.png" width="250" alt="Nearby airports"><br>Nearby airports</td>
     <td align="center"><img src="docs/img/manual/ham-cw-decoder.png" width="250" alt="Morse decoder"><br>Morse decoder</td>
   </tr>
   <tr>
@@ -73,7 +73,7 @@ Apart from the APRS map, these images come from the host simulation: the same dr
 - Merges data from two volunteer ADS-B networks (adsb.fi and adsb.lol).
 - Tap an aircraft for details: type, registration, altitude, speed, track, squawk, wind and route.
 - Sound and LED alarm for aircraft squawking 7500 / 7600 / 7700.
-- Airport weather: decoded METAR / TAF with flight category (NOAA Aviation Weather Center).
+- Airport weather: list of nearby airports (400 km), decoded METAR / TAF with flight category (NOAA Aviation Weather Center).
 - Trails, smooth motion between updates, and aircraft that drop out of the data are kept for 90 seconds at an estimated position.
 - Aircraft list sorted by distance.
 
@@ -239,7 +239,7 @@ This project uses data from the services below. Each has its own terms; followin
 
 ## How it was tested
 
-The code was tested with scripted scenarios in a host simulation that stands in for the board's hardware and the network services, and compiled with the ESP32-S3 toolchain. The APRS packet parser was compared with the open-source `aprslib` library. The satellite orbit code was compared with the `sgp4` and `skyfield` libraries. All features were confirmed in use on an ESP32-S3 EV Board v1.5; the features added in 5.10 and 5.11 (VHF/UHF openings, squawk alarm, DTMF, airport weather) have not been tried on the board yet.
+The code was tested with scripted scenarios in a host simulation that stands in for the board's hardware and the network services, and compiled with the ESP32-S3 toolchain. The APRS packet parser was compared with the open-source `aprslib` library. The satellite orbit code was compared with the `sgp4` and `skyfield` libraries. All features were confirmed in use on an ESP32-S3 EV Board v1.5; the features added in 5.10 to 5.12 (VHF/UHF openings, squawk alarm, DTMF, airport weather) have not been tried on the board yet.
 
 ## Planned
 

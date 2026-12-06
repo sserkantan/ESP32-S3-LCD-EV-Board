@@ -2,6 +2,32 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 5.13.3
+- Düzeltme: ekran dokunuşla uyanır uyanmaz yeniden kapanabiliyordu (uyandırmak için birkaç kez basmak gerekiyordu). Uyku sayacı, döngünün başında alınan zamandan sonra yazılan "son dokunuş" anında taşıyordu.
+
+## 5.13.2
+- AIRPORT WEATHER "DOWNLOAD FAILED (-1)": meydan listesi inmiş ama raporların isteği bağlantı kuramamıştı ve bütün liste atılıyordu. Artık bağlantı kurulamayan (-1) her indirme bir kez hemen yeniden denenir; raporlar yine gelmezse meydan listesi gösterilir, altta "METAR download failed" yazar ve 2 dakika sonra yeniden denenir.
+
+## 5.13.1
+- HAM RADIO > TOOLS kutu görünümünde (3x3, simgeli), HAM RADIO menüsü gibi.
+- Meydan listesi indirilirken JSON belgesi PSRAM'de (iç bellek darken).
+
+## 5.13
+- DMR ekranı: üstte yalnızca dinlenen konuşma grubu (TG ve adı) ve o grupta konuşan; altta izlenen bütün grupların konuşmaları akar, dinlenen grubun satırları öne çıkar. Listede bir satıra dokununca o grup dinlenir (NVS "dlt"). Ses her zaman tek gruptan istenir; başka gruptan gelen konuşma çalınmaz. Sayfa için < > düğmeleri. Her sesli konuşmanın başlangıcı seri porta yazılır (kaynak, grup).
+
+## 5.12.3
+- Düzeltme: uzun DMR konuşmasında kart yeniden başlıyordu (task watchdog: çözme görevi çekirdek 0'ı bırakmadı). Görev her paketten sonra 1 ms bırakır; ses çözücü dosyaları -O2 ile derlenir (daha hızlı).
+
+## 5.12.2
+- 5.12.1'de DMR websocket'i hep PSRAM'deydi: ses geldi ama ekran atladı ve ses çözme paket başına 7 ms'den 45 ms'ye çıktı. Websocket yine iç bellekte; yalnızca iç bellek 50 kB'ın altındaysa PSRAM'e konur (seri porta yazılır). Ses çözücü açılırken yer yoksa APRS/MESH DMR modunda bekletilir (5.12.1'deki önlem).
+
+## 5.12.1
+- DMR: BrandMeister websocket'inin şifreleme tamponları (yaklaşık 20 kB) PSRAM'e alındı. 5.9.2'den beri iç bellekte duruyordu; DMR modunda APRS, MESH ve ses çözücüyle birlikte iç bellek 10 kB'a düşüyor, konuşmalar gelmiyordu. Ses çözücü açılırken iç bellek 45 kB'ın altındaysa APRS/MESH DMR modunda bekletilir.
+- OPENINGS listesi okunur hale getirildi: olayın sana uzaklığı ve yönü (ör. 637 km SSE), yakınındaki il, her yolun yanında gönderen ve duyan istasyonun ülkesi.
+
+## 5.12
+- AIRPORT WEATHER artık çevredeki meydanların listesiyle açılır: konumun 400 km çevresinde METAR veren en yakın 20 meydan (aviationweather.gov istasyon bilgisi, günde bir), hepsinin güncel raporu tek istekle (10 dakikada bir); satırda rüzgâr, sıcaklık, uçuş kategorisi. Satıra dokununca ayrıntı; CODE ile elle ICAO kodu.
+
 ## 5.11
 - Radar: 7500 / 7600 / 7700 (ya da "emergency" alanı dolu) yayınlayan uçak kırmızı çizilir, sol üstte kod ve çağrı adı; sesli uyarı ve hızlı kırmızı LED. Aynı uçak 30 dakikada bir; ayrıntı sayfası açılınca, uçak listeden çıkınca ya da 10 dakika sonra susar. Ayar: SOUND > EMERGENCY ALARM.
 - HAM TOOLS > DTMF: 16 tuşlu ton takımı (hoparlör) ve mikrofonla DTMF çözücü.

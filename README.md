@@ -54,7 +54,7 @@
   </tr>
   <tr>
     <td align="center"><img src="docs/img/manual/ham-openings.png" width="250" alt="VHF/UHF açılışları"><br>VHF/UHF açılışları</td>
-    <td align="center"><img src="docs/img/manual/radar-metar.png" width="250" alt="Meydan hava raporu"><br>Meydan hava raporu</td>
+    <td align="center"><img src="docs/img/manual/radar-metar-list.png" width="250" alt="Çevredeki meydanlar"><br>Çevredeki meydanlar</td>
     <td align="center"><img src="docs/img/manual/ham-cw-decoder.png" width="250" alt="Mors çözücü"><br>Mors çözücü</td>
   </tr>
   <tr>
@@ -73,7 +73,7 @@ APRS haritası dışındaki görüntüler bilgisayardaki simülasyondan alındı
 - Veriyi iki gönüllü ADS-B ağından (adsb.fi ve adsb.lol) alıp birleştirir.
 - Uçağa dokununca ayrıntı sayfası açılır: tip, tescil, irtifa, hız, rota, squawk, rüzgâr ve güzergâh.
 - 7500 / 7600 / 7700 yayınlayan uçak için sesli ve LED'li acil durum uyarısı.
-- Meydan hava raporu: METAR / TAF çözümü ve uçuş kategorisi (NOAA Aviation Weather Center).
+- Meydan hava raporu: çevredeki (400 km) meydanların listesi, METAR / TAF çözümü ve uçuş kategorisi (NOAA Aviation Weather Center).
 - İzler, güncellemeler arasında akıcı hareket ve veriden düşen uçağı 90 saniye tahmini konumla sürdürme.
 - Uzaklığa göre sıralı uçak listesi.
 
@@ -239,7 +239,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 ## Nasıl sınandı
 
-Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Uydu yörünge hesabı `sgp4` ve `skyfield` kütüphaneleriyle karşılaştırıldı. Tüm özellikler ESP32S3 EV Board v1.5 kartta kullanılarak doğrulandı; 5.10 ve 5.11 ile gelen özellikler (VHF/UHF açılışları, squawk alarmı, DTMF, meydan hava raporu) henüz kartta denenmedi.
+Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Uydu yörünge hesabı `sgp4` ve `skyfield` kütüphaneleriyle karşılaştırıldı. Tüm özellikler ESP32S3 EV Board v1.5 kartta kullanılarak doğrulandı; 5.10 - 5.12 ile gelen özellikler (VHF/UHF açılışları, squawk alarmı, DTMF, meydan hava raporu) henüz kartta denenmedi.
 
 ## Yapılması planlananlar
 

@@ -25,7 +25,7 @@
   <tr>
     <td align="center"><img src="docs/img/dmr-monitor.png" width="250" alt="DMR izleme"><br>DMR izleme</td>
     <td align="center"><img src="docs/img/aprs-beacon.png" width="250" alt="Konum bildirme ayarları"><br>Konum bildirme ayarları</td>
-    <td align="center"><img src="docs/img/home.png" width="250" alt="Açılış ekranı"><br>Açılış ekranı (HOME)</td>
+    <td align="center"><img src="docs/img/manual/home.png" width="250" alt="Açılış ekranı"><br>Açılış ekranı (HOME)</td>
   </tr>
   <tr>
     <td align="center"><img src="docs/img/radar-settings.png" width="250" alt="Radar ayarları"><br>Radar ayarları</td>
@@ -71,7 +71,7 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 
 **DMR izleme**
 - BrandMeister ağında, seçtiğiniz konuşma gruplarında o an kimin konuştuğunu ve son konuşanları gösterir.
-- Ses çalmaz (aşağıda "Bilinen sınırlar" bölümüne bakın).
+- Görüşmeleri sesli olarak dinleyebilirsiniz.
 
 **Uydular**
 - Sekiz amatör uydunun (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) konumunuzdan görülen 48 saatlik geçişleri, zamana göre tek listede.

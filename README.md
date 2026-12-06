@@ -47,9 +47,24 @@
     <td align="center"><img src="docs/img/ham-repeater-detail.png" width="250" alt="Röle ayrıntısı"><br>Röle ayrıntısı</td>
     <td align="center"><img src="docs/img/ham-repeater-map.png" width="250" alt="Röle haritası"><br>Röle haritası</td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/img/manual/ham-menu.png" width="250" alt="HAM RADIO menüsü"><br>HAM RADIO</td>
+    <td align="center"><img src="docs/img/manual/pota-list.png" width="250" alt="POTA spotları"><br>POTA spotları</td>
+    <td align="center"><img src="docs/img/manual/log-list.png" width="250" alt="Görüşme defteri"><br>Görüşme defteri</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/manual/ham-openings.png" width="250" alt="VHF/UHF açılışları"><br>VHF/UHF açılışları</td>
+    <td align="center"><img src="docs/img/manual/radar-metar.png" width="250" alt="Meydan hava raporu"><br>Meydan hava raporu</td>
+    <td align="center"><img src="docs/img/manual/ham-cw-decoder.png" width="250" alt="Mors çözücü"><br>Mors çözücü</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/manual/ham-dtmf.png" width="250" alt="DTMF"><br>DTMF</td>
+    <td align="center"><img src="docs/img/manual/gps-fix.png" width="250" alt="GPS"><br>GPS</td>
+    <td align="center"><img src="docs/img/manual/aprs-map.png" width="250" alt="APRS haritası (kartta)"><br>APRS haritası (kartta çekildi)</td>
+  </tr>
 </table>
 
-Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunun aynısı, örnek verilerle çalıştırıldı. Görünen çağrı işaretleri, mesajlar ve uydu geçiş saatleri deneme verisidir. APRS harita ekranının görüntüsü burada yok, çünkü simülasyonda gerçek harita karoları kullanılmıyor.
+APRS haritası dışındaki görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunun aynısı, örnek verilerle çalıştırıldı. Görünen çağrı işaretleri, mesajlar ve uydu geçiş saatleri deneme verisidir. APRS haritası kartın ekranından çekildi (simülasyon gerçek harita karolarını indirmez).
 
 ## Ne yapar
 
@@ -57,6 +72,8 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 - Seçtiğiniz konumun çevresindeki uçakları dönen tarama çizgili bir radar ekranında gösterir.
 - Veriyi iki gönüllü ADS-B ağından (adsb.fi ve adsb.lol) alıp birleştirir.
 - Uçağa dokununca ayrıntı sayfası açılır: tip, tescil, irtifa, hız, rota, squawk, rüzgâr ve güzergâh.
+- 7500 / 7600 / 7700 yayınlayan uçak için sesli ve LED'li acil durum uyarısı.
+- Meydan hava raporu: METAR / TAF çözümü ve uçuş kategorisi (NOAA Aviation Weather Center).
 - İzler, güncellemeler arasında akıcı hareket ve veriden düşen uçağı 90 saniye tahmini konumla sürdürme.
 - Uzaklığa göre sıralı uçak listesi.
 
@@ -71,7 +88,7 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 
 **DMR izleme**
 - BrandMeister ağında, seçtiğiniz konuşma gruplarında o an kimin konuştuğunu ve son konuşanları gösterir.
-- Görüşmeleri sesli olarak dinleyebilirsiniz.
+- Görüşmeleri sesli olarak dinleyebilirsiniz (LISTEN; DMR numarası ve hotspot şifresi gerekir, ses cihazda çözülür).
 
 **Uydular**
 - Sekiz amatör uydunun (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) konumunuzdan görülen 48 saatlik geçişleri, zamana göre tek listede.
@@ -93,10 +110,11 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 - NCDXF/IARU işaret istasyonları: o an hangisinin hangi bantta yayında olduğu, uzaklık ve yön.
 - Türkiye VHF ve UHF bant planı: bölümler, röle ve simplex kanalları, çağrı frekansları.
 - Türkiye röleleri: konuma en yakından başlayan liste, bant ve mod süzgeçleri, il haritası, frekans / kayma / ton ayrıntısı. Liste bu depodaki `Code/repeaters.csv` dosyasından indirilir; kendi rölenizi cihazda elle de ekleyebilirsiniz.
-- Yayılım göstergeleri: güneş akısı, Kp, güneş rüzgârı (NOAA SWPC).
-- Araçlar: lokatora mesafe ve yön, anten ve RF hesaplayıcı, fonetik alfabe, Q kodları, RST, önekten ülke bulma; Mors çalıştırıcı, kodlayıcı (hoparlör) ve çözücü (kart üzerindeki mikrofon).
+- Yayılım göstergeleri: güneş akısı, Kp, güneş rüzgârı (NOAA SWPC); VHF/UHF açılışları ve sesli uyarı (APRS-Agent, TA3HX).
+- Araçlar: lokatora mesafe ve yön, anten ve RF hesaplayıcı, fonetik alfabe, Q kodları, RST, önekten ülke bulma; Mors çalıştırıcı, kodlayıcı (hoparlör) ve çözücü (kart üzerindeki mikrofon); DTMF tuş takımı ve çözücü.
 - POTA spotları: şu anda parklardan yayında olanlar; süzgeç, uzaklık ve tek dokunuşla deftere yazma.
 - Görüşme defteri (LOGBOOK): en çok 500 QSO; web panelinden ADIF dosyası olarak indirilir.
+- Acil durum frekansları (EMERGENCY): Sağlık Bakanlığı tablosundaki afet ve sağlık haberleşme frekansları (yalnızca dinleme için başvuru).
 
 **Genel**
 - Açılışta kutu düzeninde HOME ekranı: beş mod, HAM RADIO, istasyon saati, GPS ve ortak ayarlar.
@@ -104,7 +122,7 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 - WiFi: üç ağ şifreleriyle saklanır, menzildekine kendiliğinden bağlanılır; ağa göre konum ve veri tasarrufu seçenekleri.
 - Web paneli: uzun metinleri telefondan ya da bilgisayardan yazmak, ayarları yedeklemek ve defteri indirmek için; ekrandaki PIN ile girilir, şifreleri göstermez.
 - Ekranın kendiliğinden kapanması, kart üzerindeki RGB LED ile durum ve mesaj bildirimi.
-- Ses ayarları: ses düzeyi, APRS ve MESH için ayrı mesaj tonu, dokunma sesi, sessiz saatler.
+- Ses ayarları: ses düzeyi, APRS ve MESH için ayrı mesaj tonu, uydu ve acil durum alarmı, dokunma sesi, sessiz saatler.
 - GPS: karta bağlanan bir GPS modülünden konum, lokatör ve saat (J5 bağlantısı, IO19).
 - Ayarlar cihazın belleğinde saklanır; HOME > SETTINGS > FACTORY RESET hepsini siler.
 
@@ -115,7 +133,8 @@ Bu görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunu
 | ESP32-S3-LCD-EV-Board, ana kart v1.4 ya da v1.5 | Gerekli |
 | SUB2 ekran kartı (480×480, dokunmatik) | Bütün özellikler |
 | SUB3 ekran kartı (800×480) | Yalnızca radar ekranı; dokunmatik özellikler yok, kartta denenmedi |
-| Hoparlör | İsteğe bağlı; yalnızca uydu geçiş uyarısı için |
+| Hoparlör (kartın hoparlör çıkışına) | İsteğe bağlı; DMR sesi, uyarı ve mesaj sesleri, Mors ve DTMF için |
+| GPS modülü (NEO-6M / NEO-7M / NEO-M8N) | İsteğe bağlı; J5 bağlantısı, modülün TX ucu IO19'a |
 
 Kart sürümü ve ekran türü açılışta kendiliğinden algılanır.
 
@@ -169,11 +188,11 @@ Kartı UART portundan bağlayıp yükleyin. İlk açılışta ekranda WiFi ağ l
 | Modun ana ekranına dönme | BOOT tuşuna kısa basış |
 | Dokunmatik testi | BOOT tuşunu 1,5 saniye basılı tutma |
 
-**Radar:** uçağa dokunmak ayrıntıyı, boş yere dokunmak listeyi açar. Menzil, etiket süresi, izler ve hareket ayarları MENU > RADAR SETTINGS'tedir.
+**Radar:** uçağa dokunmak ayrıntıyı, boş yere dokunmak listeyi açar. Menzil, etiket süresi, izler ve hareket ayarları MENU > RADAR SETTINGS'tedir; meydan hava raporu MENU > AIRPORT WEATHER'dadır.
 
 **APRS:** HOME > SETTINGS > CALLSIGN ile çağrı işaretinizi girin; cihaz APRS-IS'e bağlanır. İstasyonlar yayın yaptıkça belirir, yani harita başta boştur. `-` ve `+` yakınlığı değiştirir. Sağ alttaki LIST istasyon listesini, zarf simgesi mesajları açar. Konum bildirme MENU > APRS SETTINGS > BEACON altındadır.
 
-**DMR:** GROUPS ile izlenecek grupları seçin: 286 ile başlayanlar (Türkiye) ve beş grup numarası.
+**DMR:** GROUPS ile izlenecek grupları seçin: 286 ile başlayanlar (Türkiye) ve beş grup numarası. Sesli dinlemek için GROUPS > ACCOUNT'a DMR numaranızı ve BrandMeister hotspot şifrenizi girip LISTEN'e basın.
 
 **Uydular:** listede bir satıra dokunmak o uydunun sayfasını, oradaki bir geçişe dokunmak geçiş sayfasını açar. Sarı yazılan geçişler yüksek (40° üstü) geçişlerdir. Geçiş sayfasındaki ALARM o geçiş için sesli uyarı kurar. İzlenecek uydular, gösterilecek en alçak geçiş ve uyarı süresi MENU > SATELLITE SETTINGS'tedir.
 
@@ -188,13 +207,17 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 | [adsbdb.com](https://www.adsbdb.com) | Güzergâh ve uçak tipi | Gönüllülerin derlediği veritabanı; her zaman doğru değildir |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Harita karoları | © OpenStreetMap katkıcıları. Karolar bir kez indirilip cihazda saklanır |
 | APRS-IS | APRS istasyonları ve mesajlar | Lisanslı amatörler içindir |
-| BrandMeister | DMR etkinliği | Belgelenmemiş bir arayüz; değişirse bu mod çalışmaz |
+| BrandMeister | DMR etkinliği ve ses (Open Terminal) | Belgelenmemiş bir arayüz; değişirse bu mod çalışmaz |
 | [CelesTrak](https://celestrak.org) | Uydu yörünge verisi | Aynı veri sık sık istenmemeli; cihaz 12 saatte bir ister, hata alırsa 6 saat bekler |
 | [TA3UFS bant planı](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) | Türkiye VHF/UHF bant planı | v2024.02.28, GPLv3; yalnızca frekans bilgisi koda yazıldı. Bağlayıcı olan yürürlükteki mevzuattır |
 | [Natural Earth](https://www.naturalearthdata.com) | Dünya haritasının kara sınırları, Türkiye il sınırları | Kamu malı |
 | [NOAA SWPC](https://www.swpc.noaa.gov) | Güneş akısı, Kp, güneş rüzgârı | Kamuya açık veri; dosya biçimi Mart 2026'da değişti, cihaz iki biçimi de okur |
 | Röle listesi (`Code/repeaters.csv`) | Türkiye röleleri | Telsizcilik.com, TA73, Amatör Telsizcilik, AKRAD ve TRAC sayfalarından derlendi; gönüllülerin tuttuğu bilgidir, sahada doğrulanmadı |
 | [AMSAT](https://www.amsat.org/fm-satellite-frequency-summary/) | Uydu frekansları | Koda elle yazıldı (Kasım 2026); frekanslar ve çalışma düzenleri değişebilir |
+| [POTA](https://pota.app) | Parklardan yayındaki istasyonlar | 3 dakikada bir (veri tasarrufunda 10 dakikada bir), yalnızca sayfa açıkken |
+| [APRS-Agent](https://aprsagent.com) (TA3HX) | VHF/UHF yayılım açılışları | TA3HX'in izniyle; 30 dakikada bir |
+| [NOAA Aviation Weather Center](https://aviationweather.gov) | METAR / TAF | Kamuya açık veri; sayfa açıkken 10 dakikada bir. Uçuş planlaması için değildir |
+| Sağlık Bakanlığı frekans tablosu | Acil durum frekansları sayfası | Tablodaki değerler olduğu gibi yazıldı; yalnızca dinleme için başvuru |
 
 ## Güvenlik ve gizlilik
 
@@ -208,7 +231,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 - **Kapsama gönüllü alıcılara bağlıdır.** Ticari servislerde görünen bir uçak ya da istasyon burada görünmeyebilir.
 - **Güzergâh bilgisi yanlış olabilir.** Uçağın konumu ve yönüyle bağdaşmayan kayıtlar gösterilmez, ama akla yatkın görünen yanlış bir kayıt yine çıkabilir.
 - **DMR sesi yazılımla çözülür.** LISTEN, BrandMeister'dan gelen AMBE+2 sesini cihazda açık kaynaklı bir çözücüyle (OpenDMR / mbelib-neo) çalar; ses telsize göre biraz daha metaliktir. Cihaz yalnızca dinler.
-- **APRS istasyon listesi ve kurulan uydu uyarıları cihaz kapanınca silinir.** APRS mesajları (son 35), MESH mesajları (son 40) ve görüşme defteri saklanır.
+- **APRS istasyon listesi, hava istasyonu grafikleri ve kurulan uydu uyarıları cihaz kapanınca silinir.** APRS mesajları (son 35), MESH mesajları (son 40) ve görüşme defteri saklanır.
 - **Cihaz bir uydunun o an açık olup olmadığını bilmez;** yalnızca gökyüzündeki yerini hesaplar. Bazı uydular programla ya da yalnızca güneş ışığında çalışır.
 - **Uydu listesi sabittir** (sekiz uydu); frekanslar koda yazılıdır.
 - **Mesaj metni** en çok 64 karakter ve yalnızca ASCII'dir.
@@ -216,7 +239,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 ## Nasıl sınandı
 
-Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Uydu yörünge hesabı `sgp4` ve `skyfield` kütüphaneleriyle karşılaştırıldı. Tüm özellikler ESP32S3 EV Board v1.5 kartta kullanılarak doğrulandı. 
+Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Uydu yörünge hesabı `sgp4` ve `skyfield` kütüphaneleriyle karşılaştırıldı. Tüm özellikler ESP32S3 EV Board v1.5 kartta kullanılarak doğrulandı; 5.10 ve 5.11 ile gelen özellikler (VHF/UHF açılışları, squawk alarmı, DTMF, meydan hava raporu) henüz kartta denenmedi.
 
 ## Yapılması planlananlar
 
@@ -227,7 +250,7 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
 - Uydu geçiş hesabının hızlandırılması.
 
 **Ek donanım**
-- **GPS (NEO-6M / NEO-7M):** konumun ve saatin GPS'ten alınması, hareket halinde APRS ve MESH konumu, lokator ve hız göstergesi.
+- **GPS (NEO-6M / NEO-7M / NEO-M8N):** temel destek 5.7'de geldi (konum, lokator, hız, saat; USE AS MY LOCATION). Kalanlar: konumun kendiliğinden izlenmesi, hareket halinde APRS ve MESH konumu, saatin GPS'ten alınması, pusula.
 - **433 MHz LoRa (Ra-01):** internet olmadan LoRa-APRS (433.775 MHz) ve Meshtastic 433 MHz.
 - **Heltec V3 (868 MHz):** Meshtastic 868 MHz ağına köprü; 433 ve 868'in birlikte çalıştığı bir yapı.
 - **Sensörler (BMP280, DHT22):** sıcaklık, basınç ve nem; APRS hava durumu olarak yayın.
@@ -243,6 +266,9 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
 - CelesTrak (T.S. Kelso) ve AMSAT; SGP4 için Vallado ve arkadaşlarının yayımladığı yöntem
 - APRS-IS sunucu işletmecileri
 - BrandMeister ekibi; `callrec` ve `pyspot_rx` projeleri (Open Terminal protokolü bunlardan öğrenildi)
+- [OpenDMR](https://github.com/MW0MWZ/OpenDMR) (MW0MWZ), mbelib ve OP25 geliştiricileri: DMR ses çözücüsü
+- [APRS-Agent](https://aprsagent.com) (TA3HX): VHF/UHF yayılım açılışı verisi ve kullanım izni
+- POTA, NOAA SWPC ve NOAA Aviation Weather Center: açık veri servisleri
 
 ## Lisans
 

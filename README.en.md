@@ -25,7 +25,7 @@ A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](http
   <tr>
     <td align="center"><img src="docs/img/dmr-monitor.png" width="250" alt="DMR monitor"><br>DMR monitor</td>
     <td align="center"><img src="docs/img/aprs-beacon.png" width="250" alt="Beacon settings"><br>Beacon settings</td>
-    <td align="center"><img src="docs/img/home.png" width="250" alt="Home screen"><br>Home screen</td>
+    <td align="center"><img src="docs/img/manual/home.png" width="250" alt="Home screen"><br>Home screen</td>
   </tr>
   <tr>
     <td align="center"><img src="docs/img/radar-settings.png" width="250" alt="Radar settings"><br>Radar settings</td>
@@ -47,9 +47,24 @@ A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](http
     <td align="center"><img src="docs/img/ham-repeater-detail.png" width="250" alt="Repeater details"><br>Repeater details</td>
     <td align="center"><img src="docs/img/ham-repeater-map.png" width="250" alt="Repeater map"><br>Repeater map</td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/img/manual/ham-menu.png" width="250" alt="HAM RADIO menu"><br>HAM RADIO</td>
+    <td align="center"><img src="docs/img/manual/pota-list.png" width="250" alt="POTA spots"><br>POTA spots</td>
+    <td align="center"><img src="docs/img/manual/log-list.png" width="250" alt="Logbook"><br>Logbook</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/manual/ham-openings.png" width="250" alt="VHF/UHF openings"><br>VHF/UHF openings</td>
+    <td align="center"><img src="docs/img/manual/radar-metar.png" width="250" alt="Airport weather"><br>Airport weather</td>
+    <td align="center"><img src="docs/img/manual/ham-cw-decoder.png" width="250" alt="Morse decoder"><br>Morse decoder</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/manual/ham-dtmf.png" width="250" alt="DTMF"><br>DTMF</td>
+    <td align="center"><img src="docs/img/manual/gps-fix.png" width="250" alt="GPS"><br>GPS</td>
+    <td align="center"><img src="docs/img/manual/aprs-map.png" width="250" alt="APRS map (on the board)"><br>APRS map (taken on the board)</td>
+  </tr>
 </table>
 
-These images come from the host simulation: the same drawing code as on the device, run with sample data. The callsigns, messages and satellite pass times shown are test data. There is no image of the APRS map screen here, because the simulation does not use real map tiles.
+Apart from the APRS map, these images come from the host simulation: the same drawing code as on the device, run with sample data. The callsigns, messages and satellite pass times shown are test data. The APRS map was photographed on the board's screen (the simulation does not download real map tiles).
 
 ## What it does
 
@@ -57,6 +72,8 @@ These images come from the host simulation: the same drawing code as on the devi
 - Shows aircraft around a location of your choice on a radar screen with a rotating sweep.
 - Merges data from two volunteer ADS-B networks (adsb.fi and adsb.lol).
 - Tap an aircraft for details: type, registration, altitude, speed, track, squawk, wind and route.
+- Sound and LED alarm for aircraft squawking 7500 / 7600 / 7700.
+- Airport weather: decoded METAR / TAF with flight category (NOAA Aviation Weather Center).
 - Trails, smooth motion between updates, and aircraft that drop out of the data are kept for 90 seconds at an estimated position.
 - Aircraft list sorted by distance.
 
@@ -71,7 +88,7 @@ These images come from the host simulation: the same drawing code as on the devi
 
 **DMR monitor**
 - Shows who is talking right now, and who talked recently, on the BrandMeister talkgroups you choose.
-- No audio (see "Known limits").
+- You can listen to the calls (LISTEN; needs your DMR ID and hotspot password, the voice is decoded on the device).
 
 **Satellites**
 - Passes of eight amateur satellites (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) over your location for the next 48 hours, in one list ordered by time.
@@ -93,10 +110,11 @@ These images come from the host simulation: the same drawing code as on the devi
 - NCDXF/IARU beacons: which one is on the air on which band right now, with distance and bearing.
 - Turkey VHF and UHF band plan: segments, repeater and simplex channels, calling frequencies.
 - Repeaters in Turkey: nearest-first list, band and mode filters, province map, frequency / shift / tone details. The list is downloaded from `Code/repeaters.csv` in this repository; you can also add your own repeaters on the device.
-- Propagation indicators: solar flux, Kp, solar wind (NOAA SWPC).
-- Tools: distance and bearing to a locator, antenna and RF calculator, phonetic alphabet, Q codes, RST, prefix-to-country lookup; Morse trainer, encoder (speaker) and decoder (on-board microphone).
+- Propagation indicators: solar flux, Kp, solar wind (NOAA SWPC); VHF/UHF openings with an alert (APRS-Agent by TA3HX).
+- Tools: distance and bearing to a locator, antenna and RF calculator, phonetic alphabet, Q codes, RST, prefix-to-country lookup; Morse trainer, encoder (speaker) and decoder (on-board microphone); DTMF keypad and decoder.
 - POTA spots: who is on the air from a park right now; filter, distance, and one tap to log the contact.
 - Logbook: up to 500 contacts (QSOs); downloaded as an ADIF file from the web panel.
+- Emergency frequencies (EMERGENCY): disaster and health radio frequencies from the Turkish Ministry of Health table (a listening reference).
 
 **General**
 - Starts on a tiled HOME screen: five modes, HAM RADIO, the station clock, GPS and the common settings.
@@ -104,7 +122,7 @@ These images come from the host simulation: the same drawing code as on the devi
 - WiFi: three networks are stored with their passwords and the one in range is joined automatically; per-network location and data saver options.
 - Web panel: for typing long texts from a phone or computer, backing up the settings and downloading the logbook; opened with the PIN on the screen, never shows passwords.
 - Automatic screen-off, and status and message indication with the on-board RGB LED.
-- Sound settings: volume, separate message tones for APRS and MESH, key click, quiet hours.
+- Sound settings: volume, separate message tones for APRS and MESH, satellite and emergency alarms, key click, quiet hours.
 - GPS: position, locator and time from a GPS module wired to the board (header J5, IO19).
 - Settings are stored on the device; HOME > SETTINGS > FACTORY RESET erases them all.
 
@@ -115,7 +133,8 @@ These images come from the host simulation: the same drawing code as on the devi
 | ESP32-S3-LCD-EV-Board, main board v1.4 or v1.5 | Required |
 | SUB2 display board (480×480, touch) | All features |
 | SUB3 display board (800×480) | Radar screen only; no touch features, not tested on hardware |
-| Speaker | Optional; only used for the satellite pass alarm |
+| Speaker (on the board's speaker output) | Optional; DMR audio, alert and message sounds, Morse and DTMF |
+| GPS module (NEO-6M / NEO-7M / NEO-M8N) | Optional; header J5, the module's TX to IO19 |
 
 Board revision and display type are detected at start-up.
 
@@ -169,11 +188,11 @@ Connect the board through its UART port and upload. On first start the screen li
 | Back to the mode's main screen | Short press on BOOT |
 | Touch test | Hold BOOT for 1.5 seconds |
 
-**Radar:** tap an aircraft for details, tap an empty spot for the list. Range, label persistence, trails and motion are under MENU > RADAR SETTINGS.
+**Radar:** tap an aircraft for details, tap an empty spot for the list. Range, label persistence, trails and motion are under MENU > RADAR SETTINGS; the airport weather report is under MENU > AIRPORT WEATHER.
 
 **APRS:** enter your callsign under HOME > SETTINGS > CALLSIGN; the device then connects to APRS-IS. Stations appear as they transmit, so the map starts empty. `-` and `+` change the zoom. At the bottom right, LIST opens the station list and the envelope opens the messages. The beacon is under MENU > APRS SETTINGS > BEACON.
 
-**DMR:** use GROUPS to choose what to follow: talkgroups starting with 286 (Turkey) and up to five talkgroup numbers.
+**DMR:** use GROUPS to choose what to follow: talkgroups starting with 286 (Turkey) and up to five talkgroup numbers. To listen, enter your DMR ID and BrandMeister hotspot password under GROUPS > ACCOUNT and tap LISTEN.
 
 **Satellites:** tap a row in the list for that satellite's page, then tap one of its passes for the pass page. Passes shown in yellow are high ones (above 40°). ALARM on the pass page arms an audible alarm for that pass. Which satellites to follow, the lowest pass to show and the alarm lead time are under MENU > SATELLITE SETTINGS.
 
@@ -188,13 +207,17 @@ This project uses data from the services below. Each has its own terms; followin
 | [adsbdb.com](https://www.adsbdb.com) | Routes and aircraft types | Volunteer-maintained database; not always correct |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Map tiles | © OpenStreetMap contributors. Tiles are downloaded once and cached on the device |
 | APRS-IS | APRS stations and messages | For licensed amateurs |
-| BrandMeister | DMR activity | Undocumented interface; this mode stops working if it changes |
+| BrandMeister | DMR activity and voice (Open Terminal) | Undocumented interface; this mode stops working if it changes |
 | [CelesTrak](https://celestrak.org) | Satellite orbit data | The same data must not be requested often; the device asks every 12 hours and waits 6 hours after an error |
 | [TA3UFS band plan](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) | Turkey VHF/UHF band plan | v2024.02.28, GPLv3; only the frequency information is typed into the code. The regulations in force are what counts |
 | [Natural Earth](https://www.naturalearthdata.com) | Land outlines of the world map, province borders of Turkey | Public domain |
 | [NOAA SWPC](https://www.swpc.noaa.gov) | Solar flux, Kp, solar wind | Public data; the file format changed in March 2026, the device reads both |
 | Repeater list (`Code/repeaters.csv`) | Repeaters in Turkey | Compiled from the Telsizcilik.com, TA73, Amatör Telsizcilik, AKRAD and TRAC pages; volunteer-maintained information, not verified on the air |
 | [AMSAT](https://www.amsat.org/fm-satellite-frequency-summary/) | Satellite frequencies | Typed into the code (November 2026); frequencies and operating schedules change |
+| [POTA](https://pota.app) | Stations on the air from parks | Every 3 minutes (10 with data saver), only while the page is open |
+| [APRS-Agent](https://aprsagent.com) (TA3HX) | VHF/UHF propagation openings | Used with TA3HX's permission; every 30 minutes |
+| [NOAA Aviation Weather Center](https://aviationweather.gov) | METAR / TAF | Public data; every 10 minutes while the page is open. Not for flight planning |
+| Turkish Ministry of Health frequency table | Emergency frequencies page | Values copied as given; a listening reference only |
 
 ## Security and privacy
 
@@ -208,7 +231,7 @@ This project uses data from the services below. Each has its own terms; followin
 - **Coverage depends on volunteer receivers.** An aircraft or station visible on commercial services may not appear here.
 - **Route information can be wrong.** Records that contradict the aircraft's position and heading are hidden, but a wrong record that looks plausible can still be shown.
 - **DMR audio is decoded in software.** LISTEN plays the AMBE+2 voice from BrandMeister with an open-source decoder on the device (OpenDMR / mbelib-neo); it sounds a little more metallic than a radio. The device only listens.
-- **The APRS station list and armed satellite alarms are lost at power-off.** APRS messages (the last 35), MESH messages (the last 40) and the logbook are kept.
+- **The APRS station list, weather station graphs and armed satellite alarms are lost at power-off.** APRS messages (the last 35), MESH messages (the last 40) and the logbook are kept.
 - **The device does not know whether a satellite is switched on;** it only computes where it is in the sky. Some satellites work on a schedule or only in sunlight.
 - **The satellite list is fixed** (eight satellites); frequencies are written into the code.
 - **Message text** is limited to 64 characters, ASCII only.
@@ -216,7 +239,7 @@ This project uses data from the services below. Each has its own terms; followin
 
 ## How it was tested
 
-The code was tested with scripted scenarios in a host simulation that stands in for the board's hardware and the network services, and compiled with the ESP32-S3 toolchain. The APRS packet parser was compared with the open-source `aprslib` library. The satellite orbit code was compared with the `sgp4` and `skyfield` libraries. The radar, APRS and DMR monitor features were confirmed in use on a v1.5 board with the SUB2 display. The satellite mode and the HOME / settings layout introduced in 3.0 were also run on the board (pass times were not compared with another source). The HAM RADIO pages were also run on the board. The MESH mode added in 4.0 has so far been tested in the simulation only, not against the real server. The SUB3 display was not tested on hardware.
+The code was tested with scripted scenarios in a host simulation that stands in for the board's hardware and the network services, and compiled with the ESP32-S3 toolchain. The APRS packet parser was compared with the open-source `aprslib` library. The satellite orbit code was compared with the `sgp4` and `skyfield` libraries. All features were confirmed in use on an ESP32-S3 EV Board v1.5; the features added in 5.10 and 5.11 (VHF/UHF openings, squawk alarm, DTMF, airport weather) have not been tried on the board yet.
 
 ## Planned
 
@@ -227,11 +250,12 @@ Software comes first; extra hardware is left for last. The order may change; thi
 - Faster satellite pass calculation.
 
 **Extra hardware**
-- **GPS (NEO-6M / NEO-7M):** position and time from GPS, mobile APRS and MESH position, locator and speed display.
+- **GPS (NEO-6M / NEO-7M / NEO-M8N):** basic support arrived in 5.7 (position, locator, speed, time; USE AS MY LOCATION). Still to come: following the position automatically, mobile APRS and MESH position, time from GPS, compass.
 - **433 MHz LoRa (Ra-01):** LoRa-APRS (433.775 MHz) and Meshtastic 433 MHz without internet.
 - **Heltec V3 (868 MHz):** bridge to the Meshtastic 868 MHz network; a setup where 433 and 868 work together.
 - **Sensors (BMP280, DHT22):** temperature, pressure and humidity; sent as APRS weather.
 - **Battery and INA219:** portable use, battery voltage and consumption display.
+- **SA868S and SA818:** UHF and VHF modules for analogue radio contacts through the device.
 - First step: finding free pins from the board schematic; an I/O expander or a companion ESP32 if pins run short.
 
 ## Acknowledgements
@@ -242,6 +266,9 @@ Software comes first; extra hardware is left for last. The order may change; thi
 - CelesTrak (T.S. Kelso) and AMSAT; the SGP4 method as published by Vallado et al.
 - APRS-IS server operators
 - The BrandMeister team; the `callrec` and `pyspot_rx` projects (the Open Terminal protocol was learned from them)
+- [OpenDMR](https://github.com/MW0MWZ/OpenDMR) (MW0MWZ) and the mbelib and OP25 developers: the DMR voice decoder
+- [APRS-Agent](https://aprsagent.com) (TA3HX): VHF/UHF propagation opening data and permission to use it
+- POTA, NOAA SWPC and NOAA Aviation Weather Center: open data services
 
 ## License
 

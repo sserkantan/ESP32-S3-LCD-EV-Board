@@ -893,6 +893,15 @@ const int MAX_PLANES = 120;     // Kalabalık bölgede en yakın 120 uçak tutul
 AircraftPoint* planes = nullptr;
 int  planeCount = 0;
 bool apiOk  = false;
+
+// Acil durum kodu (7500 kaçırılma, 7600 telsiz arızası, 7700 genel) ya da "emergency" alanı dolu uçak
+static bool squawkEmergency(const char* squawk, const char* emergency) {
+  return (emergency[0] && strcmp(emergency, "none") != 0) ||
+         strcmp(squawk, "7500") == 0 || strcmp(squawk, "7600") == 0 || strcmp(squawk, "7700") == 0;
+}
+static bool     acEmgActive = false;                    // radarda acil durum uçağı alarmı (APRS alarmıyla aynı ayar)
+static uint32_t acEmgStartMs = 0;
+static char     acEmgHex[7] = "", acEmgText[16] = "";   // ör. "7700 THY123"
 bool wifiOk = false;
 static bool wifiSetupActive = false;     // kurulum ekranlarındayken veri çekilmez
 static bool wifiMetered = false;         // bağlı ağ "DATA SAVER" işaretli: karo indirme ve DMR durur, radar seyrek yenilenir
@@ -3060,6 +3069,224 @@ static void potaRun() {
   potaReady = true;
 }
 
+// ---------- VHF/UHF yayılım açılışları: veri (APRS-Agent, TA3HX'in izniyle) ----------
+// APRS-Agent, APRS-IS'te bir igate'in bir istasyonu kendi geçmişine göre olağandışı uzaktan doğrudan
+// duyduğu yolları "açılış" olarak yayınlar (Atom akışı, bölge karesine göre). Akış 30 dakikada bir
+// okunur: yalnızca sayfa açıkken ya da açılış uyarısı açıksa. Ev konumunun karesi ve bir kare sınırına
+// yakınsa komşu kare okunur (en çok iki istek).
+#define OPEN_URL_FMT "https://map.aprsagent.com/feed/prop.atom?grid=%.2s"
+const int      OPEN_EVT_MAX = 12, OPEN_NPATH = 4;
+const uint32_t OPEN_REFRESH_S = 30UL * 60UL, OPEN_RETRY_S = 5UL * 60UL, OPEN_MANUAL_S = 120UL, OPEN_RECENT_S = 3UL * 3600UL;
+struct OpenPath { char from[10], to[10]; uint16_t km; };
+struct OpenEvt {
+  uint32_t unix, id;
+  uint16_t maxKm, distKm;       // en uzun yol; olayın karesinin ortası ile ev arası
+  uint8_t  nPaths;
+  char     sq[5], kind[16];     // ör. "KM55", "tropo/medium" (akıştaki otomatik yorumdan)
+  OpenPath p[OPEN_NPATH];
+};
+static OpenEvt* openEvts = nullptr;                     // PSRAM: gösterilen liste (en yeni başta)
+static OpenEvt* openPend = nullptr;                     // PSRAM: indirme görevinin yazdığı liste
+static int      openCount = 0, openPendCount = 0, openHttp = 0, openPendHttp = 0;
+static uint32_t openFetchedUnix = 0, openTriedUnix = 0;
+static char     openGrids[6] = "";                      // okunan kareler, ör. "KN KM"
+static char     openPendGrids[6] = "";
+static volatile bool openJob = false, openBusy = false, openReady = false;
+
+// "<tag>...</tag>" arasını out'a yazar (yoksa false)
+static bool openTag(const char* b, const char* e, const char* tag, char* out, size_t cap) {
+  char t1[16], t2[16];
+  snprintf(t1, sizeof(t1), "<%s>", tag);
+  snprintf(t2, sizeof(t2), "</%s>", tag);
+  const char* p = strstr(b, t1);
+  if (p == nullptr || p >= e) return false;
+  p += strlen(t1);
+  const char* q = strstr(p, t2);
+  if (q == nullptr || q > e) return false;
+  size_t n = (size_t)(q - p);
+  if (n >= cap) n = cap - 1;
+  memcpy(out, p, n);
+  out[n] = 0;
+  return true;
+}
+
+// Bir yol parçası: "YM4SRC → 5B4CY-1 292 km" (ok işareti ne olursa olsun: ilk sözcük, sondan üçüncü, sondan ikinci)
+static bool openParsePath(const char* seg, char* from, char* to, uint16_t& kmOut) {      // (from, to: 10 bayt)
+  char w[8][24];
+  int n = 0;
+  const char* s = seg;
+  while (*s && n < 8) {
+    while (*s == ' ') s++;
+    if (!*s) break;
+    int k = 0;
+    while (*s && *s != ' ') { if (k < 23) w[n][k++] = *s; s++; }
+    w[n][k] = 0;
+    n++;
+  }
+  if (n < 4 || strcasecmp(w[n - 1], "km") != 0) return false;
+  const long km = atol(w[n - 2]);
+  if (km <= 0 || km > 5000) return false;
+  potaText(w[0], from, 10);
+  potaText(w[n - 3], to, 10);
+  if (!from[0] || !to[0]) return false;
+  kmOut = (uint16_t)km;
+  return true;
+}
+
+// Atom akışındaki kayıtları openPend[]'e ekler (aynı kimlik bir kez); en yeni başta kalır
+static void openParse(const char* buf, size_t len) {
+  OpenEvt* out = openPend;
+  int& count = openPendCount;
+  const char* end = buf + len;
+  const char* p = buf;
+  static char sum[640];                                 // (görev yığınını şişirmemek için)
+  while (count < OPEN_EVT_MAX) {
+    const char* b = strstr(p, "<entry>");
+    if (b == nullptr || b >= end) break;
+    const char* e = strstr(b, "</entry>");
+    if (e == nullptr || e > end) break;
+    p = e + 8;
+    OpenEvt ev;
+    memset(&ev, 0, sizeof(ev));
+    char tmp[96];
+    if (openTag(b, e, "id", tmp, sizeof(tmp))) { const char* sl = strrchr(tmp, '/'); ev.id = (uint32_t)strtoul(sl ? sl + 1 : tmp, nullptr, 10); }
+    if (openTag(b, e, "updated", tmp, sizeof(tmp))) ev.unix = (uint32_t)satParseEpoch(tmp);
+    const char* q = strstr(b, "?q=");
+    if (q != nullptr && q < e) { int k = 0; q += 3; while (k < 4 && isalnum((unsigned char)q[k])) { ev.sq[k] = (char)toupper((unsigned char)q[k]); k++; } ev.sq[k] = 0; }
+    if (ev.id == 0 || ev.unix == 0 || !openTag(b, e, "summary", sum, sizeof(sum))) continue;
+    char* ai = strstr(sum, "AI reading");
+    if (ai != nullptr) {
+      const char* lb = strchr(ai, '['), *rb = lb ? strchr(lb, ']') : nullptr;
+      if (lb && rb && rb - lb - 1 < (int)sizeof(ev.kind)) { memcpy(ev.kind, lb + 1, rb - lb - 1); ev.kind[rb - lb - 1] = 0; }
+      *ai = 0;
+    }
+    {                                                   // XML varlıkları (&#8594; gibi) tek karaktere: içlerindeki ";" yolları bölmesin
+      char* w = sum;
+      for (char* r = sum; *r; ) {
+        if (*r == '&') { char* sc = strchr(r, ';'); if (sc && sc - r <= 8) { *w++ = '>'; r = sc + 1; continue; } }
+        *w++ = *r++;
+      }
+      *w = 0;
+    }
+    char* seg = sum;                                    // yollar: ";" ile ayrılmış, sonda "." olabilir
+    while (seg && *seg && ev.nPaths < OPEN_NPATH) {
+      char* sc = strchr(seg, ';');
+      if (sc) *sc = 0;
+      size_t n = strlen(seg);
+      while (n > 0 && (seg[n - 1] == ' ' || seg[n - 1] == '.')) seg[--n] = 0;
+      if (openParsePath(seg, ev.p[ev.nPaths].from, ev.p[ev.nPaths].to, ev.p[ev.nPaths].km)) {
+        if (ev.p[ev.nPaths].km > ev.maxKm) ev.maxKm = ev.p[ev.nPaths].km;
+        ev.nPaths++;
+      }
+      seg = sc ? sc + 1 : nullptr;
+    }
+    if (ev.nPaths == 0) continue;
+    bool dup = false;
+    for (int i = 0; i < count; i++) if (out[i].id == ev.id) dup = true;
+    if (dup) continue;
+    int k = count++;
+    while (k > 0 && out[k - 1].unix < ev.unix) { out[k] = out[k - 1]; k--; }
+    out[k] = ev;
+  }
+}
+
+static void maidenhead(double latDeg, double lonDeg, char* out);      // aşağıda tanımlı
+// Okunacak kareler: evin karesi; enlem/boylam sınırına yakınsa (2° / 4°) en yakın komşu kare
+static void openGridsFor(double lat, double lon, char* out, size_t cap) {
+  char g[8];
+  maidenhead(lat, lon, g);
+  const double la = fmod(lat + 90.0, 10.0), lo = fmod(lon + 180.0, 20.0);
+  char n1 = 0, n2 = 0;
+  if (la < 2.0 && g[1] > 'A')      { n1 = g[0]; n2 = (char)(g[1] - 1); }
+  else if (la > 8.0 && g[1] < 'R') { n1 = g[0]; n2 = (char)(g[1] + 1); }
+  else if (lo < 4.0 && g[0] > 'A') { n1 = (char)(g[0] - 1); n2 = g[1]; }
+  else if (lo > 16.0 && g[0] < 'R'){ n1 = (char)(g[0] + 1); n2 = g[1]; }
+  if (n1) snprintf(out, cap, "%c%c %c%c", g[0], g[1], n1, n2); else snprintf(out, cap, "%c%c", g[0], g[1]);
+}
+
+// Arka plan görevinde: bir ya da iki akış
+static void openRun() {
+  openPendCount = 0;
+  openPendHttp = 0;
+  if (WiFi.status() != WL_CONNECTED || tileBuf == nullptr || openPend == nullptr) { openPendHttp = -1; openReady = true; return; }
+  int got = 0;
+  for (int gi = 0; gi < 2; gi++) {
+    const char* g = openPendGrids + gi * 3;
+    if (strlen(openPendGrids) < (size_t)(gi * 3 + 2)) break;
+    char url[96];
+    snprintf(url, sizeof(url), OPEN_URL_FMT, g);
+    size_t len = 0;
+    const int code = satDownload(url, len);
+    if (code != HTTP_CODE_OK) { openPendHttp = code != 0 ? code : -1; continue; }
+    if (len >= TILE_BUF_SIZE) len = TILE_BUF_SIZE - 1;
+    tileBuf[len] = 0;
+    openParse((const char*)tileBuf, len);
+    got++;
+  }
+  if (got > 0) openPendHttp = 0;
+  Serial.printf("Yayilim acilislari (APRS-Agent, %s): %d olay, hata %d\n", openPendGrids, openPendCount, openPendHttp);
+  openReady = true;
+}
+
+// ---------- Meydan hava raporu (METAR / TAF): veri ----------
+// NOAA Aviation Weather Center'ın veri arayüzü (aviationweather.gov, ücretsiz; dakikada en çok 100 istek).
+// Ham metin istenir ve cihazda çözülür. Sayfa açıkken 10 dakikada bir, elle en çok dakikada bir.
+#define METAR_URL_FMT "https://aviationweather.gov/api/data/metar?ids=%s&format=raw"
+#define TAF_URL_FMT   "https://aviationweather.gov/api/data/taf?ids=%s&format=raw"
+const uint32_t METAR_REFRESH_S = 600UL, METAR_MANUAL_S = 60UL;
+static char     metarIcao[5] = "";                      // NVS "metar"
+static char     metarRaw[200] = "", tafRaw[700] = "";
+static char     metarPendRaw[200] = "", tafPendRaw[700] = "", metarPendIcao[5] = "";
+static int      metarHttp = 0, metarPendHttp = 0;
+static uint32_t metarFetchedUnix = 0, metarTriedUnix = 0;
+static char     metarFetchedIcao[5] = "";
+static volatile bool metarJob = false, metarBusy = false, metarReady = false;
+
+// Ham cevaptan ilk raporu alır: satır sonları boşluğa, baştaki "METAR"/"SPECI"/"TAF" atılmaz (TAF'ta kalır)
+static void metarClean(const char* in, size_t len, char* out, size_t cap, bool firstLineOnly) {
+  size_t o = 0;
+  bool space = true;
+  for (size_t i = 0; i < len && o + 1 < cap; i++) {
+    char c = in[i];
+    if (c == '\r') continue;
+    if (c == '\n') { if (firstLineOnly && o > 0) break; c = ' '; }
+    if (c == '\t') c = ' ';
+    if ((unsigned char)c < 32 || (unsigned char)c > 126) continue;
+    if (c == ' ') { if (space) continue; space = true; } else space = false;
+    out[o++] = c;
+  }
+  while (o > 0 && out[o - 1] == ' ') o--;
+  out[o] = 0;
+}
+
+// Arka plan görevinde: METAR ve TAF (iki istek)
+static void metarRun() {
+  metarPendRaw[0] = tafPendRaw[0] = 0;
+  metarPendHttp = 0;
+  if (WiFi.status() != WL_CONNECTED || tileBuf == nullptr) { metarPendHttp = -1; metarReady = true; return; }
+  char url[112];
+  size_t len = 0;
+  snprintf(url, sizeof(url), METAR_URL_FMT, metarPendIcao);
+  int code = satDownload(url, len);
+  if (code == HTTP_CODE_OK) {
+    if (len >= TILE_BUF_SIZE) len = TILE_BUF_SIZE - 1;
+    metarClean((const char*)tileBuf, len, metarPendRaw, sizeof(metarPendRaw), true);
+    if (!strncmp(metarPendRaw, "METAR ", 6) || !strncmp(metarPendRaw, "SPECI ", 6)) memmove(metarPendRaw, metarPendRaw + 6, strlen(metarPendRaw + 6) + 1);
+    snprintf(url, sizeof(url), TAF_URL_FMT, metarPendIcao);
+    len = 0;
+    if (satDownload(url, len) == HTTP_CODE_OK) {
+      if (len >= TILE_BUF_SIZE) len = TILE_BUF_SIZE - 1;
+      metarClean((const char*)tileBuf, len, tafPendRaw, sizeof(tafPendRaw), false);
+    }
+  } else if (code == 204 || code == -3) {
+    // (bilinmeyen ya da rapor vermeyen meydan: boş cevap; hata değil, "rapor yok")
+  } else {
+    metarPendHttp = code != 0 ? code : -1;
+  }
+  Serial.printf("METAR %s: %s | TAF %u karakter | hata %d\n", metarPendIcao, metarPendRaw[0] ? metarPendRaw : "(rapor yok)", (unsigned)strlen(tafPendRaw), metarPendHttp);
+  metarReady = true;
+}
+
 // ---------- Röleler: liste verisi ----------
 // Liste, projenin GitHub deposundaki CSV dosyasından indirilir, cihazda (FFat) saklanır ve
 // haftada bir yenilenir. Sütunlar başlık satırındaki adlarıyla bulunur; sıra değişebilir.
@@ -3264,6 +3491,14 @@ static void fetchTask(void*) {
       potaJob = false;
       potaRun();
     }
+    if (metarJob && !rptReady) {
+      metarJob = false;
+      metarRun();
+    }
+    if (openJob && !rptReady) {                 // (röle listesi ortak tamponda okunmayı bekliyorsa sonra)
+      openJob = false;
+      openRun();
+    }
     if (meshJob) {
       meshJob = false;
       meshConnect();
@@ -3467,6 +3702,7 @@ static void carryTrails() {
 }
 
 // Arka planda hazırlanan veriyi ekrana çizilen diziye aktarır
+static void acEmgCheck();                               // aşağıda tanımlı (ses ve LED yardımcılarından sonra)
 static bool applyPendingData() {
   static int failCount = 0;
   if (!pendingReady) return false;
@@ -3524,6 +3760,7 @@ static bool applyPendingData() {
   pendingReady = false;
   xSemaphoreGive(dataMutex);
   findTrackedPlane();
+  acEmgCheck();                                         // acil durum kodu yayınlayan uçak
   return true;
 }
 
@@ -3575,7 +3812,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_MODE, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -3893,7 +4130,8 @@ static void drawTargets() {
     if (state == T_HIDDEN) continue;
 
     const AircraftPoint& p = planes[i];
-    const int col = altitudeColorIndex(p.altitudeFt);
+    const bool emg = squawkEmergency(p.squawk, p.emergency);
+    const int col = emg ? C_RED : altitudeColorIndex(p.altitudeFt);
     const int x = liveX[i], y = liveY[i];
 
     int size = 4;
@@ -3922,10 +4160,16 @@ static void drawTargets() {
                                  y + (int)lroundf(sinf(tr) * 13 * Y_CORR), col);
     }
 
+    if (emg && state != T_LABELED) {                    // acil durum: kod her zaman yazılır
+      radarCanvas.setTextDatum(top_left);
+      radarCanvas.setTextSize(1);
+      radarCanvas.setTextColor(C_RED, C_BLACK);
+      radarCanvas.drawString(p.squawk[0] ? p.squawk : "SOS", x + 9, y - 12);
+    }
     if (state == T_LABELED) {
       radarCanvas.setTextDatum(top_left);
       radarCanvas.setTextSize(1);
-      radarCanvas.setTextColor(C_WHITE, C_BLACK);
+      radarCanvas.setTextColor(emg ? C_RED : C_WHITE, C_BLACK);
       radarCanvas.drawString(p.flight[0] ? p.flight : "UNKNOWN", x + 9, y - 12);
       if (!splitScreen && p.altitudeFt >= 0) {          // liste görünmüyorsa irtifa da
         if (p.onGround) snprintf(buf, sizeof(buf), "GND");
@@ -3976,7 +4220,10 @@ static void drawStatus() {                              // sol üst köşe
     else                       snprintf(buf, sizeof(buf), "NET ERR");
     radarCanvas.drawString(buf, 12, 32);                // hatanın nedeni
   }
-  if (statusFetching) {
+  if (acEmgActive) {                                    // acil durum uçağı (UPDATING yerine)
+    radarCanvas.setTextColor(C_RED, C_BLACK);
+    radarCanvas.drawString(acEmgText, 12, 54);
+  } else if (statusFetching) {
     radarCanvas.setTextColor(C_DIM, C_BLACK);
     radarCanvas.drawString("UPDATING", 12, 54);
   }
@@ -4183,6 +4430,7 @@ static uint32_t statusSignature() {
   if (wifiOk)         s |= 2;
   if (haveResult)     s |= 4;
   if (statusFetching) s |= 8;
+  if (acEmgActive)    s |= 16;
   return s ^ ((uint32_t)apiError << 20) ^ (uint32_t)(uintptr_t)sourceName;
 }
 
@@ -4478,7 +4726,7 @@ static void drawListPage() {
 // ============================================================================
 // [6] DOKUNMATİK ARAYÜZ: menü, WiFi kurulumu, ekran klavyesi  (480x480 ekran)
 // ============================================================================
-#define FW_VERSION "5.9.2"
+#define FW_VERSION "5.11"
 
 // ---------- Çalışma modu ve harita ayarları ----------
 // Cihaz üç moddan birinde çalışır: uçak radarı, APRS haritası ya da DMR izleme.
@@ -4907,7 +5155,7 @@ static void uiCenterText(const char* text, int y, uint16_t color) {
 // ---------- Menü ----------
 const int MENU_X = 90, MENU_W = 300, MENU_H = 52, MENU_Y0 = 142, MENU_DY = 62;
 // Mod içi menü: HOME'a dönüş, o modun ayarları (varsa), APRS'te mesajlar, BACK
-enum { MI_HOME = 0, MI_SETTINGS, MI_MESSAGES, MI_BACK, MI_PACKETS };
+enum { MI_HOME = 0, MI_SETTINGS, MI_MESSAGES, MI_BACK, MI_PACKETS, MI_METAR };
 
 static int msgUnread();                   // okunmamış mesaj sayısı (aşağıda, APRS bölümünde tanımlı)
 
@@ -4946,6 +5194,7 @@ static int menuItems(int* ids) {
   ids[n++] = MI_SETTINGS;
   if (appMode == MODE_APRS) ids[n++] = MI_MESSAGES;
   if (appMode == MODE_MESH) ids[n++] = MI_PACKETS;
+  if (appMode == MODE_RADAR) ids[n++] = MI_METAR;
   ids[n++] = MI_BACK;
   return n;
 }
@@ -4963,6 +5212,7 @@ static void drawMenu() {
     else if (ids[i] == MI_SETTINGS) snprintf(label, sizeof(label), "%s SETTINGS", appMode == MODE_APRS ? "APRS" : appMode == MODE_DMR ? "DMR" : appMode == MODE_SAT ? "SATELLITE" : appMode == MODE_MESH ? "MESH" : "RADAR");
     else if (ids[i] == MI_BACK)     snprintf(label, sizeof(label), "BACK");
     else if (ids[i] == MI_PACKETS)  snprintf(label, sizeof(label), "PACKET LOG");
+    else if (ids[i] == MI_METAR)    snprintf(label, sizeof(label), "AIRPORT WEATHER");
     else if (msgUnread() > 0)       { snprintf(label, sizeof(label), "MESSAGES (%d NEW)", msgUnread()); active = true; }
     else                            snprintf(label, sizeof(label), "MESSAGES");
     uiButton(MENU_X, MENU_Y0 + i * MENU_DY, MENU_W, MENU_H, label, active);
@@ -5589,7 +5839,7 @@ static void screenWake() {
 
 static void sleepService(uint32_t now) {
   if (SLEEP_MIN[sleepIdx] == 0 || screen == SCR_SLEEP || splitScreen || wifiSetupActive) return;
-  if (screen == SCR_KEYBOARD || screen == SCR_TOUCH_TEST || screen == SCR_WEB || screen == SCR_HAM_CWRX) { lastActivityMs = now; return; }      // yazarken / test ederken kapanmaz
+  if (screen == SCR_KEYBOARD || screen == SCR_TOUCH_TEST || screen == SCR_WEB || screen == SCR_HAM_CWRX || screen == SCR_HAM_DTMF) { lastActivityMs = now; return; }      // yazarken / test ederken kapanmaz
   if (now - lastActivityMs >= (uint32_t)SLEEP_MIN[sleepIdx] * 60000UL) screenSleep();
 }
 
@@ -5617,7 +5867,7 @@ static void ledService(uint32_t now) {
   const uint8_t lv = LED_LEVEL[ledBright % 3];
   uint8_t r = 0, g = 0, b = 0;
   const int a = msgUnread(), m = (int)meshUnread;
-  if (emgActive) {                                      // acil durum: hızlı kırmızı (LED ayarlarından bağımsız)
+  if (emgActive || acEmgActive) {                       // acil durum: hızlı kırmızı (LED ayarlarından bağımsız)
     if (now % 400 < 200) r = lv < 24 ? 24 : lv;
   } else if (ledMsg && (a > 0 || m > 0)) {
     if (now % 1200 < 150) {
@@ -5720,7 +5970,7 @@ static void drawWifiList() {
 // 27 DEL, 28 harf/rakam geçişi, 29 boşluk, 30 CANCEL, 31 OK
 const int KB_KEYS = 32;
 enum { KEY_NONE = 0, KEY_SHIFT = -1, KEY_DEL = -2, KEY_MODE = -3, KEY_CANCEL = -4, KEY_OK = -5 };
-enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR, KB_LOG_CALL, KB_LOG_FREQ, KB_LOG_RSTS, KB_LOG_RSTR, KB_LOG_NOTE, KB_PREFIX, KB_MORSE_TEXT };   // klavyenin ne için açıldığı
+enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR, KB_LOG_CALL, KB_LOG_FREQ, KB_LOG_RSTS, KB_LOG_RSTR, KB_LOG_NOTE, KB_PREFIX, KB_MORSE_TEXT, KB_METAR };   // klavyenin ne için açıldığı
 
 // ---------- WIFI sayfası: kayıtlı ağlar ----------
 const int WN_ROW_Y0 = 128, WN_ROW_H = 64;
@@ -7847,8 +8097,61 @@ static void micSetGain() {
   for (uint8_t reg = 0x43; reg <= 0x46; reg++) micWrite(reg, (uint8_t)(MIC_GAIN_REG[micGainIdx] | 0x10));
 }
 
+// ---- DTMF çözücü (HAM TOOLS > DTMF sayfası açıkken mikrofon buraya gelir) ----
+// 25 ms'lik (400 örnek, 40 Hz çözünürlük) bölümlerde sekiz DTMF frekansı ölçülür. Bir satır ve bir sütun
+// tonu birlikte, sesin çoğunu oluşturuyor ve gruplarındaki diğer tonlardan belirgin güçlüyse o tuş;
+// aynı tuş iki bölüm (50 ms) üst üste görülünce bir kez yazılır, sessizlik gelince bir sonrakine hazırlanır.
+const int DTMF_N = 400;
+static const char DTMF_KEYS[4][4] = {{'1', '2', '3', 'A'}, {'4', '5', '6', 'B'}, {'7', '8', '9', 'C'}, {'*', '0', '#', 'D'}};
+static const int  DTMF_HZ[8] = {697, 770, 852, 941, 1209, 1336, 1477, 1633};
+static volatile bool     dtmfOn = false;
+static volatile char     dtmfRing[32];
+static volatile uint32_t dtmfHead = 0;
+static uint32_t          dtmfTail = 0;
+static volatile uint16_t dtmfLevel = 0;                 // son bölümdeki en güçlü satır tonunun genliği (gösterge)
+
+static void dtmfProcess(const int16_t* s, int n) {
+  static float coef[8], s1[8], s2[8], energy = 0, dc = 0;
+  static int count = 0, same = 0;
+  static char last = 0, sent = 0;
+  if (coef[0] == 0.0f) for (int k = 0; k < 8; k++) coef[k] = 2.0f * cosf(2.0f * (float)M_PI * DTMF_HZ[k] / 16000.0f);
+  for (int i = 0; i < n; i++) {
+    dc += ((float)s[i] - dc) * (1.0f / 256.0f);
+    const float x = (float)s[i] - dc;
+    energy += x * x;
+    for (int k = 0; k < 8; k++) { const float s0 = x + coef[k] * s1[k] - s2[k]; s2[k] = s1[k]; s1[k] = s0; }
+    if (++count < DTMF_N) continue;
+    float amp[8];
+    for (int k = 0; k < 8; k++) {
+      const float pw = s1[k] * s1[k] + s2[k] * s2[k] - coef[k] * s1[k] * s2[k];
+      amp[k] = 2.0f * sqrtf(pw < 0 ? 0 : pw) / DTMF_N;
+      s1[k] = s2[k] = 0;
+    }
+    int r = 0, c = 4;
+    for (int k = 1; k < 4; k++) if (amp[k] > amp[r]) r = k;
+    for (int k = 5; k < 8; k++) if (amp[k] > amp[c]) c = k;
+    bool ok = amp[r] > 120.0f && amp[c] > 120.0f;                                  // (çok kısık değil)
+    ok = ok && amp[r] < 4.0f * amp[c] && amp[c] < 4.0f * amp[r];                     // iki ton arası en çok 12 dB
+    for (int k = 0; k < 4 && ok; k++) if (k != r && amp[k] > 0.5f * amp[r]) ok = false;   // grubunda tek baskın ton
+    for (int k = 4; k < 8 && ok; k++) if (k != c && amp[k] > 0.5f * amp[c]) ok = false;
+    ok = ok && (amp[r] * amp[r] + amp[c] * amp[c]) * 0.5f > 0.5f * (energy / DTMF_N);  // iki ton sesin en az yarısı
+    const char key = ok ? DTMF_KEYS[r][c - 4] : 0;
+    dtmfLevel = (uint16_t)(amp[r] > 65000.0f ? 65000 : (int)amp[r]);
+    if (key != 0 && key == last) {
+      if (++same >= 2 && sent != key) { dtmfRing[dtmfHead & 31] = key; dtmfHead = dtmfHead + 1; sent = key; }
+    } else {
+      same = key != 0 ? 1 : 0;
+      if (key == 0) sent = 0;                           // (sessizlik: aynı tuş yeniden basılabilir)
+    }
+    last = key;
+    energy = 0;
+    count = 0;
+  }
+}
+
 // Örnekleri 4 ms'lik bölümlere ayırır; her bölüm için beş frekansta Goertzel, en güçlüsü alınır
 static void micProcess(const int16_t* s, int n) {
+  if (dtmfOn) { dtmfProcess(s, n); return; }
   static const float COEF[MIC_FREQS] = {1.9689f, 1.9447f, 1.9139f, 1.8764f, 1.8324f, 1.7820f, 1.7255f, 1.6629f, 1.5946f};      // 2 cos(2 pi f / 16000): 450 ... 1650 Hz, 150 Hz arayla
   static float s1[MIC_FREQS], s2[MIC_FREQS], energy = 0, dc = 0;
   static int count = 0;
@@ -8047,6 +8350,48 @@ static bool sndBegin() {
   return true;
 }
 
+// Radar verisi her yenilendiğinde: acil durum kodu yayınlayan uçak için alarm (aynı uçak 30 dakikada bir).
+// Ayar APRS acil durum alarmıyla ortaktır (SETTINGS > SOUND > EMERGENCY ALARM).
+static void acEmgCheck() {
+  static char     doneHex[8][7];
+  static uint32_t doneMs[8] = {0};
+  if (!emgAlarmOn) return;
+  const uint32_t now = millis();
+  for (int i = 0; i < planeCount; i++) {
+    const AircraftPoint& p = planes[i];
+    if (p.coasting || !squawkEmergency(p.squawk, p.emergency) || !p.hex[0]) continue;
+    int slot = -1, oldest = 0;
+    bool recent = false;
+    for (int k = 0; k < 8; k++) {
+      if (strcmp(doneHex[k], p.hex) == 0) { slot = k; recent = doneMs[k] != 0 && now - doneMs[k] < 1800000UL; }
+      if (doneMs[k] < doneMs[oldest]) oldest = k;
+    }
+    if (recent) continue;
+    if (slot < 0) slot = oldest;
+    snprintf(doneHex[slot], sizeof(doneHex[slot]), "%s", p.hex);
+    doneMs[slot] = now ? now : 1;
+    snprintf(acEmgHex, sizeof(acEmgHex), "%s", p.hex);
+    snprintf(acEmgText, sizeof(acEmgText), "%.4s %.8s", p.squawk[0] ? p.squawk : "SOS", p.flight[0] ? p.flight : p.hex);
+    acEmgActive = true;
+    acEmgStartMs = now ? now : 1;
+    Serial.printf("RADAR ACIL DURUM: %s (squawk %s, emergency \"%s\", %.0f km)\n", p.flight[0] ? p.flight : p.hex, p.squawk, p.emergency, p.distanceKm);
+    screenWake();
+    if (!emgInQuiet && sndQuietNow()) Serial.println("RADAR ACIL DURUM: sessiz saat, ses yok");
+    else if (sndBegin()) { for (int k = 0; k < 3; k++) { audioBeep(1500, 150); audioBeep(0, 80); } audioBeep(1000, 300); }     // (toplam 1 s: ses halkasına sığar)
+    return;                                             // (bir kerede bir uçak)
+  }
+}
+
+// Alarm, uçağın ayrıntı sayfası açılınca, uçak listeden çıkınca ya da 10 dakika sonra susar
+static void acEmgService(uint32_t now) {
+  if (!acEmgActive) return;
+  bool present = false;
+  for (int i = 0; i < planeCount; i++) if (strcmp(planes[i].hex, acEmgHex) == 0) present = true;
+  const bool seen = screen == SCR_DETAIL && strcmp(selPlane.hex, acEmgHex) == 0;
+  if (now - acEmgStartMs < 600000UL && present && !seen) return;
+  acEmgActive = false;
+}
+
 static void sndTone(int tone) {
   if (tone == 1)      { audioBeep(1319, 90); audioBeep(1760, 130); }
   else if (tone == 2) { audioBeep(988, 260); }
@@ -8121,7 +8466,7 @@ static void soundTap(int row) {
     case NSET_EMG:
       if (!emgAlarmOn)      { emgAlarmOn = true; emgInQuiet = false; }
       else if (!emgInQuiet) { emgInQuiet = true; }
-      else                  { emgAlarmOn = false; emgInQuiet = false; emgActive = false; }
+      else                  { emgAlarmOn = false; emgInQuiet = false; emgActive = false; acEmgActive = false; }
       break;
     case NSET_CLICK: sndClick = !sndClick; break;
     default:         sndQuiet = (uint8_t)((sndQuiet + 1) % 4); break;
@@ -10022,7 +10367,7 @@ static void greatCircle(double lat1, double lon1, double lat2, double lon2, doub
 // ----- Menü -----
 const int HAM_ITEMS = 8, HAM_TILES = 9;   // (saat HOME ekranındadır; bir kutu boş)
 const int HAM_COLS = 3, HAM_X0 = 13, HAM_W = 146, HAM_DX = 154, HAM_Y0 = 50, HAM_H = 108, HAM_DY = 114;
-const int TOOL_ITEMS = 7, TOOL_X = 60, TOOL_W = 360, TOOL_H = 44, TOOL_Y0 = 52, TOOL_DY = 50;
+const int TOOL_ITEMS = 8, TOOL_X = 60, TOOL_W = 360, TOOL_H = 40, TOOL_Y0 = 50, TOOL_DY = 44;
 static int hamTileX(int i) { return HAM_X0 + (i % HAM_COLS) * HAM_DX; }
 static int hamTileY(int i) { return HAM_Y0 + (i / HAM_COLS) * HAM_DY; }
 
@@ -10096,6 +10441,7 @@ static void drawHamIcon(int item, int cx, int cy, uint16_t c) {
   }
 }
 
+static bool openRecentNear();             // aşağıda tanımlı (yayılım açılışları)
 static void drawHam() {
   static const char* const NAMES[HAM_ITEMS] = {"BEACONS", "BAND PLAN", "REPEATERS", "PROPAGATION", "TOOLS", "LOGBOOK", "POTA", "EMERGENCY"};
   static const char* const HINT[HAM_ITEMS] = {"NCDXF / IARU beacons", "Turkey 2 m and 70 cm", "Turkey: list and map", "solar flux, K index", "calculators, Morse", "your contacts, ADIF", "parks on the air now", "disaster, health radio"};
@@ -10111,16 +10457,17 @@ static void drawHam() {
     lcd.setTextColor(greenBright, TFT_BLACK);
     lcd.drawString(NAMES[i], x + HAM_W / 2, y + 72);
     lcd.setTextSize(1);
-    lcd.setTextColor(green, TFT_BLACK);
-    lcd.drawString(HINT[i], x + HAM_W / 2, y + 94);
+    const bool openNow = i == 3 && openRecentNear();
+    lcd.setTextColor(openNow ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
+    lcd.drawString(openNow ? "VHF OPENING NOW" : HINT[i], x + HAM_W / 2, y + 94);
   }
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "HOME", false);
 }
 
 // ----- TOOLS: çevrimdışı hesaplayıcılar ve başvuru kartları -----
 static void drawHamTools() {
-  static const char* const NAMES[TOOL_ITEMS] = {"GRID & BEARING", "ANTENNA & RF CALCULATOR", "PHONETIC ALPHABET", "Q CODES", "RST REPORT", "PREFIX LOOKUP", "MORSE"};
-  static const char* const HINTS[TOOL_ITEMS] = {"distance and direction to a locator, short and long path", "antenna lengths, watts to dBm, SWR to return loss", "ITU / NATO spelling alphabet", "the common Q codes", "readability, strength, tone", "which country a callsign belongs to", "trainer, encoder (speaker) and decoder (microphone)"};
+  static const char* const NAMES[TOOL_ITEMS] = {"GRID & BEARING", "ANTENNA & RF CALCULATOR", "PHONETIC ALPHABET", "Q CODES", "RST REPORT", "PREFIX LOOKUP", "MORSE", "DTMF"};
+  static const char* const HINTS[TOOL_ITEMS] = {"distance and direction to a locator, short and long path", "antenna lengths, watts to dBm, SWR to return loss", "ITU / NATO spelling alphabet", "the common Q codes", "readability, strength, tone", "which country a callsign belongs to", "trainer, encoder (speaker) and decoder (microphone)", "tone keypad (speaker) and decoder (microphone)"};
   uiTitle("HAM TOOLS");
   for (int i = 0; i < TOOL_ITEMS; i++) {
     const int y = TOOL_Y0 + i * TOOL_DY;
@@ -10128,10 +10475,10 @@ static void drawHamTools() {
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(greenBright, TFT_BLACK);
-    lcd.drawString(NAMES[i], 240, y + 15);
+    lcd.drawString(NAMES[i], 240, y + 14);
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
-    lcd.drawString(HINTS[i], 240, y + 34);
+    lcd.drawString(HINTS[i], 240, y + 31);
   }
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
 }
@@ -11389,7 +11736,7 @@ static void drawHamCwRx() {
 
 // Ana döngüden: sayfa açıkken mikrofonu dinler ve ekranı tazeler; sayfadan çıkılınca dinleme durur
 static void cwService(uint32_t now) {
-  if (screen != SCR_HAM_CWRX) { micOn = false; return; }
+  if (screen != SCR_HAM_CWRX) { if (screen != SCR_HAM_DTMF) micOn = false; return; }
   if (!micReady) return;
   static bool rateSaid = false;
   if (!rateSaid && micStride != 0) { rateSaid = true; Serial.printf("Mikrofon: saniyede %lu ornek geliyor, %s\n", (unsigned long)micRate, micStride == 2 ? "iki kanal sirayla (biri alinir)" : "tek kanal"); }
@@ -11421,6 +11768,132 @@ static void cwTap(int x, int y) {
     morseStart();
     drawCwButtons();
   }
+}
+
+// ----- DTMF: tuş takımı (hoparlör) ve çözücü (mikrofon) -----
+const int DK_X0 = 44, DK_W = 92, DK_DX = 100, DK_Y0 = 156, DK_H = 54, DK_DY = 60;
+static char dtmfRx[33] = "", dtmfTx[33] = "";
+static uint32_t dtmfMeterMs = 0;
+
+static void dtmfAppend(char* buf, char c) {             // son 32 karakter tutulur
+  size_t n = strlen(buf);
+  if (n >= 32) { memmove(buf, buf + 1, n); n--; }
+  buf[n] = c;
+  buf[n + 1] = 0;
+}
+
+static void drawDtmfLines() {
+  lcd.fillRect(12, 50, 456, 78, TFT_BLACK);
+  lcd.drawRect(12, 50, 456, 78, greenDim);
+  lcd.setTextDatum(top_left);
+  lcd.setTextSize(1);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("HEARD", 20, 56);
+  lcd.drawString("SENT", 20, 104);
+  lcd.setTextSize(3);
+  lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+  lcd.drawString(dtmfRx[0] ? dtmfRx + (strlen(dtmfRx) > 20 ? strlen(dtmfRx) - 20 : 0) : "-", 64, 60);
+  lcd.setTextSize(2);
+  lcd.setTextColor(greenBright, TFT_BLACK);
+  lcd.drawString(dtmfTx[0] ? dtmfTx + (strlen(dtmfTx) > 30 ? strlen(dtmfTx) - 30 : 0) : "-", 64, 102);
+}
+
+static void drawDtmfMeter() {
+  const int lvl = dtmfLevel;
+  const int w = lvl >= 2000 ? 456 : lvl * 456 / 2000;
+  lcd.fillRect(12, 134, 456, 6, TFT_BLACK);
+  lcd.fillRect(12, 134, w, 6, lvl > 120 ? greenBright : greenDim);
+}
+
+static void drawDtmfButtons() {
+  char buf[16];
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+  snprintf(buf, sizeof(buf), "GAIN %u dB", (unsigned)MIC_GAIN_DB[micGainIdx]);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, buf, false);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "CLEAR", false);
+}
+
+static void drawHamDtmf() {
+  static bool loaded = false;
+  if (!loaded) {
+    Preferences prefs;
+    loaded = true;
+    prefs.begin("airradar", true);
+    micGainIdx = prefs.getUChar("mgain", 2) % MIC_GAINS;
+    prefs.end();
+  }
+  uiTitle("DTMF");
+  dtmfOn = true;
+  if (micInit() && !micOn) { dtmfTail = dtmfHead; micOn = true; }
+  drawDtmfLines();
+  lcd.setTextDatum(top_center);
+  lcd.setTextSize(1);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString(micReady ? "keys play the tone on the speaker - the microphone decodes tones it hears" : micStatus, 240, 144);
+  for (int r = 0; r < 4; r++)
+    for (int c = 0; c < 4; c++) {
+      char k[2] = {DTMF_KEYS[r][c], 0};
+      uiButton(DK_X0 + c * DK_DX, DK_Y0 + r * DK_DY, DK_W, DK_H, k, false);
+    }
+  drawDtmfMeter();
+  drawDtmfButtons();
+}
+
+// Bir tuşun iki tonu: 150 ms ses, 80 ms ara
+static void dtmfPlay(char key) {
+  int r = -1, c = -1;
+  for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) if (DTMF_KEYS[i][j] == key) { r = i; c = j; }
+  if (r < 0 || !sndBegin()) return;
+  const float fr = (float)DTMF_HZ[r], fc = (float)DTMF_HZ[4 + c];
+  const int total = AUDIO_RATE * 150 / 1000, gap = AUDIO_RATE * 80 / 1000;
+  int16_t chunk[160];
+  for (int done = 0; done < total + gap; done += 160) {
+    for (int i = 0; i < 160; i++) {
+      const int k = done + i;
+      float env = 0.0f;
+      if (k < total) env = k < 160 ? k / 160.0f : (k > total - 160 ? (total - k) / 160.0f : 1.0f);
+      const float t = (float)k / AUDIO_RATE;
+      chunk[i] = (int16_t)((sinf(2.0f * (float)M_PI * fr * t) + sinf(2.0f * (float)M_PI * fc * t)) * 3500.0f * env);
+    }
+    audioPush(chunk, 160);
+  }
+}
+
+// Ana döngüden: sayfa açıkken çözülen tuşları alır, göstergeyi tazeler; sayfadan çıkınca dinleme biter
+static void dtmfService(uint32_t now) {
+  if (screen != SCR_HAM_DTMF) { dtmfOn = false; return; }
+  bool changed = false;
+  while (dtmfTail != dtmfHead) { dtmfAppend(dtmfRx, dtmfRing[dtmfTail & 31]); dtmfTail++; changed = true; }
+  if (changed) { Serial.printf("DTMF: %s\n", dtmfRx); drawDtmfLines(); }
+  if (now - dtmfMeterMs >= 100) { dtmfMeterMs = now; drawDtmfMeter(); }
+}
+
+static void dtmfTap(int x, int y) {
+  if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) { micOn = false; dtmfOn = false; showScreen(SCR_HAM_TOOLS); return; }
+  if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) { dtmfRx[0] = dtmfTx[0] = 0; drawDtmfLines(); return; }
+  if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) {
+    micGainIdx = (uint8_t)((micGainIdx + 1) % MIC_GAINS);
+    micSetGain();
+    lcd.fillScreen(TFT_BLACK);                          // (ayar flaşa yazılırken ekran titrer)
+    Preferences prefs;
+    prefs.begin("airradar", false);
+    prefs.putUChar("mgain", micGainIdx);
+    prefs.end();
+    drawHamDtmf();
+    return;
+  }
+  for (int r = 0; r < 4; r++)
+    for (int c = 0; c < 4; c++)
+      if (inRect(x, y, DK_X0 + c * DK_DX, DK_Y0 + r * DK_DY, DK_W, DK_H)) {
+        const char key = DTMF_KEYS[r][c];
+        char k[2] = {key, 0};
+        uiButton(DK_X0 + c * DK_DX, DK_Y0 + r * DK_DY, DK_W, DK_H, k, true);
+        dtmfPlay(key);
+        dtmfAppend(dtmfTx, key);
+        drawDtmfLines();
+        uiButton(DK_X0 + c * DK_DX, DK_Y0 + r * DK_DY, DK_W, DK_H, k, false);
+        return;
+      }
 }
 
 static void tools2KeyboardDone(bool ok) {
@@ -12325,6 +12798,7 @@ static void hamTap(int x, int y) {
         if (!inRect(x, y, TOOL_X, TOOL_Y0 + i * TOOL_DY, TOOL_W, TOOL_H)) continue;
         if (i == 5) { showScreen(SCR_HAM_PREFIX); break; }
         if (i == 6) { showScreen(SCR_HAM_MORSE); break; }
+        if (i == 7) { showScreen(SCR_HAM_DTMF); break; }
         if (i >= 2) refPage = i - 2;
         showScreen(i == 0 ? SCR_HAM_GRID : i == 1 ? SCR_HAM_CALC : SCR_HAM_REF);
         break;
@@ -13067,8 +13541,9 @@ static void drawPropagation() {
   }
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 240, 380);
-  uiButton(SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H, "UPDATE", propBusy);
-  uiButton(SATP_ALARM_X, SATB_Y, SATP_BTN_W, SATB_H, "BACK", false);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "UPDATE", propBusy);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, "OPENINGS", false);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
 }
 
 static void propRequest() {
@@ -13101,11 +13576,515 @@ static void propService() {
 }
 
 static void propTap(int x, int y) {
-  if (inRect(x, y, SATP_ALARM_X, SATB_Y, SATP_BTN_W, SATB_H)) showScreen(SCR_HAM);
-  else if (inRect(x, y, SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H)) {
+  if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) showScreen(SCR_HAM);
+  else if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) showScreen(SCR_HAM_OPEN);
+  else if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) {
     const uint32_t unix = (uint32_t)time(nullptr);
     if (propTriedUnix == 0 || unix - propTriedUnix >= 60) { propRequest(); drawPropagation(); }       // elle: dakikada en çok bir
   }
+}
+
+// ----- VHF/UHF açılışları sayfası (PROPAGATION > OPENINGS) -----
+static const char* const OPEN_ALERT_NAME[4] = {"OFF", "300", "1000", "ANY"};
+static const uint16_t    OPEN_ALERT_KM[4] = {0, 300, 1000, 65000};
+static uint8_t  openAlert = 1;                          // NVS "opal": açılış uyarısı (uzaklık sınırı)
+static uint32_t openBaseId = 0;                         // açılıştan sonraki ilk listede görülen en yeni olay (bunlar için ötülmez)
+static bool     openBaseSet = false;
+struct OpenSig { char from[10], to[10]; uint32_t unix; };
+static OpenSig  openSigs[16];                           // son uyarılan yollar (aynı yol 7 gün içinde tekrar ötmez)
+static int      openSigN = 0;
+
+static void openAge(uint32_t t, char* out, size_t cap) {
+  const uint32_t unix = (uint32_t)time(nullptr);
+  const uint32_t a = unix > t ? unix - t : 0;
+  if (a < 3600) snprintf(out, cap, "%lu min ago", (unsigned long)(a / 60));
+  else if (a < 48UL * 3600UL) snprintf(out, cap, "%lu h ago", (unsigned long)(a / 3600));
+  else snprintf(out, cap, "%lu days ago", (unsigned long)(a / 86400));
+}
+
+// Son 3 saatte, uyarı sınırı içinde bir açılış var mı (HAM RADIO kutusu ve sayfa için)
+static bool openRecentNear() {
+  const uint32_t unix = (uint32_t)time(nullptr);
+  const uint16_t lim = OPEN_ALERT_KM[openAlert ? openAlert : 2];
+  for (int i = 0; i < openCount; i++) if (unix >= openEvts[i].unix && unix - openEvts[i].unix < OPEN_RECENT_S && openEvts[i].distKm <= lim) return true;
+  return false;
+}
+
+static void drawHamOpen() {
+  char buf[96], age[24];
+  uiTitle("VHF / UHF OPENINGS");
+  lcd.setTextDatum(top_center);
+  lcd.setTextSize(1);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("Long direct APRS paths (144.800) beyond each igate's usual range", 240, 46);
+  lcd.drawString("Source: APRS-Agent by TA3HX, aprsagent.com - type is its automated guess", 240, 58);
+  int y = 76;
+  const uint32_t unix = (uint32_t)time(nullptr);
+  if (openCount == 0) {
+    lcd.setTextSize(2);
+    lcd.setTextColor(green, TFT_BLACK);
+    lcd.drawString(openFetchedUnix ? "no openings reported recently" : "", 240, 180);
+  }
+  bool shown[OPEN_EVT_MAX] = {false};
+  for (int i = 0; i < openCount; i++) {
+    const OpenEvt& ev = openEvts[i];
+    bool repeat = false;                                // aynı karede aynı yol daha yeni bir kayıtta gösterildi
+    for (int j = 0; j < i; j++)
+      if (shown[j] && !strcmp(openEvts[j].sq, ev.sq) && !strcmp(openEvts[j].p[0].from, ev.p[0].from) && !strcmp(openEvts[j].p[0].to, ev.p[0].to)) repeat = true;
+    if (repeat) continue;
+    int same = 0;
+    for (int j = i + 1; j < openCount; j++)
+      if (!strcmp(openEvts[j].sq, ev.sq) && !strcmp(openEvts[j].p[0].from, ev.p[0].from) && !strcmp(openEvts[j].p[0].to, ev.p[0].to)) same++;
+    const int need = 20 + 19 * (ev.nPaths < 2 ? ev.nPaths : 2) + (ev.nPaths > 2 || same > 0 ? 11 : 0) + 7;
+    if (y + need > 366) break;
+    shown[i] = true;
+    const bool recent = unix >= ev.unix && unix - ev.unix < OPEN_RECENT_S;
+    openAge(ev.unix, age, sizeof(age));
+    lcd.setTextDatum(top_left);
+    lcd.setTextSize(2);
+    lcd.setTextColor(recent ? (uint16_t)TFT_YELLOW : greenBright, TFT_BLACK);
+    snprintf(buf, sizeof(buf), "%s %s", age, ev.sq);
+    lcd.drawString(buf, 20, y);
+    lcd.setTextDatum(top_right);
+    lcd.setTextColor(green, TFT_BLACK);
+    snprintf(buf, sizeof(buf), "%.12s %u km", ev.kind, (unsigned)ev.distKm);
+    lcd.drawString(buf, 460, y);
+    y += 20;
+    lcd.setTextDatum(top_left);
+    lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+    for (int k = 0; k < ev.nPaths && k < 2; k++) {
+      snprintf(buf, sizeof(buf), "%s > %s  %u km", ev.p[k].from, ev.p[k].to, (unsigned)ev.p[k].km);
+      lcd.drawString(buf, 36, y);
+      y += 19;
+    }
+    if (ev.nPaths > 2 || same > 0) {
+      char more[24] = "", rep2[48] = "";
+      if (ev.nPaths > 2) snprintf(more, sizeof(more), "+ %d more paths  ", ev.nPaths - 2);
+      if (same > 0) snprintf(rep2, sizeof(rep2), "same path reported %d more time%s before", same, same > 1 ? "s" : "");
+      lcd.setTextSize(1);
+      lcd.setTextColor(greenDim, TFT_BLACK);
+      snprintf(buf, sizeof(buf), "%s%s", more, rep2);
+      lcd.drawString(buf, 36, y);
+      y += 11;
+    }
+    y += 7;
+  }
+  lcd.setTextDatum(top_center);
+  lcd.setTextSize(1);
+  uint16_t color = green;
+  if (openBusy)                    snprintf(buf, sizeof(buf), "APRS-Agent: downloading...");
+  else if (openFetchedUnix == 0) {
+    if (openHttp != 0)             { snprintf(buf, sizeof(buf), "APRS-Agent: no data (error %d)", openHttp); color = TFT_YELLOW; }
+    else                           snprintf(buf, sizeof(buf), WiFi.status() == WL_CONNECTED ? "APRS-Agent: waiting" : "APRS-Agent: needs WiFi");
+  } else {
+    openAge(openFetchedUnix, age, sizeof(age));
+    if (openHttp != 0)             { snprintf(buf, sizeof(buf), "grid %s - last try failed (error %d) - list from %s", openGrids, openHttp, age); color = TFT_YELLOW; }
+    else                           snprintf(buf, sizeof(buf), "grid %s - checked %s - refreshed every 30 min", openGrids, age);
+  }
+  lcd.setTextColor(color, TFT_BLACK);
+  lcd.drawString(buf, 240, 372);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  if (openAlert) snprintf(buf, sizeof(buf), "ALERT: sound for a new opening within %s (quiet hours apply)", openAlert == 3 ? "the grid" : openAlert == 1 ? "300 km" : "1000 km");
+  else snprintf(buf, sizeof(buf), "ALERT: off - checked only while this page is open");
+  lcd.drawString(buf, 240, 386);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+  snprintf(buf, sizeof(buf), "ALERT %s", OPEN_ALERT_NAME[openAlert]);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, buf, false);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "UPDATE", openBusy);
+}
+
+static void openRequest() {
+  // (röle listesi indirilirken bekle: liste ana döngüde okunana kadar ortak tampondadır)
+  if (openBusy || rptBusy || fetchTaskHandle == nullptr || WiFi.status() != WL_CONNECTED || wifiSetupActive) return;
+  if (openEvts == nullptr) openEvts = (OpenEvt*)ps_malloc(sizeof(OpenEvt) * OPEN_EVT_MAX);
+  if (openPend == nullptr) openPend = (OpenEvt*)ps_malloc(sizeof(OpenEvt) * OPEN_EVT_MAX);
+  if (openEvts == nullptr || openPend == nullptr) return;
+  openGridsFor(homeLat, homeLon, openPendGrids, sizeof(openPendGrids));
+  openTriedUnix = (uint32_t)time(nullptr);
+  openBusy = true;
+  openJob = true;
+  xTaskNotifyGive(fetchTaskHandle);
+}
+
+// Yeni olaylar: uyarı sınırı içinde, son 3 saatte ve yolu 7 gündür uyarılmamışsa ses
+static void openCheckAlert() {
+  uint32_t newest = 0;
+  for (int i = 0; i < openCount; i++) if (openEvts[i].id > newest) newest = openEvts[i].id;
+  if (!openBaseSet) { openBaseSet = true; openBaseId = newest; return; }      // açılıştaki liste: eski haber
+  const uint32_t unix = (uint32_t)time(nullptr);
+  bool ring = false;
+  for (int i = 0; i < openCount; i++) {
+    const OpenEvt& ev = openEvts[i];
+    if (ev.id <= openBaseId || unix < ev.unix || unix - ev.unix > OPEN_RECENT_S || ev.distKm > OPEN_ALERT_KM[openAlert]) continue;
+    bool seen = false;
+    for (int k = 0; k < openSigN; k++)
+      if (!strcmp(openSigs[k].from, ev.p[0].from) && !strcmp(openSigs[k].to, ev.p[0].to) && unix - openSigs[k].unix < 7UL * 86400UL) seen = true;
+    if (seen) continue;
+    int slot = openSigN < 16 ? openSigN++ : 0;
+    for (int k = 0; k < openSigN; k++) if (openSigs[k].unix < openSigs[slot].unix) slot = k;
+    snprintf(openSigs[slot].from, sizeof(openSigs[slot].from), "%s", ev.p[0].from);
+    snprintf(openSigs[slot].to, sizeof(openSigs[slot].to), "%s", ev.p[0].to);
+    openSigs[slot].unix = unix;
+    Serial.printf("Yayilim acilisi: %s, %s > %s %u km (evden %u km)%s\n", ev.sq, ev.p[0].from, ev.p[0].to, (unsigned)ev.p[0].km, (unsigned)ev.distKm, sndQuietNow() ? ", sessiz saat" : "");
+    ring = true;
+  }
+  if (newest > openBaseId) openBaseId = newest;
+  if (ring && openAlert && sndVol > 0 && !sndQuietNow() && sndBegin()) sndTone(3);
+}
+
+// Ana döngüden: indirilen listeyi alır; sayfa açıkken ya da uyarı açıkken 30 dakikada bir yeniler
+static void openService() {
+  if (openReady) {
+    openReady = false;
+    openBusy = false;
+    openHttp = openPendHttp;
+    if (openPendHttp == 0) {
+      memcpy(openEvts, openPend, sizeof(OpenEvt) * (size_t)openPendCount);
+      openCount = openPendCount;
+      snprintf(openGrids, sizeof(openGrids), "%s", openPendGrids);
+      for (int i = 0; i < openCount; i++) {
+        double la, lo;
+        float km = 65000.0f;
+        char g[7];
+        snprintf(g, sizeof(g), "%s", openEvts[i].sq);
+        if (strlen(g) == 4 && gridToLatLon(g, la, lo)) km = distanceKm(homeLat, homeLon, la, lo);
+        openEvts[i].distKm = (uint16_t)(km > 65000.0f ? 65000.0f : km);
+      }
+      openFetchedUnix = (uint32_t)time(nullptr);
+      openCheckAlert();
+    }
+    if (screen == SCR_HAM_OPEN) drawHamOpen();
+    else if (screen == SCR_HAM) showScreen(SCR_HAM);   // (kutudaki uyarı yazısı)
+  }
+  if (openJob && !rptReady && fetchTaskHandle != nullptr) xTaskNotifyGive(fetchTaskHandle);   // (röle listesi yüzünden ertelendiyse)
+  if (openBusy || (screen != SCR_HAM_OPEN && openAlert == 0)) return;
+  const uint32_t unix = (uint32_t)time(nullptr);
+  if (unix < 1700000000UL || (openTriedUnix != 0 && unix - openTriedUnix < (openHttp != 0 ? OPEN_RETRY_S : OPEN_REFRESH_S))) return;
+  openRequest();
+  if (openBusy && screen == SCR_HAM_OPEN) drawHamOpen();
+}
+
+static void openSave() {
+  Preferences prefs;
+  prefs.begin("airradar", false);
+  prefs.putUChar("opal", openAlert);
+  prefs.end();
+}
+
+static void openTap(int x, int y) {
+  if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) showScreen(SCR_HAM_PROP);
+  else if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) {
+    openAlert = (uint8_t)((openAlert + 1) % 4);
+    lcd.fillScreen(TFT_BLACK);                          // (kayıt sırasında ekran titrer)
+    openSave();
+    drawHamOpen();
+  } else if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) {
+    const uint32_t unix = (uint32_t)time(nullptr);
+    if (openTriedUnix == 0 || unix - openTriedUnix >= OPEN_MANUAL_S) { openRequest(); drawHamOpen(); }
+  }
+}
+
+// ----- Meydan hava raporu sayfası (RADAR MENU > AIRPORT WEATHER) -----
+struct MetarInfo {
+  char wind[40], vis[32], wx[48], clouds[64], temp[32], press[32], time[12];
+  int  ceilFt;                  // en alçak BKN/OVC/VV tabanı (ft); -1: yok
+  float visSm;                  // görüş (statute mile); -1: bilinmiyor
+  bool cavok;
+};
+static MetarInfo metarInfo;
+
+static const char* metarWxWord(const char* code) {      // iki harfli hava olayı kodları
+  static const char* const T[][2] = {{"MI", "shallow"}, {"BC", "patches"}, {"PR", "partial"}, {"DR", "drifting"}, {"BL", "blowing"}, {"SH", "showers"}, {"TS", "thunderstorm"}, {"FZ", "freezing"},
+    {"DZ", "drizzle"}, {"RA", "rain"}, {"SN", "snow"}, {"SG", "snow grains"}, {"IC", "ice crystals"}, {"PL", "ice pellets"}, {"GR", "hail"}, {"GS", "small hail"}, {"UP", "precipitation"},
+    {"BR", "mist"}, {"FG", "fog"}, {"FU", "smoke"}, {"VA", "volcanic ash"}, {"DU", "dust"}, {"SA", "sand"}, {"HZ", "haze"}, {"PY", "spray"},
+    {"PO", "dust whirls"}, {"SQ", "squalls"}, {"FC", "funnel cloud"}, {"SS", "sandstorm"}, {"DS", "duststorm"}};
+  for (size_t i = 0; i < sizeof(T) / sizeof(T[0]); i++) if (code[0] == T[i][0][0] && code[1] == T[i][0][1]) return T[i][1];
+  return nullptr;
+}
+
+// Hava olayı grubu mu (ör. -RA, +TSRA, VCSH, BR); öyleyse sözcüklere çevirip out'a ekler
+static bool metarWx(const char* t, char* out, size_t cap) {
+  const char* p = t;
+  char words[48] = "";
+  if (*p == '-') { snprintf(words, sizeof(words), "light "); p++; }
+  else if (*p == '+') { snprintf(words, sizeof(words), "heavy "); p++; }
+  bool vc = false;
+  if (p[0] == 'V' && p[1] == 'C') { vc = true; p += 2; }
+  if (!*p || strlen(p) % 2) return false;
+  bool sh = false, ts = false;
+  for (const char* q = p; *q; q += 2) {
+    const char* w = metarWxWord(q);
+    if (w == nullptr) return false;
+    if (q[0] == 'S' && q[1] == 'H') { sh = true; continue; }        // sağanak: sonda ("rain showers")
+    if (q[0] == 'T' && q[1] == 'S') { ts = true; continue; }        // oraj: başta ("thunderstorm with rain")
+    size_t n = strlen(words);
+    snprintf(words + n, sizeof(words) - n, "%s%s", (n && words[n - 1] != ' ') ? " " : "", w);
+  }
+  if (ts) {
+    char tmp[48];
+    const bool more = words[0] && strcmp(words, "light ") && strcmp(words, "heavy ");
+    const char* lead = !strncmp(words, "light ", 6) ? "light " : !strncmp(words, "heavy ", 6) ? "heavy " : "";
+    snprintf(tmp, sizeof(tmp), "%sthunderstorm%s%s", lead, more ? " with " : "", more ? words + strlen(lead) : "");
+    snprintf(words, sizeof(words), "%s", tmp);
+  }
+  if (sh) { size_t n = strlen(words); snprintf(words + n, sizeof(words) - n, "%sshowers", (n && words[n - 1] != ' ') ? " " : ""); }
+  if (vc) { size_t n = strlen(words); snprintf(words + n, sizeof(words) - n, " nearby"); }
+  size_t n = strlen(out);
+  snprintf(out + n, cap - n, "%s%s", n ? ", " : "", words);
+  return true;
+}
+
+// Ham METAR'ı çözer (RMK ve eğilim gruplarından önceki kısım)
+static void metarDecode(const char* raw) {
+  MetarInfo& m = metarInfo;
+  memset(&m, 0, sizeof(m));
+  m.ceilFt = -1;
+  m.visSm = -1.0f;
+  char buf[200];
+  snprintf(buf, sizeof(buf), "%s", raw);
+  int idx = 0;
+  float smWhole = 0;
+  char* save = nullptr;
+  for (char* t = strtok_r(buf, " ", &save); t; t = strtok_r(nullptr, " ", &save), idx++) {
+    const size_t n = strlen(t);
+    if (!strcmp(t, "RMK") || !strcmp(t, "NOSIG") || !strcmp(t, "BECMG") || !strcmp(t, "TEMPO")) break;
+    if (idx == 0) continue;                             // meydan kodu
+    if (n == 7 && t[6] == 'Z' && isdigit((unsigned char)t[0])) { snprintf(m.time, sizeof(m.time), "%.2s %.2s:%.2s", t, t + 2, t + 4); continue; }
+    int dir, spd, gst;
+    char unit[4] = "";
+    if ((n >= 7) && (sscanf(t, "%3d%2d%3s", &dir, &spd, unit) >= 2 || !strncmp(t, "VRB", 3)) && (strstr(t, "KT") || strstr(t, "MPS") || strstr(t, "KMH"))) {
+      const bool vrb = !strncmp(t, "VRB", 3);
+      const char* sp = t + 3;
+      spd = atoi(sp);
+      const char* g = strchr(sp, 'G');
+      gst = g ? atoi(g + 1) : 0;
+      const char* u = strstr(t, "KT") ? "kt" : strstr(t, "MPS") ? "m/s" : "km/h";
+      if (!vrb) dir = (t[0] - '0') * 100 + (t[1] - '0') * 10 + (t[2] - '0');
+      if (spd == 0 && !gst) snprintf(m.wind, sizeof(m.wind), "calm");
+      else if (vrb) snprintf(m.wind, sizeof(m.wind), "variable %d %s", spd, u);
+      else snprintf(m.wind, sizeof(m.wind), "%03d deg %d %s", dir, spd, u);
+      if (gst) { size_t k = strlen(m.wind); snprintf(m.wind + k, sizeof(m.wind) - k, " G%d", gst); }     // (G: hamle)
+      continue;
+    }
+    if (n == 7 && t[3] == 'V' && isdigit((unsigned char)t[0]) && isdigit((unsigned char)t[4])) {          // 200V260
+      size_t k = strlen(m.wind);
+      snprintf(m.wind + k, sizeof(m.wind) - k, " (%.3s-%.3s)", t, t + 4);
+      continue;
+    }
+    if (!strcmp(t, "CAVOK")) { m.cavok = true; m.visSm = 10.0f; snprintf(m.vis, sizeof(m.vis), "10 km or more"); snprintf(m.clouds, sizeof(m.clouds), "no cloud below 5000 ft"); continue; }
+    if (n == 4 && isdigit((unsigned char)t[0]) && isdigit((unsigned char)t[3]) && !m.vis[0]) {
+      const int v = atoi(t);
+      if (v >= 9999) snprintf(m.vis, sizeof(m.vis), "10 km or more");
+      else if (v >= 5000) snprintf(m.vis, sizeof(m.vis), "%d km", v / 1000);
+      else snprintf(m.vis, sizeof(m.vis), "%d m", v);
+      m.visSm = v / 1609.0f;
+      continue;
+    }
+    if (n <= 2 && isdigit((unsigned char)t[0]) && !m.vis[0]) { smWhole = (float)atoi(t); continue; }   // "1 1/2SM" -> 1
+    if (n >= 3 && !strcmp(t + n - 2, "SM") && !m.vis[0]) {
+      float v = 0;
+      const char* q = t[0] == 'M' || t[0] == 'P' ? t + 1 : t;
+      const char* sl = strchr(q, '/');
+      if (sl) v = (float)atoi(q) / (float)atoi(sl + 1); else v = (float)atoi(q);
+      v += smWhole;
+      m.visSm = v;
+      snprintf(m.vis, sizeof(m.vis), "%s%.4g mi", t[0] == 'P' ? "over " : t[0] == 'M' ? "under " : "", v);
+      continue;
+    }
+    if (!strcmp(t, "NSC") || !strcmp(t, "NCD") || !strcmp(t, "SKC") || !strcmp(t, "CLR")) { snprintf(m.clouds, sizeof(m.clouds), "no significant cloud"); continue; }
+    if ((n >= 5 && (!strncmp(t, "FEW", 3) || !strncmp(t, "SCT", 3) || !strncmp(t, "BKN", 3) || !strncmp(t, "OVC", 3))) || (n >= 5 && !strncmp(t, "VV", 2))) {
+      const bool vv = t[0] == 'V';
+      const char* h = t + (vv ? 2 : 3);
+      const int ft = isdigit((unsigned char)h[0]) ? atoi(h) * 100 : -1;
+      if ((vv || t[0] == 'B' || t[0] == 'O') && ft >= 0 && (m.ceilFt < 0 || ft < m.ceilFt)) m.ceilFt = ft;
+      size_t k = strlen(m.clouds);
+      char hs[12], cov[4] = {t[0], t[1], vv ? (char)0 : t[2], 0};
+      if (ft >= 0) snprintf(hs, sizeof(hs), "%d", ft); else snprintf(hs, sizeof(hs), "?");
+      snprintf(m.clouds + k, sizeof(m.clouds) - k, "%s%s %s%s", k ? ", " : "", cov, hs, strstr(h, "CB") ? " CB" : strstr(h, "TCU") ? " TCU" : "");
+      continue;
+    }
+    if (strchr(t, '/') && (isdigit((unsigned char)t[0]) || t[0] == 'M') && n <= 7 && !m.temp[0]) {
+      const char* sl = strchr(t, '/');
+      const int tc = (t[0] == 'M' ? -1 : 1) * atoi(t[0] == 'M' ? t + 1 : t);
+      if (sl[1]) { const int dc = (sl[1] == 'M' ? -1 : 1) * atoi(sl[1] == 'M' ? sl + 2 : sl + 1); snprintf(m.temp, sizeof(m.temp), "%d C / dew point %d C", tc, dc); }
+      else snprintf(m.temp, sizeof(m.temp), "%d C", tc);
+      continue;
+    }
+    if (n == 5 && t[0] == 'Q' && isdigit((unsigned char)t[1])) { const int q = atoi(t + 1); snprintf(m.press, sizeof(m.press), "QNH %d hPa (%.2f inHg)", q, q / 33.8639f); continue; }
+    if (n == 5 && t[0] == 'A' && isdigit((unsigned char)t[1])) { const int a = atoi(t + 1); snprintf(m.press, sizeof(m.press), "QNH %.0f hPa (%d.%02d inHg)", a / 100.0f * 33.8639f, a / 100, a % 100); continue; }
+    metarWx(t, m.wx, sizeof(m.wx));
+  }
+  if (m.clouds[0] && !m.cavok && m.ceilFt < 0 && !strstr(m.clouds, "no ")) { /* yalnızca FEW/SCT: tavan yok */ }
+}
+
+// VFR / MVFR / IFR / LIFR (ABD sınırları: tavan ft ve görüş mil)
+static const char* metarCategory(uint16_t& color) {
+  const MetarInfo& m = metarInfo;
+  const int c = m.ceilFt;
+  const float v = m.visSm;
+  if (v < 0 && c < 0 && !m.cavok) { color = greenDim; return ""; }
+  if ((c >= 0 && c < 500) || (v >= 0 && v < 1.0f))      { color = lcd.color565(255, 80, 255); return "LIFR"; }
+  if ((c >= 0 && c < 1000) || (v >= 0 && v < 3.0f))     { color = lcd.color565(255, 60, 60); return "IFR"; }
+  if ((c >= 0 && c <= 3000) || (v >= 0 && v <= 5.0f))   { color = lcd.color565(80, 160, 255); return "MVFR"; }
+  color = greenBright;
+  return "VFR";
+}
+
+// Uzun metni sözcüklerden bölerek yazar; "breakAt" sözcüklerinden önce yeni satır. Son y'yi döner.
+static int metarWrap(const char* text, int x, int y, int maxY, int cols, bool tafBreaks) {
+  char line[90] = "", word[48];
+  const char* p = text;
+  while (*p && y <= maxY) {
+    while (*p == ' ') p++;
+    int k = 0;
+    while (*p && *p != ' ' && k < 47) word[k++] = *p++;
+    word[k] = 0;
+    if (!k) break;
+    const bool brk = tafBreaks && line[0] && (!strcmp(word, "BECMG") || !strcmp(word, "TEMPO") || !strncmp(word, "FM", 2) || !strncmp(word, "PROB", 4));
+    if (brk || (int)(strlen(line) + 1 + strlen(word)) > cols) {
+      lcd.drawString(line, x, y);
+      y += 12;
+      snprintf(line, sizeof(line), "%s%s", brk ? "  " : "  ", word);
+    } else {
+      size_t n = strlen(line);
+      snprintf(line + n, sizeof(line) - n, "%s%s", n ? " " : "", word);
+    }
+  }
+  if (line[0] && y <= maxY) { lcd.drawString(line, x, y); y += 12; }
+  return y;
+}
+
+static void metarRow(int y, const char* label, const char* value) {
+  lcd.setTextDatum(top_left);
+  lcd.setTextSize(1);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString(label, 16, y + 4);
+  lcd.setTextSize(strlen(value) > 28 ? 1 : 2);
+  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+  lcd.drawString(value[0] ? value : "-", 112, strlen(value) > 28 ? y + 4 : y);
+}
+
+static void drawMetar() {
+  char buf[128], age[24];
+  uiTitle("AIRPORT WEATHER");
+  lcd.setTextSize(1);
+  if (!metarIcao[0]) {
+    uiCenterText("TAP STATION AND ENTER", 190, greenBright);
+    uiCenterText("THE ICAO CODE (e.g. LTAC)", 220, greenBright);
+  } else if (!metarRaw[0] || strcmp(metarFetchedIcao, metarIcao) != 0) {
+    if (metarBusy) uiCenterText("DOWNLOADING...", 200, greenBright);
+    else if (metarFetchedUnix && !strcmp(metarFetchedIcao, metarIcao)) { snprintf(buf, sizeof(buf), "NO REPORT FOR %s", metarIcao); uiCenterText(buf, 200, TFT_YELLOW); }
+    else if (metarHttp != 0) { snprintf(buf, sizeof(buf), "DOWNLOAD FAILED (%d)", metarHttp); uiCenterText(buf, 200, TFT_YELLOW); }
+    else uiCenterText(WiFi.status() == WL_CONNECTED ? "WAITING" : "NEEDS WIFI", 200, greenBright);
+  } else {
+    uint16_t cc;
+    const char* cat = metarCategory(cc);
+    lcd.setTextDatum(top_left);
+    lcd.setTextSize(3);
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    lcd.drawString(metarIcao, 16, 46);
+    lcd.setTextSize(2);
+    lcd.setTextColor(greenBright, TFT_BLACK);
+    snprintf(buf, sizeof(buf), "%s UTC", metarInfo.time[0] ? metarInfo.time + 3 : "--:--");
+    lcd.drawString(buf, 104, 52);
+    lcd.setTextDatum(top_right);
+    lcd.setTextSize(3);
+    lcd.setTextColor(cc, TFT_BLACK);
+    lcd.drawString(cat, 464, 46);
+    lcd.setTextDatum(top_left);
+    lcd.setTextSize(1);
+    lcd.setTextColor(green, TFT_BLACK);
+    metarWrap(metarRaw, 16, 76, 88, 76, false);
+    metarRow(102, "WIND", metarInfo.wind);
+    metarRow(126, "VISIBILITY", metarInfo.vis);
+    metarRow(150, "WEATHER", metarInfo.wx[0] ? metarInfo.wx : "nothing reported");
+    metarRow(174, "CLOUDS", metarInfo.clouds);
+    metarRow(198, "TEMPERATURE", metarInfo.temp);
+    metarRow(222, "PRESSURE", metarInfo.press);
+    lcd.drawFastHLine(12, 250, 456, greenDim);
+    lcd.setTextDatum(top_left);
+    lcd.setTextSize(1);
+    lcd.setTextColor(greenDim, TFT_BLACK);
+    lcd.drawString("FORECAST (TAF)", 16, 256);
+    lcd.setTextColor(green, TFT_BLACK);
+    if (tafRaw[0]) metarWrap(tafRaw, 16, 270, 366, 76, true);
+    else lcd.drawString("no TAF for this airport", 16, 270);
+  }
+  lcd.setTextDatum(top_center);
+  lcd.setTextSize(1);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  if (metarFetchedUnix) {
+    openAge(metarFetchedUnix, age, sizeof(age));
+    snprintf(buf, sizeof(buf), "NOAA AWC - checked %s%s - not for flight planning", age, metarHttp != 0 ? " (last try failed)" : "");
+  } else snprintf(buf, sizeof(buf), "NOAA Aviation Weather Center (aviationweather.gov) - not for flight planning");
+  lcd.drawString(buf, 240, 386);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, "STATION", false);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "UPDATE", metarBusy);
+}
+
+static void metarRequest() {
+  if (!metarIcao[0] || metarBusy || rptBusy || fetchTaskHandle == nullptr || WiFi.status() != WL_CONNECTED || wifiSetupActive) return;
+  snprintf(metarPendIcao, sizeof(metarPendIcao), "%s", metarIcao);
+  metarTriedUnix = (uint32_t)time(nullptr);
+  metarBusy = true;
+  metarJob = true;
+  xTaskNotifyGive(fetchTaskHandle);
+}
+
+// Ana döngüden: indirilen raporu alır; sayfa açıkken 10 dakikada bir yeniler
+static void metarService() {
+  if (metarReady) {
+    metarReady = false;
+    metarBusy = false;
+    metarHttp = metarPendHttp;
+    if (metarPendHttp == 0) {
+      snprintf(metarRaw, sizeof(metarRaw), "%s", metarPendRaw);
+      snprintf(tafRaw, sizeof(tafRaw), "%s", tafPendRaw);
+      snprintf(metarFetchedIcao, sizeof(metarFetchedIcao), "%s", metarPendIcao);
+      metarFetchedUnix = (uint32_t)time(nullptr);
+      metarDecode(metarRaw);
+    }
+    if (screen == SCR_METAR) drawMetar();
+  }
+  if (screen != SCR_METAR || metarBusy || !metarIcao[0]) return;
+  if (metarJob && !rptReady && fetchTaskHandle != nullptr) xTaskNotifyGive(fetchTaskHandle);
+  const uint32_t unix = (uint32_t)time(nullptr);
+  const bool fresh = !strcmp(metarFetchedIcao, metarIcao) && metarTriedUnix != 0 && unix - metarTriedUnix < (metarHttp != 0 ? 120UL : METAR_REFRESH_S);
+  if (unix < 1700000000UL || fresh) return;
+  metarRequest();
+  if (metarBusy) drawMetar();
+}
+
+static void metarTap(int x, int y) {
+  if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) showScreen(SCR_MENU);
+  else if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) openKeyboard(KB_METAR, "ICAO CODE", "airport, e.g. LTAC, LTFM, EGLL", metarIcao, 4, 0);
+  else if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) {
+    const uint32_t unix = (uint32_t)time(nullptr);
+    if (metarTriedUnix == 0 || unix - metarTriedUnix >= METAR_MANUAL_S || strcmp(metarFetchedIcao, metarIcao) != 0) { metarRequest(); drawMetar(); }
+  }
+}
+
+static void metarKeyboardDone(bool ok) {
+  if (ok) {
+    char c[5] = "";
+    int k = 0;
+    for (const char* p = kbText; *p && k < 4; p++) if (*p != ' ') c[k++] = (char)toupper((unsigned char)*p);
+    c[k] = 0;
+    bool valid = k == 4;
+    for (int i = 0; i < k; i++) if (!isalnum((unsigned char)c[i])) valid = false;
+    if (!valid) { kbShowError("4 LETTERS, e.g. LTAC"); return; }
+    if (strcmp(c, metarIcao) != 0) {
+      snprintf(metarIcao, sizeof(metarIcao), "%s", c);
+      lcd.fillScreen(TFT_BLACK);                        // (kayıt sırasında ekran titrer)
+      Preferences prefs;
+      prefs.begin("airradar", false);
+      prefs.putString("metar", metarIcao);
+      prefs.end();
+      metarTriedUnix = 0;
+    }
+  }
+  showScreen(SCR_METAR);
 }
 
 // ----- MESH: paket çözme, düğümler, mesajlar -----
@@ -14312,6 +15291,8 @@ static void meshLoadSettings() {
   ledMsg = prefs.getUChar("ldm", 1) != 0;
   ledBright = prefs.getUChar("ldb", 0) % 3;
   { const uint8_t e = prefs.getUChar("emg", 1); emgAlarmOn = e != 0; emgInQuiet = e == 2; }
+  openAlert = prefs.getUChar("opal", 1) % 4;
+  if (prefs.isKey("metar")) prefs.getString("metar", metarIcao, sizeof(metarIcao));
   prefs.end();
   if (!meshChan[0]) snprintf(meshChan, sizeof(meshChan), MESH_DEFAULT_CHAN);
   if (!meshHost[0]) snprintf(meshHost, sizeof(meshHost), MESH_DEFAULT_HOST);
@@ -15098,6 +16079,9 @@ static void showScreen(int id) {
   else if (id == SCR_SPOT)       drawSpot();
   else if (id == SCR_GPS)        drawGps();
   else if (id == SCR_HAM_EMG)    drawHamEmg();
+  else if (id == SCR_HAM_OPEN)   drawHamOpen();
+  else if (id == SCR_HAM_DTMF)   drawHamDtmf();
+  else if (id == SCR_METAR)      drawMetar();
   else if (id == SCR_LOG_QSO)    drawLogQso();
   else if (id == SCR_WIFI)       drawWifiPage();
   else if (id == SCR_WIFI_NET)   drawWifiNet();
@@ -15177,6 +16161,7 @@ static void kbPress(int k) {
     if (kbPurpose >= KB_GRID && kbPurpose <= KB_CALC_SWR) { toolsKeyboardDone(ok); return; }      // HAM TOOLS girişleri
     if (kbPurpose >= KB_LOG_CALL && kbPurpose <= KB_LOG_NOTE) { logKeyboardDone(ok); return; }    // LOGBOOK girişleri
     if (kbPurpose == KB_PREFIX || kbPurpose == KB_MORSE_TEXT) { tools2KeyboardDone(ok); return; }  // PREFIX LOOKUP, MORSE TRAINER
+    if (kbPurpose == KB_METAR) { metarKeyboardDone(ok); return; }                                 // AIRPORT WEATHER
     if (kbPurpose == KB_WIFI_SSID) {                    // gizli ağın adı: sonra şifresi sorulur
       if (ok && kbText[0]) {
         snprintf(selSsid, sizeof(selSsid), "%.32s", kbText);
@@ -15553,6 +16538,18 @@ static void handleTap(int x, int y) {
       propTap(x, y);
       break;
 
+    case SCR_HAM_OPEN:
+      openTap(x, y);
+      break;
+
+    case SCR_HAM_DTMF:
+      dtmfTap(x, y);
+      break;
+
+    case SCR_METAR:
+      metarTap(x, y);
+      break;
+
     case SCR_COMMON:
       if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) {
         showScreen(SCR_HOME);
@@ -15591,6 +16588,7 @@ static void handleTap(int x, int y) {
         else if (ids[i] == MI_SETTINGS) showScreen(SCR_SETTINGS);
         else if (ids[i] == MI_MESSAGES) showScreen(SCR_MESSAGES);
         else if (ids[i] == MI_PACKETS)  { meshFeedPage = 0; showScreen(SCR_MESH_FEED); }
+        else if (ids[i] == MI_METAR)    showScreen(SCR_METAR);
         else                            showScreen(homeScreen());
         break;
       }
@@ -16067,11 +17065,15 @@ void loop() {
   sleepService(now);
   ledService(now);
   emgService(now);
+  acEmgService(now);
   webService();
   morseService();
   cwService(now);
   wxService(now);
   potaService(now);
+  openService();
+  metarService();
+  dtmfService(now);
   bgMemService(now);
   tlsService(now);
   gpsService(now);

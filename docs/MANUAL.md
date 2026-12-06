@@ -1,10 +1,10 @@
 # User manual
 
-For EVBoard AirRadar v5.9.1. Button and row names are written as they appear on the screen.
+For EVBoard AirRadar v5.11. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
-> The screenshots come from a PC simulation: the same drawing code as on the device, run with sample data. The callsigns, messages, conversations and satellite times shown are test data. There is no screenshot of the APRS map, because the simulation does not download real map tiles.
+> Apart from the APRS map, the screenshots come from a PC simulation: the same drawing code as on the device, run with sample data. The callsigns, messages, conversations and satellite times shown are test data. The APRS map was photographed on the board's screen (the simulation does not download real map tiles).
 
 ## Contents
 
@@ -18,6 +18,8 @@ For EVBoard AirRadar v5.9.1. Button and row names are written as they appear on 
 8. [Satellites](#8-satellites)
    - [MESH (Meshtastic)](#8b-mesh-meshtastic)
 9. [HAM RADIO](#9-ham-radio)
+   - [POTA](#9b-pota)
+   - [GPS](#9c-gps)
 10. [BOOT button](#10-boot-button)
 11. [Troubleshooting](#11-troubleshooting)
 
@@ -50,7 +52,7 @@ The device always starts on the HOME screen. Tapping a tile opens that section. 
 | DMR | Who is talking on which group on BrandMeister |
 | SATELLITES | Amateur satellite passes |
 | MESH | Messages and nodes on the Meshtastic network |
-| HAM RADIO | Beacons, band plan, repeaters, propagation, tools, logbook, POTA spots |
+| HAM RADIO | Beacons, band plan, repeaters, propagation, tools, logbook, POTA spots, emergency frequencies |
 | CLOCK | Station clock: UTC and local time, locator, sunrise and sunset, day/night map (described in the [HAM RADIO section](#clock)) |
 | GPS | Position from a GPS module connected to the board (see [GPS](#9c-gps)) |
 | SETTINGS | Settings shared by all modes |
@@ -160,7 +162,7 @@ HOME > SETTINGS > SOUND. Needs a speaker on the board's speaker connector. Tappi
 | APRS MESSAGE | Tone for a new APRS message: OFF / DOUBLE / SINGLE / TRIPLE |
 | MESH MESSAGE | Tone for a new MESH message, chosen separately so the two can be told apart by ear |
 | SATELLITE ALARM | Sound of an armed pass alarm: ON / OFF. When off the alarm still wakes the screen |
-| EMERGENCY ALARM | APRS emergency alarm (see the [APRS section](#emergency-alarm)): OFF / ON / ON + QUIET HRS |
+| EMERGENCY ALARM | APRS and radar (7500/7600/7700) emergency alarm (see the [APRS section](#emergency-alarm)): OFF / ON / ON + QUIET HRS |
 | KEY CLICK | A short click on every touch: OFF / ON |
 | QUIET HOURS | OFF / 22:00 - 07:00 / 23:00 - 07:00 / 00:00 - 08:00 (local time) |
 
@@ -185,8 +187,12 @@ Shows the aircraft around the location you chose. The data comes from two volunt
 - **An aircraft that drops out of the data** is shown at its estimated position for 90 seconds.
 - **The route** comes from a volunteer-maintained database and can be wrong; a route that does not fit the aircraft's position and heading is not shown.
 
+- **Emergency squawk (version 5.11):** if an aircraft in range transmits 7500 (hijack), 7600 (radio failure) or 7700 (general emergency), the radar draws it in red, writes the code and callsign in the top left corner, sounds an alarm and the LED flashes red. The same aircraft rings once in 30 minutes; the alarm stops when you open the aircraft's page, when it leaves the list, or after 10 minutes. The setting is shared with the APRS emergency alarm: SETTINGS > SOUND > EMERGENCY ALARM.
+- **AIRPORT WEATHER (MENU, version 5.11):** METAR and TAF for the airport you choose (NOAA Aviation Weather Center, aviationweather.gov). Enter the four-letter ICAO code with **STATION** (e.g. LTAC, LTFM). The report is decoded: wind (G = gusts), visibility, weather, clouds, temperature and dew point, QNH, and the flight category at the top right (VFR / MVFR / IFR / LIFR, US limits). The raw TAF is shown below, split at its change groups. Refreshed every 10 minutes while the page is open; **UPDATE** at most once a minute. Not for flight planning.
+
 <table><tr>
 <td align="center"><img src="img/manual/radar-menu.png" width="240" alt="Radar menu"><br>MENU</td>
+<td align="center"><img src="img/manual/radar-metar.png" width="240" alt="Airport weather"><br>AIRPORT WEATHER</td>
 <td align="center"><img src="img/manual/radar-settings.png" width="240" alt="Radar settings"><br>RADAR SETTINGS</td>
 </tr></table>
 
@@ -295,7 +301,7 @@ After pressing NEW you choose the recipient first, then the text.
 
 ## 7. DMR monitor
 
-Shows who is talking right now on the talkgroups you selected on the BrandMeister network, and the most recent calls. It does not play audio.
+Shows who is talking right now on the talkgroups you selected on the BrandMeister network, and the most recent calls. With LISTEN the calls are played through the speaker (see below).
 
 <table><tr>
 <td align="center"><img src="img/manual/dmr.png" width="240" alt="DMR monitor"><br>DMR monitor</td>
@@ -461,8 +467,11 @@ The repeater data is compiled from volunteer-maintained lists and has not been v
 
 Solar flux (10.7 cm), the planetary K index with a three-day chart, solar wind speed and the magnetic field (Bz, Bt). The data comes from NOAA SWPC and is refreshed every 30 minutes while the page is open. The comment lines at the bottom are rules of thumb based on these indicators, not a forecast.
 
+The **OPENINGS** button shows VHF/UHF openings (version 5.10). The source is TA3HX's [APRS-Agent](https://aprsagent.com) service, which reports paths where an igate hears a station on 144.800 directly from unusually far away compared with its own history (tropo, sporadic E). Each row gives when it happened, the Maidenhead square, the service's automated reading (e.g. tropo/medium), the square's distance from you and the paths (sender > igate that heard it, km). A path reported again and again is shown once. Your home square is read, plus the neighbouring one if you are near its edge. **ALERT** (OFF / 300 / 1000 / ANY): a sound when a new opening is reported within that distance (quiet hours apply; the same path does not ring again within 7 days). With the alert on the feed is read every 30 minutes, with it off only while the page is open. If there was a nearby opening in the last three hours, the PROPAGATION tile under HAM RADIO says "VHF OPENING NOW" in yellow. The feed is used with TA3HX's permission.
+
 <table><tr>
 <td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Propagation"><br>PROPAGATION</td>
+<td align="center"><img src="img/manual/ham-openings.png" width="240" alt="Openings"><br>OPENINGS</td>
 </tr></table>
 
 ### TOOLS
@@ -483,6 +492,12 @@ Offline calculators and reference cards.
   - **Trainer:** choose PRACTICE (letters, digits, both, callsigns, words and Q codes). **NEW** plays a new random text and shows question marks; write down what you hear, then tap **SHOW** to see the text with its dots and dashes. **REPEAT** plays the same text again.
   - **ENCODER: PLAY A TEXT:** type up to 60 characters (letters, digits and / ? . , =); the text is played as Morse code and shown with its dots and dashes. REPEAT plays it again.
   - **DECODER: MICROPHONE:** listens with the microphone on the board and writes what it hears. Hold the board near the radio's speaker. It follows tones between about 350 and 1750 Hz at 8 to 40 WPM and learns the speed by itself, so the first letters may be wrong. The bar shows the tone level and turns yellow while a tone is heard; the number on the right is the estimated speed. **GAIN** steps the microphone gain (18 / 24 / 30 / 36 dB): raise it if the bar hardly moves, lower it if it stays yellow in a quiet room. **TEST** plays CQ TEST through the speaker so you can check the whole chain. **CLEAR** empties the text. `*` marks a character that was not recognised. Hand-sent Morse with uneven timing, speech and noise on the same frequency reduce the accuracy.
+- **DTMF (version 5.11):** a 16-key DTMF pad (0-9, * #, A-D). Tapping a key plays its two tones on the speaker for 150 ms and writes it on the SENT line; hold the board to the radio's microphone to send repeater or EchoLink commands. The microphone listens at the same time: keys it hears are written on the HEARD line (tones of at least 50 ms). The bar is the row tone level. **GAIN** is the microphone gain (shared with the Morse decoder), **CLEAR** empties both lines.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-dtmf.png" width="240" alt="DTMF"><br>DTMF</td>
+<td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Tools"><br>TOOLS</td>
+</tr></table>
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-prefix.png" width="240" alt="Prefix lookup"><br>PREFIX LOOKUP</td>

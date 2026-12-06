@@ -2,6 +2,15 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 5.11
+- Radar: 7500 / 7600 / 7700 (ya da "emergency" alanı dolu) yayınlayan uçak kırmızı çizilir, sol üstte kod ve çağrı adı; sesli uyarı ve hızlı kırmızı LED. Aynı uçak 30 dakikada bir; ayrıntı sayfası açılınca, uçak listeden çıkınca ya da 10 dakika sonra susar. Ayar: SOUND > EMERGENCY ALARM.
+- HAM TOOLS > DTMF: 16 tuşlu ton takımı (hoparlör) ve mikrofonla DTMF çözücü.
+- RADAR MENU > AIRPORT WEATHER: METAR / TAF (aviationweather.gov), çözülmüş satırlar ve uçuş kategorisi; sayfa açıkken 10 dakikada bir.
+
+## 5.10
+- HAM RADIO > PROPAGATION > **OPENINGS**: VHF/UHF yayılım açılışları (tropo, sporadik-E). Kaynak: TA3HX'in APRS-Agent servisi (izinle). Ev karesi ve gerekiyorsa komşu kare 30 dakikada bir okunur. ALERT (OFF / 300 / 1000 / ANY km): yakında yeni bir açılış bildirilince sesli uyarı; son üç saatte yakın açılış varsa PROPAGATION kutusunda "VHF OPENING NOW".
+- Düzeltme: röle listesi indirildikten sonra ana döngü onu okuyana kadar ortak tampona başka indirme yazılmıyor (yoksa liste "beklenen biçimde değil" diye reddedilebiliyordu).
+
 ## 5.9.2
 - Sayfa değişirken ekran atlaması: 5.9.1'deki kural, iç bellek parçalıyken (en büyük blok ~30 kB) TLS tamponlarını yine PSRAM'e koyuyordu. Artık tampon iç bellekte 6 kB pay bırakarak sığıyorsa oraya konur; PSRAM yalnızca sığmadığında kullanılır ve bu durum seri porta "TLS: ... PSRAM'e kondu" diye yazılır.
 - DMR ses çözücüsü dinleme bitince (DMR modundan çıkış, ekran uykusu, LISTEN kapalı) kapanır: görev yığını (8 kB) ve FFT planı iç belleğe geri döner. Sonraki dinlemede yeniden kurulur.

@@ -1,10 +1,10 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v5.9.1 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v5.11 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
-> Ekran görüntüleri bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunun aynısı, örnek verilerle çalıştırıldı. Görünen çağrı işaretleri, mesajlar, konuşmalar ve uydu saatleri deneme verisidir. APRS harita ekranının görüntüsü yok, çünkü simülasyon gerçek harita karolarını indirmez.
+> APRS haritası dışındaki ekran görüntüleri bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunun aynısı, örnek verilerle çalıştırıldı. Görünen çağrı işaretleri, mesajlar, konuşmalar ve uydu saatleri deneme verisidir. APRS haritası kartın ekranından çekildi (simülasyon gerçek harita karolarını indirmez).
 
 ## İçindekiler
 
@@ -18,6 +18,8 @@ EVBoard AirRadar v5.9.1 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda d
 8. [Uydular](#8-uydular)
    - [MESH (Meshtastic)](#8b-mesh-meshtastic)
 9. [HAM RADIO](#9-ham-radio)
+   - [POTA](#9b-pota)
+   - [GPS](#9c-gps)
 10. [BOOT tuşu](#10-boot-tuşu)
 11. [Sorun giderme](#11-sorun-giderme)
 
@@ -50,7 +52,7 @@ Cihaz her açılışta HOME ekranıyla başlar. Bir kutuya dokunmak o bölümü 
 | DMR | BrandMeister'da kim, hangi grupta konuşuyor |
 | SATELLITES | Amatör uyduların geçişleri |
 | MESH | Meshtastic ağındaki mesajlar ve düğümler |
-| HAM RADIO | İşaret istasyonları, bant planı, röleler, yayılım, araçlar, defter, POTA spotları |
+| HAM RADIO | İşaret istasyonları, bant planı, röleler, yayılım, araçlar, defter, POTA spotları, acil durum frekansları |
 | CLOCK | İstasyon saati: UTC ve yerel saat, lokator, gün doğumu ve batımı, gece-gündüz haritası ([HAM RADIO bölümünde](#clock) anlatılır) |
 | GPS | Karta bağlı GPS modülünden konum ([GPS](#9c-gps) bölümü) |
 | SETTINGS | Bütün modların ortak ayarları |
@@ -160,7 +162,7 @@ HOME > SETTINGS > SOUND. Kartın hoparlör bağlantısına bir hoparlör takıl�
 | APRS MESSAGE | Yeni APRS mesajının sesi: OFF / DOUBLE (çift) / SINGLE (tek) / TRIPLE (üçlü) |
 | MESH MESSAGE | Yeni MESH mesajının sesi; ikisi kulaktan ayırt edilsin diye ayrı seçilir |
 | SATELLITE ALARM | Kurulu geçiş uyarısının sesi: ON / OFF. Kapalıyken uyarı yine ekranı açar |
-| EMERGENCY ALARM | APRS acil durum alarmı ([APRS bölümüne](#acil-durum-alarmı) bakın): OFF / ON / ON + QUIET HRS |
+| EMERGENCY ALARM | APRS ve radar (7500/7600/7700) acil durum alarmı ([APRS bölümüne](#acil-durum-alarmı) bakın): OFF / ON / ON + QUIET HRS |
 | KEY CLICK | Her dokunuşta kısa bir tık sesi: OFF / ON |
 | QUIET HOURS | Sessiz saatler: OFF / 22:00 - 07:00 / 23:00 - 07:00 / 00:00 - 08:00 (yerel saat) |
 
@@ -184,10 +186,13 @@ Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS
 - **Boş yere dokunmak:** uzaklığa göre sıralı uçak listesi.
 - **Veriden düşen uçak** 90 saniye boyunca tahmini konumuyla gösterilir.
 - **Güzergâh** gönüllülerin tuttuğu bir veritabanından gelir ve yanlış olabilir; uçağın konumu ve yönüyle bağdaşmayan güzergâh gösterilmez.
+- **Acil durum kodu (sürüm 5.11):** menzildeki bir uçak 7500 (kaçırılma), 7600 (telsiz arızası) ya da 7700 (genel acil durum) yayınlarsa radar onu kırmızı çizer, sol üstte kodu ve çağrı adını yazar, sesli uyarı verir ve LED hızlı kırmızı yanar. Aynı uçak 30 dakikada bir kez öter; uyarı uçağın ayrıntı sayfası açılınca, uçak listeden çıkınca ya da 10 dakika sonra susar. Ayar APRS acil durum alarmıyla ortaktır: SETTINGS > SOUND > EMERGENCY ALARM.
+- **AIRPORT WEATHER (MENU, sürüm 5.11):** seçtiğiniz meydanın METAR'ı ve TAF'ı (NOAA Aviation Weather Center, aviationweather.gov). **STATION** ile dört harfli ICAO kodunu girin (ör. LTAC, LTFM). Rapor çözülür: rüzgâr (G = hamle), görüş, hava olayı, bulutlar, sıcaklık ve çiy noktası, QNH; sağ üstte uçuş kategorisi (VFR / MVFR / IFR / LIFR, ABD sınırlarına göre). Altta ham TAF, değişim gruplarından bölünmüş olarak. Sayfa açıkken 10 dakikada bir yenilenir; **UPDATE** en çok dakikada bir. Uçuş planlaması için değildir.
 
 <table><tr>
 <td align="center"><img src="img/manual/radar-menu.png" width="240" alt="Radar menüsü"><br>MENU</td>
 <td align="center"><img src="img/manual/radar-settings.png" width="240" alt="Radar ayarları"><br>RADAR SETTINGS</td>
+<td align="center"><img src="img/manual/radar-metar.png" width="240" alt="Meydan hava raporu"><br>AIRPORT WEATHER</td>
 </tr></table>
 
 | Ayar | Açıklama |
@@ -295,7 +300,7 @@ NEW'e basınca önce alıcı, sonra metin seçilir.
 
 ## 7. DMR izleme
 
-BrandMeister ağında, seçtiğiniz konuşma gruplarında o an kimin konuştuğunu ve son konuşmaları gösterir. Ses çalmaz.
+BrandMeister ağında, seçtiğiniz konuşma gruplarında o an kimin konuştuğunu ve son konuşmaları gösterir. LISTEN ile görüşmeler hoparlörden dinlenir (aşağıda).
 
 <table><tr>
 <td align="center"><img src="img/manual/dmr.png" width="240" alt="DMR izleme"><br>DMR izleme</td>
@@ -461,8 +466,11 @@ Röle bilgisi gönüllülerin tuttuğu listelerden derlenmiştir ve sahada doğr
 
 Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, güneş rüzgârı hızı ve manyetik alan (Bz, Bt). Veri NOAA SWPC'den gelir, sayfa açıkken 30 dakikada bir yenilenir. Alttaki yorum satırları bu göstergelere dayanan genel kurallardır, tahmin değildir.
 
+**OPENINGS** düğmesi VHF/UHF açılışlarını gösterir (sürüm 5.10). Kaynak, TA3HX'in [APRS-Agent](https://aprsagent.com) servisidir; servis, bir igate'in 144.800'de bir istasyonu kendi geçmişine göre olağandışı uzaktan doğrudan duyduğu yolları (tropo, sporadik-E) yayınlar. Her satırda ne zaman olduğu, Maidenhead karesi, servisin otomatik yorumu (ör. tropo/medium), karenin size uzaklığı ve yollar (gönderen > duyan igate, km) yazar. Aynı yol tekrar tekrar bildirildiyse bir kez gösterilir. Evinizin karesi okunur; kare sınırına yakınsanız komşu kare de. **ALERT** (OFF / 300 / 1000 / ANY): bu uzaklık içinde yeni bir açılış bildirilince sesli uyarı (sessiz saatlere uyar; aynı yol 7 gün içinde bir daha ötmez). Uyarı açıkken akış 30 dakikada bir okunur, kapalıyken yalnızca sayfa açıkken. Son üç saatte yakın bir açılış varsa HAM RADIO'daki PROPAGATION kutusunda sarı "VHF OPENING NOW" yazar. Akışın kullanımı için TA3HX'ten izin alınmıştır.
+
 <table><tr>
 <td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Yayılım"><br>PROPAGATION</td>
+<td align="center"><img src="img/manual/ham-openings.png" width="240" alt="Açılışlar"><br>OPENINGS</td>
 </tr></table>
 
 ### TOOLS
@@ -483,6 +491,12 @@ Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, g�
   - **Çalıştırıcı:** PRACTICE ile içerik seçilir (harfler, rakamlar, ikisi birlikte, çağrı işaretleri, kısaltmalar ve Q kodları). **NEW** yeni bir rastgele metin çalar ve soru işaretleri gösterir; duyduğunuzu yazın, sonra **SHOW** ile metni ve nokta-çizgi karşılığını görün. **REPEAT** aynı metni yeniden çalar.
   - **ENCODER: PLAY A TEXT (kodlayıcı):** en çok 60 karakter yazın (harf, rakam ve / ? . , =); metin Mors olarak çalınır ve nokta-çizgi karşılığıyla gösterilir. REPEAT yeniden çalar.
   - **DECODER: MICROPHONE (çözücü):** kart üzerindeki mikrofonla dinler ve duyduğunu yazar. Kartı telsizin hoparlörüne yakın tutun. Yaklaşık 350 - 1750 Hz arasındaki tonları 8 - 40 WPM hızlarında izler; hızı kendisi öğrenir, bu yüzden ilk harfler yanlış çıkabilir. Çubuk ton düzeyini gösterir ve ton duyulurken sarıya döner; sağdaki sayı kestirilen hızdır. **GAIN** mikrofon kazancını değiştirir (18 / 24 / 30 / 36 dB): çubuk neredeyse hiç oynamıyorsa artırın, sessiz odada sürekli sarı kalıyorsa azaltın. **TEST** hoparlörden CQ TEST çalar; böylece bütün zinciri deneyebilirsiniz. **CLEAR** metni siler. `*` tanınmayan karakteri gösterir. Elle gönderilen düzensiz Mors, konuşma ve aynı frekanstaki gürültü doğruluğu düşürür.
+- **DTMF (sürüm 5.11):** 16 tuşlu DTMF takımı (0-9, * #, A-D). Bir tuşa dokununca iki tonu hoparlörden 150 ms çalınır ve SENT satırına yazılır; röle ya da EchoLink komutu göndermek için telsizin mikrofonuna tutun. Mikrofon aynı anda dinler: duyduğu tuşlar HEARD satırına yazılır (en az 50 ms süren tonlar). Çubuk satır tonunun düzeyidir. **GAIN** mikrofon kazancı (Mors çözücüyle ortak), **CLEAR** iki satırı siler.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-dtmf.png" width="240" alt="DTMF"><br>DTMF</td>
+<td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Araçlar"><br>TOOLS</td>
+</tr></table>
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-prefix.png" width="240" alt="Önekten ülke"><br>PREFIX LOOKUP</td>

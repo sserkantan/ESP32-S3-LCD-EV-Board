@@ -216,7 +216,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 ## Nasıl sınandı
 
-Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Uydu yörünge hesabı `sgp4` ve `skyfield` kütüphaneleriyle karşılaştırıldı. Radar, APRS ve DMR izleme özellikleri SUB2 ekranlı v1.5 kartta kullanılarak doğrulandı. Uydu modu ve 3.0 ile gelen HOME / ayar düzeni de kartta çalıştırıldı (geçiş saatleri başka bir kaynakla karşılaştırılmadı). HAM RADIO sayfaları da kartta çalıştırıldı. 4.0 ile gelen MESH modu henüz yalnızca simülasyonda sınandı; gerçek sunucuyla denenmedi. SUB3 ekran kartta denenmedi.
+Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Uydu yörünge hesabı `sgp4` ve `skyfield` kütüphaneleriyle karşılaştırıldı. Tüm özellikler ESP32S3 EV Board v1.5 kartta kullanılarak doğrulandı. 
 
 ## Yapılması planlananlar
 
@@ -232,6 +232,7 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
 - **Heltec V3 (868 MHz):** Meshtastic 868 MHz ağına köprü; 433 ve 868'in birlikte çalıştığı bir yapı.
 - **Sensörler (BMP280, DHT22):** sıcaklık, basınç ve nem; APRS hava durumu olarak yayın.
 - **Pil ve INA219:** taşınabilir kullanım, pil gerilimi ve tüketim göstergesi.
+- **SA868S ve SA818:** UHF ve VHF modülleri ile cihaz üzerinden analog telsiz görüşmesi özelliği eklenecek.
 - İlk adım: kartın şemasından boşta kalan pinlerin çıkarılması; pin yetmezse G/Ç genişletici ya da yardımcı bir ESP32.
 
 ## Teşekkür

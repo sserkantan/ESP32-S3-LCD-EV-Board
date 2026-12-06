@@ -4478,7 +4478,7 @@ static void drawListPage() {
 // ============================================================================
 // [6] DOKUNMATİK ARAYÜZ: menü, WiFi kurulumu, ekran klavyesi  (480x480 ekran)
 // ============================================================================
-#define FW_VERSION "5.9.1"
+#define FW_VERSION "5.9.2"
 
 // ---------- Çalışma modu ve harita ayarları ----------
 // Cihaz üç moddan birinde çalışır: uçak radarı, APRS haritası ya da DMR izleme.
@@ -8279,9 +8279,11 @@ static bool      otLinear = false, otAmbeSeen = false, otFirstFrame = true;
 // ---- AMBE+2 çözme görevi ----
 // Ana döngüyü bekletmemek için çözme ayrı görevde (çekirdek 0) yapılır; paketler bir sıradan gelir.
 // Bir paket (60 ms ses) 60 ms'den kısa sürede çözülmelidir; süreler konuşma sonunda seri porta yazılır.
-struct AmbeItem { uint8_t kind; uint8_t data[27]; };   // kind 0: ses paketi, 1: yeni konuşma (çözücü sıfırlanır)
+struct AmbeItem { uint8_t kind; uint8_t data[27]; };   // kind 0: ses paketi, 1: yeni konuşma (çözücü sıfırlanır), 2: kapan
 static QueueHandle_t     ambeQueue = nullptr;
 static TaskHandle_t      ambeTaskHandle = nullptr;
+static volatile bool     ambeTaskDone = false;
+static uint32_t          ambeStackFree = 0;              // görev yığınında hiç kullanılmamış en az bayt (ayar için)
 static bool              ambeTried = false, ambeOk = false;
 static uint32_t         ambeDecoded = 0, ambeDropped = 0, ambeErrs = 0, ambeUsSum = 0, ambeUsMax = 0, ambeUsLast = 0;      // (yalnızca istatistik)
 
@@ -8291,6 +8293,12 @@ static void ambeTask(void*) {
   for (;;) {
     if (xQueueReceive(ambeQueue, &it, portMAX_DELAY) != pdTRUE) continue;
     if (it.kind == 1) { dmrAmbeReset(); continue; }
+    if (it.kind == 2) {                                 // dinleme bitti: iç belleği geri ver
+      ambeStackFree = (uint32_t)uxTaskGetStackHighWaterMark(nullptr);
+      dmrAmbeFree();
+      ambeTaskDone = true;
+      vTaskDelete(nullptr);
+    }
     const uint32_t t0 = micros();
     for (int k = 0; k < 3; k++) {
       ambeErrs += (uint32_t)dmrAmbeDecodeAir(it.data + 9 * k, pcm);
@@ -8308,6 +8316,7 @@ static void ambeTask(void*) {
 static bool ambeStart() {
   if (ambeTried) return ambeOk;
   ambeTried = true;
+  ambeTaskDone = false;
   if (!dmrAmbeInit()) { Serial.println("DMR ses: AMBE cozucu icin bellek yok"); return false; }
   ambeQueue = xQueueCreate(24, sizeof(AmbeItem));      // 24 paket: yaklaşık 1,4 saniye
   if (ambeQueue == nullptr || xTaskCreatePinnedToCore(ambeTask, "ambe", 8192, nullptr, 1, &ambeTaskHandle, 0) != pdPASS) {
@@ -8317,6 +8326,30 @@ static bool ambeStart() {
   ambeOk = true;
   Serial.printf("DMR ses: AMBE+2 cozucu hazir (bos bellek %u)\n", (unsigned)ESP.getFreeHeap());
   return true;
+}
+
+// Dinleme bitince (DMR modundan çıkış, ekran uykusu, LISTEN kapalı): görev ve çözücü belleği bırakılır.
+// Görev yığını (8 kB) ve FFT planı iç bellektedir; diğer sayfalardaki HTTPS bağlantıları bu belleği
+// kullanabilsin (yoksa şifreleme tamponları PSRAM'e düşer ve ekran kayar). Sonraki dinlemede yeniden kurulur.
+static void ambeStop() {
+  if (!ambeTried) return;
+  if (ambeOk && ambeQueue != nullptr) {
+    AmbeItem it;
+    it.kind = 2;
+    xQueueReset(ambeQueue);                             // (bekleyen ses paketleri atılır)
+    if (xQueueSend(ambeQueue, &it, pdMS_TO_TICKS(500)) == pdTRUE) {
+      for (int k = 0; k < 100 && !ambeTaskDone; k++) delay(5);
+    }
+    if (!ambeTaskDone) { Serial.println("DMR ses: cozme gorevi kapanmadi, bellek tutuluyor"); return; }
+    vQueueDelete(ambeQueue);
+  } else if (ambeQueue != nullptr) {
+    vQueueDelete(ambeQueue);
+  }
+  ambeQueue = nullptr;
+  ambeTaskHandle = nullptr;
+  ambeTried = ambeOk = false;
+  Serial.printf("DMR ses: cozucu kapatildi, bellek birakildi (bos bellek %u, gorev yiginindan kullanilmayan %lu bayt)\n",
+                (unsigned)ESP.getFreeHeap(), (unsigned long)ambeStackFree);
 }
 
 // Konuşma bitti: süreleri bildirir, çözücüyü sıradaki konuşma için sıfırlatır
@@ -8329,7 +8362,7 @@ static void ambeTalkEnd() {
   ambeDecoded = ambeDropped = ambeErrs = ambeUsSum = ambeUsMax = 0;
   AmbeItem it;
   it.kind = 1;
-  xQueueSend(ambeQueue, &it, 0);
+  if (ambeQueue != nullptr) xQueueSend(ambeQueue, &it, 0);
 }
 static char      otTalker[28] = "";       // sesi gelen konuşma: "TA1ABC > 286"
 static bool      otSubPending = false;    // gruplar henüz istenmedi (ayar onayı bekleniyor)
@@ -8435,7 +8468,8 @@ static void otStop() {
   }
   otState = OT_OFF;
   otTalker[0] = '\0';
-  ambeTalkEnd();                                        // (yarım kalan konuşma: çözücü sıfırlanır)
+  ambeTalkEnd();                                        // (yarım kalan konuşma: istatistik)
+  ambeStop();                                           // (görev ve çözücü belleği bırakılır)
 }
 
 // Sunucudan gelen bir paket
@@ -15911,15 +15945,32 @@ static void refreshDataViews() {
 // ---------- Şifreleme (TLS) belleği ----------
 // TLS el sıkışması iki adet ~17 kB'lık tampon ister. Çekirdek bunları iç bellekten alır; APRS, MESH ve
 // DMR ses çözücüsü açıkken en büyük iç bellek bloğu ~30 kB'a iniyor ve HTTPS indirmeleri -1 ile
-// düşüyordu. Önce iç bellek denenir (hızlı, ekranın PSRAM yolunu yormaz); büyük bir tampon iç bellekte
-// 16 kB pay bırakmadan sığmıyorsa PSRAM'den alınır.
+// düşüyordu. Tamponlar PSRAM'deyken şifre çözme ekranla aynı bellek yolunu kullanır ve sayfa
+// değişirken ekran kayıyordu (v5.8.2). Bu yüzden önce iç bellek denenir; büyük bir tampon iç bellekte
+// 6 kB pay bırakarak sığmıyorsa (yalnızca o zaman) PSRAM'den alınır ve seri porta yazılır.
+static volatile uint32_t tlsPsramCount = 0;             // PSRAM'e düşen TLS tamponu (açılıştan beri)
+static volatile uint32_t tlsPsramBlock = 0;             // o anda en büyük iç bellek bloğu
 static void* tlsCalloc(size_t n, size_t size) {
   const size_t bytes = n * size;
   void* p = nullptr;
-  if (bytes < 4096 || heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) >= bytes + 16384)
+  const size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+  if (bytes < 4096 || block >= bytes + 6144)
     p = heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-  if (p == nullptr) p = heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (p == nullptr) {
+    p = heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (p != nullptr) { tlsPsramBlock = (uint32_t)block; tlsPsramCount = tlsPsramCount + 1; }
+  }
   return p ? p : heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
+
+// Ana döngüden: PSRAM'e düşen TLS tamponlarını bildirir (ekran kayması görülürse kayıtla eşleştirmek için)
+static void tlsService(uint32_t now) {
+  static uint32_t seen = 0, lastMs = 0;
+  if (tlsPsramCount == seen || now - lastMs < 5000) return;
+  lastMs = now;
+  Serial.printf("TLS: %lu tampon PSRAM'e kondu (ic bellek yetmedi: en buyuk blok %lu, bos %u)\n",
+                (unsigned long)(tlsPsramCount - seen), (unsigned long)tlsPsramBlock, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+  seen = tlsPsramCount;
 }
 static void tlsFree(void* p) { heap_caps_free(p); }
 
@@ -16022,6 +16073,7 @@ void loop() {
   wxService(now);
   potaService(now);
   bgMemService(now);
+  tlsService(now);
   gpsService(now);
   wifiRoamService(now);
 

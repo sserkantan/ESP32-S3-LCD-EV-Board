@@ -8,6 +8,7 @@
 #include "cgolay24128.h"
 
 extern "C" int ambe2450_prepare(void);
+extern "C" void mbe_releaseFftPlan(void);
 
 static mbe_parms* ambeParms = nullptr;                  // cur, prev, prev_enhanced
 
@@ -23,6 +24,12 @@ bool dmrAmbeInit() {
   if (!ambeParms) return false;
   mbe_initMbeParms(&ambeParms[0], &ambeParms[1], &ambeParms[2]);
   return true;
+}
+
+void dmrAmbeFree() {
+  mbe_releaseFftPlan();                                 // (iç bellekteki FFT planı)
+  free(ambeParms);
+  ambeParms = nullptr;                                  // (PSRAM'deki kosinüs tabloları kalır, yeniden hesaplanmaz)
 }
 
 void dmrAmbeReset() {

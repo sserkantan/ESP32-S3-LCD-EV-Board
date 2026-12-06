@@ -70,6 +70,15 @@ mbe_get_fft_plan(void) {
     return mbe_fft_plan_instance;
 }
 
+/* EVBoard AirRadar: FFT planini birakir (bir sonraki cozmede yeniden kurulur) */
+void
+mbe_releaseFftPlan(void) {
+    if (mbe_fft_plan_instance != NULL) {
+        mbe_fft_plan_free(mbe_fft_plan_instance);
+        mbe_fft_plan_instance = NULL;
+    }
+}
+
 void
 mbe_setThreadRngSeed(uint32_t seed) {
     if (seed == 0u) {

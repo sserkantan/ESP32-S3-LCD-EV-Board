@@ -2,6 +2,11 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 5.9.2
+- Sayfa değişirken ekran atlaması: 5.9.1'deki kural, iç bellek parçalıyken (en büyük blok ~30 kB) TLS tamponlarını yine PSRAM'e koyuyordu. Artık tampon iç bellekte 6 kB pay bırakarak sığıyorsa oraya konur; PSRAM yalnızca sığmadığında kullanılır ve bu durum seri porta "TLS: ... PSRAM'e kondu" diye yazılır.
+- DMR ses çözücüsü dinleme bitince (DMR modundan çıkış, ekran uykusu, LISTEN kapalı) kapanır: görev yığını (8 kB) ve FFT planı iç belleğe geri döner. Sonraki dinlemede yeniden kurulur.
+- Röle listesi (Code/repeaters.csv): 6 Aralık 2026 tarihli amatortelsizcilik.com.tr / akrad.org.tr derlemesiyle güncellendi (9 yeni kayıt, 14 durum ve ton notu).
+
 ## 5.9.1
 - Ekran (SUB2): piksel saati 16 MHz'ten 12 MHz'e indirildi (yaklaşık 60 Hz yerine 45 Hz). DMR sesi çözülürken ve TLS bağlantısı kurulurken görüntü bir satır kayıp titriyordu: panel görüntüyü PSRAM'den okuyor ve yol yoğunlaşınca yetişemiyordu.
 - TLS belleği: önce iç bellek denenir; büyük tampon 16 kB pay bırakmadan sığmıyorsa PSRAM kullanılır (5.8.2'de her zaman PSRAM'di).

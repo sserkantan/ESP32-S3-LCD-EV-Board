@@ -1,6 +1,6 @@
 # User manual
 
-For EVBoard AirRadar v5.18. Button and row names are written as they appear on the screen.
+For EVBoard AirRadar v5.19. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -78,7 +78,7 @@ HOME > SETTINGS.
 | UNITS | Distance, altitude and speed units |
 | SCREEN & LED | Automatic screen-off, status LED, screen rotation, touch test (below) |
 | SOUND | Volume, message tones, key click, quiet hours (below) |
-| FACTORY RESET | Erases all settings, WiFi details, messages and map storage; asks for confirmation |
+| FACTORY RESET | Erases all settings, WiFi details, messages, the logbook, weather history, the SSTV picture and map storage; asks for confirmation. Back up the logbook (DOWNLOAD ADIF) and the picture from the web panel first |
 
 ### WIFI
 
@@ -256,7 +256,7 @@ MENU > APRS SETTINGS.
 | CALLSIGN LABELS | Callsign next to each station |
 | KEEP STATIONS | How long a station that is no longer heard stays on the map |
 | CLEAR MESSAGES | Deletes stored messages; a second tap confirms |
-| CLEAR MAP CACHE | Deletes stored map tiles; shows how full the storage is; a second tap confirms |
+| CLEAR MAP CACHE | Deletes only the stored map tiles; the logbook, messages, weather history and SSTV picture are kept (5.18.1). Shows how full the storage is; a second tap confirms |
 | STAY CONNECTED | Keeps the APRS connection open in other modes (OFF / IN ALL MODES); details in the [MESH section](#8b-mesh-meshtastic) |
 
 ### Position reporting (BEACON)
@@ -393,7 +393,7 @@ Shows the traffic that Meshtastic nodes forward to an MQTT server and sends mess
 
 <img src="img/manual/mesh-packets.png" width="240" alt="Packet log">
 
-- **Messages are kept:** the last 40 messages and 80 nodes are written to the device's file storage and come back after a power cycle. Writing happens while you change pages (at most once a minute); if you stay on one page, the screen is briefly redrawn every 10 minutes to save. Messages from the last few minutes can be lost if power is cut suddenly. APRS SETTINGS > CLEAR MAP CACHE and FACTORY RESET erase this record too.
+- **Messages are kept:** the last 40 messages and 80 nodes are written to the device's file storage and come back after a power cycle. Writing happens while you change pages (at most once a minute); if you stay on one page, the screen is briefly redrawn every 10 minutes to save. Messages from the last few minutes can be lost if power is cut suddenly. FACTORY RESET erases this record too; since 5.18.1 CLEAR MAP CACHE does not.
 - **How sending works:** the device appears on the network as a virtual node with your callsign. A message goes to the MQTT server; whether it reaches the radio side depends on a gateway node forwarding it. To send, the channel name (MESH SETTINGS > CHANNEL) must match the network's.
 - Only traffic forwarded to MQTT is visible; the content of encrypted channels cannot be read.
 
@@ -537,18 +537,40 @@ Offline calculators and reference cards.
 <td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Tools"><br>TOOLS</td>
 </tr></table>
 
-**SSTV (version 5.18):** decodes slow-scan TV pictures from the board's microphone. Hold the radio's speaker close to the board's microphone.
+**SSTV (version 5.18, sending and gallery 5.19):** three tabs: RECEIVE, GALLERY, SEND.
+
+*RECEIVE* — decodes slow-scan TV pictures from the board's microphone. Hold the radio's speaker close to the board's microphone.
 
 - The mode is taken from the VIS code at the start of the picture: Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180. Pictures from the ISS are usually PD 120, PD 180 or Robot 36.
 - The picture is drawn line by line as it arrives. The sync pulse of every line is tracked, so the slant caused by slightly different sound card clocks corrects itself.
-- The gauge in the middle is the current audio frequency (1100–2300 Hz; 1200 sync, 1500 black, 2300 white). A mark resting at 1900 Hz before a picture is the leader tone.
-- A finished picture (or one cut short when the signal stops) is kept on the device as `sstv.bmp` and downloaded with **LAST SSTV PICTURE** in the web panel. A new picture replaces the old one.
+- The gauge at the bottom is the current audio frequency (1100–2300 Hz; 1200 sync, 1500 black, 2300 white).
+- A finished picture (or one cut short when the signal stops) is added to the gallery as received.
 - **GAIN** is the microphone gain (shared with Morse and DTMF), **RESTART** drops a picture in progress and waits for a new one.
-- Modes without a VIS code, or unsupported ones, are not decoded; an unsupported code is shown on screen. With the on-board microphone, room noise shows up as snow in the picture; keep the radio's audio close to the microphone in a quiet place.
+- The receiver listens only while the RECEIVE tab is open.
+
+*GALLERY* — received (green frame) and to-send (yellow frame) pictures, newest first, 12 per page. Up to 12 received and 12 to-send pictures are kept; when full, the oldest of that kind goes. Tap one to see it large with its mode, time and how often it was sent. **SEND** takes it to the SEND tab, **DELETE** (two taps) erases it.
+
+*SEND* — plays the chosen picture as SSTV on the board's audio output; the radio goes on air with VOX (or you hold PTT; the board cannot press PTT).
+
+- **MODE:** Robot 36, Martin M1, Martin M2, Scottie S1, Scottie S2, PD 120, PD 180. Its length is shown below.
+- **SPEAKER / CABLE:** SPEAKER is for holding the board's speaker to the radio's microphone. CABLE is for a cable from the board's audio output to the radio's microphone input: the sound is very low; depending on the radio an attenuator may still be needed.
+- **LEVEL 1–5:** output level. Find the lowest level that opens VOX without over-deviating.
+- **ID ON / OFF:** your callsign and locator are written at the bottom of the picture. Keep it on for identification.
+- **PICTURE:** switches between CQ CARD (callsign, locator, date), TEST BARS and the picture chosen in the gallery.
+- **START:** a 3-second countdown (for the radio's VOX and for you), then short tones that open VOX, the VIS code and the picture. The top line shows the time left. **STOP** ends it. Leaving the SSTV pages also stops sending.
+- A gallery picture that was sent is marked "sent N".
+
+*Web panel* — with HOME > SETTINGS > WIFI > WEB open, the browser has an **SSTV PICTURES** section:
+
+- Received and to-send pictures are listed with thumbnails. **BMP** downloads, **DEL** deletes.
+- **UPLOAD PICTURE:** choose a picture on the phone or computer. The browser crops and scales it to 320×256 and uploads it; it appears in the gallery as to-send.
+- **SEND** (or SEND CQ CARD / SEND TEST BARS) leaves a send request and sets the chosen mode. Nothing is sent by itself: on the device, HAM TOOLS > SSTV > SEND shows "REQUEST FROM THE WEB PANEL" above the picture and **START** begins. This keeps a remote click from putting a VOX radio on air.
+- **LAST SSTV PICTURE** in the LOGBOOK section downloads the newest received picture.
 
 <table><tr>
-<td align="center"><img src="img/manual/ham-sstv.png" width="240" alt="SSTV"><br>SSTV (simulation: Martin M1)</td>
-<td align="center"><img src="img/manual/ham-sstv-robot.png" width="240" alt="SSTV noisy"><br>Robot 36 with noise (simulation)</td>
+<td align="center"><img src="img/manual/ham-sstv.png" width="240" alt="SSTV"><br>RECEIVE (simulation: Martin M1)</td>
+<td align="center"><img src="img/manual/ham-sstv-gallery.png" width="240" alt="Gallery"><br>GALLERY</td>
+<td align="center"><img src="img/manual/ham-sstv-send.png" width="240" alt="Sending"><br>SEND (sending)</td>
 </tr></table>
 
 <table><tr>

@@ -314,10 +314,15 @@ enum { BK_SAT = 0, BK_WEAK, BK_BEACON, BK_ALL, BK_DIGI, BK_RPT_IN, BK_SPACE, BK_
 struct BandSeg  { uint32_t lo, hi; uint8_t kind; const char* name; const char* modes; const char* bw; };   // lo, hi: Hz
 struct BandSpot { uint32_t hz; const char* text; };
 // Bant planı sayfasındaki bir bant. tr: 0 IARU R1 bandı, 1 Türkiye VHF, 2 Türkiye UHF (kanal adları ve kayma bunlarda)
+struct SstvItem { uint32_t id, unix, lastSent; uint16_t rows; uint8_t kind, sent; int8_t mode; char note[23]; };   // SSTV galeri kaydı
+struct SstvPart { uint16_t hz; uint8_t ch; uint16_t npx; float ms; };                                               // SSTV gönderimde satır parçası
 struct SstvMode { const char* name; uint8_t vis, fam; uint16_t lines, outH; float syncMs, porchMs, sepMs, scanMs, lineMs; };   // SSTV
 struct GpsSat   { uint16_t az; uint8_t prn, el, snr, sys; };   // GSV'den bir uydu (sys: 0 GP, 1 GL, 2 GA, 3 GB/BD, 4 öteki)
 struct DxSpot   { uint32_t hz; char call[13]; char spotter[13]; char comment[34]; char hhmm[5]; uint8_t rbn, seen; };   // DX CLUSTER
-static volatile bool dxcJob = false, losJob = false;    // DX CLUSTER bağlantısı, görüş hattı indirmesi (görevde)
+static volatile bool dxcJob = false, losJob = false;
+static volatile bool sstvTxOn = false, sstvTxEnded = false;   // SSTV gönderme (ses görevi örnekleri üretir)
+static uint32_t sstvTxCountMs = 0;                       // SSTV gönderme geri sayımının bitişi (0: yok)
+static int sstvTxFill(int16_t* out, int n);    // DX CLUSTER bağlantısı, görüş hattı indirmesi (görevde)
 static int dxcPage = 0;
 struct BandDef  { const char* tab; const char* title; uint32_t lo, hi; const BandSeg* segs; uint8_t nSegs; const BandSpot* spots; uint8_t nSpots; uint8_t tr; };
 
@@ -2190,6 +2195,38 @@ static int tilePrune(size_t needFree) {
   return removed;
 }
 
+// Bütün harita karolarını ve klasörlerini siler (/t altı). Bölümdeki öteki dosyalara (defter, mesajlar,
+// hava geçmişi, SSTV resmi, röle listesi) dokunmaz. v5.18.1'e kadar bunun yerine bölüm biçimlendiriliyordu.
+static int tileDeleteAll() {
+  int removed = 0;
+  char path[48];
+  File root = FFat.open("/t");
+  if (!root || !root.isDirectory()) return 0;
+  for (File zd = root.openNextFile(); zd; zd = root.openNextFile()) {
+    if (!zd.isDirectory()) continue;
+    const int z = atoi(zd.name());
+    for (File xd = zd.openNextFile(); xd; xd = zd.openNextFile()) {
+      if (!xd.isDirectory()) continue;
+      const long x = atol(xd.name());
+      for (File f = xd.openNextFile(); f; f = xd.openNextFile()) {
+        snprintf(path, sizeof(path), "/t/%d/%ld/%s", z, x, f.name());
+        f.close();
+        if (FFat.remove(path)) removed++;
+      }
+      xd.close();
+      snprintf(path, sizeof(path), "/t/%d/%ld", z, x);
+      FFat.rmdir(path);
+    }
+    zd.close();
+    snprintf(path, sizeof(path), "/t/%d", z);
+    FFat.rmdir(path);
+  }
+  root.close();
+  FFat.rmdir("/t");
+  Serial.printf("Harita bellegi: %d karo silindi (oteki dosyalar duruyor)\n", removed);
+  return removed;
+}
+
 // HTTPClient'ın indirdiğini doğrudan bir bellek alanına yazan akış
 class MemStream : public Stream {
 public:
@@ -2247,11 +2284,9 @@ static void tileRun() {
     if (!fsReady || tileLen == 0) return;
     if (FFat.freeBytes() < tileLen + 64 * 1024) {       // yer azaldı: önce gereksiz karoları sil
       tilePrune(TILE_PRUNE_FREE);
-      if (FFat.freeBytes() < tileLen + 64 * 1024) {     // yine yetmiyorsa bölümü sıfırla
-        FFat.end();
-        FFat.format();
-        fsReady = FFat.begin(false);
-        if (!fsReady) return;
+      if (FFat.freeBytes() < tileLen + 64 * 1024) {     // yine yetmiyorsa karo saklanmaz (bölüm asla biçimlendirilmez:
+        Serial.println("Harita bellegi dolu: karo saklanmadi");   // defter, mesajlar, resim de oradadır)
+        return;
       }
     }
     char dir[32];
@@ -4049,7 +4084,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_MODE, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -4963,7 +4998,7 @@ static void drawListPage() {
 // ============================================================================
 // [6] DOKUNMATİK ARAYÜZ: menü, WiFi kurulumu, ekran klavyesi  (480x480 ekran)
 // ============================================================================
-#define FW_VERSION "5.18"
+#define FW_VERSION "5.19"
 
 // ---------- Çalışma modu ve harita ayarları ----------
 // Cihaz üç moddan birinde çalışır: uçak radarı, APRS haritası ya da DMR izleme.
@@ -5620,7 +5655,8 @@ static void drawResetPage() {
   uiCenterText("location and callsign", 166, TFT_WHITE);
   uiCenterText("all settings of every mode", 192, TFT_WHITE);
   uiCenterText("DMR account", 218, TFT_WHITE);
-  uiCenterText("saved map tiles and orbit data", 244, TFT_WHITE);
+  uiCenterText("map tiles, orbit data, LOGBOOK,", 244, TFT_WHITE);
+  uiCenterText("messages, weather, SSTV picture", 270, TFT_WHITE);
   uiCenterText("The device then restarts and", 300, green);
   uiCenterText("asks for a WiFi network again.", 324, green);
   uiButton(RST_ERASE_X,  RST_BTN_Y, RST_BTN_W, RST_BTN_H, "ERASE ALL", false);
@@ -5634,7 +5670,7 @@ static void factoryReset() {
   prefs.clear();
   prefs.end();
   WiFi.disconnect(true, true);                          // WiFi yığınının kendi sakladığı ağ bilgisi
-  FFat.end();                                           // harita karoları
+  FFat.end();                                           // harita karoları, defter, mesajlar, hava geçmişi, SSTV resmi
   FFat.format();
   showMessage("DONE", "restarting...");
   delay(1500);
@@ -6083,7 +6119,7 @@ static void screenWake() {
 
 static void sleepService(uint32_t now) {
   if (SLEEP_MIN[sleepIdx] == 0 || screen == SCR_SLEEP || splitScreen || wifiSetupActive) return;
-  if (screen == SCR_KEYBOARD || screen == SCR_TOUCH_TEST || screen == SCR_WEB || screen == SCR_HAM_CWRX || screen == SCR_HAM_DTMF || screen == SCR_HAM_SSTV) { lastActivityMs = now; return; }      // yazarken / test ederken kapanmaz
+  if (screen == SCR_KEYBOARD || screen == SCR_TOUCH_TEST || screen == SCR_WEB || screen == SCR_HAM_CWRX || screen == SCR_HAM_DTMF || screen == SCR_HAM_SSTV || sstvTxOn || sstvTxCountMs) { lastActivityMs = now; return; }      // yazarken / test ederken kapanmaz
   // (lastActivityMs, döngünün başında alınan "now"dan sonra yazılmış olabilir: dokunuşla uyanırken screenWake millis()'i yazar.
   //  İşaretsiz çıkarma o zaman taşar ve ekran uyanır uyanmaz yeniden kapanıyordu.)
   if ((int32_t)(now - lastActivityMs) < 0) return;
@@ -7835,14 +7871,20 @@ static void aprsClearMessages() {
   msgDirty = true;
 }
 
-// Harita karolarının durduğu bölümü boşaltır (röle listesi de oradadır; kendiliğinden yeniden iner)
+// Yalnızca harita karolarını siler. Defter, mesajlar, hava geçmişi, SSTV resmi ve röle listesi aynı bölümdedir
+// ve korunur. Bölüm hiç bağlanamıyorsa (bozuk) okunacak bir şey olmadığından o zaman biçimlendirilir.
 static void aprsClearMapCache() {
-  showMessage("CLEARING MAP STORAGE", "please wait, up to 1 min");
+  showMessage("CLEARING MAP TILES", "please wait, up to 1 min");
+  if (!fsTried) { fsTried = true; fsReady = FFat.begin(false); }
+  if (fsReady) {
+    tileDeleteAll();
+    return;
+  }
+  Serial.println("FFat baglanamiyor: bolum bicimlendiriliyor");
   FFat.end();
   FFat.format();
-  fsTried = true;
   fsReady = FFat.begin(false);
-  meshStoreDirty = true;                                // mesaj dosyası da silindi: yeniden yazılsın
+  meshStoreDirty = true;
   rptLoaded = false;
   rptFetchedUnix = 0;
 }
@@ -8304,6 +8346,15 @@ static void audioPush(const int16_t* samples, int n) {
 static bool audioTaskStep() {
   static bool playing = false;
   static int16_t out[320];
+  if (sstvTxOn) {                                       // SSTV gönderiliyor: öteki sesler atılır
+    audioTail = audioHead;
+    playing = false;
+    const int n = sstvTxFill(out, 320);
+    if (n <= 0) { sstvTxOn = false; sstvTxEnded = true; return false; }
+    size_t w = 0;
+    i2s_channel_write(audioTx, out, (size_t)n * sizeof(int16_t), &w, 500);
+    return true;
+  }
   const uint32_t have = audioHead - audioTail;
   if (!playing) {
     if (have >= 2880 || (have > 0 && millis() - audioLastPushMs > 200)) playing = true;
@@ -12502,7 +12553,7 @@ static void dtmfTap(int x, int y) {
 // genişliğinde tutulur (PD 120/180: 640x496 yarıya küçültülür). Biten görüntü FFat'ta /sstv.bmp olarak
 // saklanır; web panelinden indirilebilir.
 enum { SSTV_MARTIN = 0, SSTV_SCOTTIE, SSTV_ROBOT36, SSTV_ROBOT72, SSTV_PD };
-const int SSTV_MODES = 10, SSTV_W = 320, SSTV_H = 256, SSTV_X = 80, SSTV_Y = 48;
+const int SSTV_MODES = 10, SSTV_W = 320, SSTV_H = 256, SSTV_X = 80, SSTV_Y = 86;
 static const SstvMode SSTV_MODE[SSTV_MODES] = {
   {"MARTIN M1",  44, SSTV_MARTIN,  256, 256, 4.862f, 0.572f, 0.572f, 146.432f,  446.446f},
   {"MARTIN M2",  40, SSTV_MARTIN,  256, 256, 4.862f, 0.572f, 0.572f,  73.216f,  226.798f},
@@ -12685,7 +12736,7 @@ static void sstvDecodeLine() {
   sstvDirty = true;
 }
 
-static void sstvSaveBmp();
+static void sstvRxSave();
 static void drawSstvStatus();
 
 static void sstvStartImage(int mode, uint32_t t0) {
@@ -12767,6 +12818,7 @@ static void sstvHunt(uint32_t upto) {
 }
 
 static void drawSstvRows();
+static void drawSstvTabs(int active);
 
 // Ana döngüden: halkadaki yeni örnekleri işler, biten satırları çizer
 static void sstvService(uint32_t now) {
@@ -12795,7 +12847,7 @@ static void sstvService(uint32_t now) {
       sstvPos = (uint32_t)sstvLineStart;
       sstvBlockStart = sstvPos;
       drawSstvRows();
-      sstvSaveBmp();
+      sstvRxSave();
       drawSstvStatus();
       break;
     }
@@ -12808,7 +12860,7 @@ static void sstvService(uint32_t now) {
       sstvPos = (uint32_t)sstvLineStart;
       sstvBlockStart = sstvPos;
       drawSstvRows();
-      sstvSaveBmp();
+      sstvRxSave();
       drawSstvStatus();
       break;
     }
@@ -12833,7 +12885,7 @@ static void drawSstvRows() {
 static void drawSstvStatus() {
   if (screen != SCR_HAM_SSTV) return;
   char buf[64];
-  lcd.fillRect(15, 308, 450, 48, TFT_BLACK);
+  lcd.fillRect(15, 346, 450, 50, TFT_BLACK);
   lcd.setTextDatum(top_center);
   lcd.setTextSize(2);
   if (!micReady)                    { lcd.setTextColor(lcd.color565(255, 90, 90), TFT_BLACK); snprintf(buf, sizeof(buf), "%s", micStatus); }
@@ -12841,9 +12893,9 @@ static void drawSstvStatus() {
   else if (sstvState == SST_VIS)    { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); snprintf(buf, sizeof(buf), "VIS CODE..."); }
   else if (sstvNote[0])             { lcd.setTextColor(greenBright, TFT_BLACK); snprintf(buf, sizeof(buf), "%s - listening", sstvNote); }
   else                              { lcd.setTextColor(greenBright, TFT_BLACK); snprintf(buf, sizeof(buf), "LISTENING FOR A PICTURE"); }
-  lcd.drawString(buf, 240, 312);
+  lcd.drawString(buf, 240, 350);
   // Frekans göstergesi: 1100 ... 2300 Hz; işaretler 1200 (eşzaman), 1500 (siyah), 1900 (öncü), 2300 (beyaz)
-  const int x0 = 60, w = 360, y = 338;
+  const int x0 = 60, w = 360, y = 378;
   lcd.drawRect(x0 - 1, y - 1, w + 2, 12, greenDim);
   const int marks[4] = {1200, 1500, 1900, 2300};
   for (int k = 0; k < 4; k++) lcd.drawFastVLine(x0 + (marks[k] - 1100) * w / 1200, y - 3, 16, greenDark);
@@ -12870,6 +12922,7 @@ static void drawHamSstv() {
     prefs.end();
   }
   uiTitle("SSTV");
+  drawSstvTabs(0);
   if (sstvFreq == nullptr) sstvFreq = (uint16_t*)ps_malloc(sizeof(uint16_t) * SSTV_RING);
   if (sstvImg == nullptr) { sstvImg = (uint16_t*)ps_malloc(sizeof(uint16_t) * SSTV_W * SSTV_H); if (sstvImg) memset(sstvImg, 0, sizeof(uint16_t) * SSTV_W * SSTV_H); }
   if (sstvRowBuf == nullptr) sstvRowBuf = (uint8_t*)ps_malloc(4 * SSTV_W);
@@ -12885,11 +12938,6 @@ static void drawHamSstv() {
   sstvDrawn = 0;
   drawSstvRows();
   drawSstvStatus();
-  lcd.setTextSize(1);
-  lcd.setTextDatum(top_center);
-  lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("hold the radio's speaker near the board's microphone", 240, 360);
-  lcd.drawString("Martin, Scottie, Robot, PD (from the VIS code) - last picture: web panel", 240, 374);
   char b[16];
   snprintf(b, sizeof(b), "GAIN %u dB", (unsigned)MIC_GAIN_DB[micGainIdx]);
   uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, b, false);
@@ -12897,7 +12945,11 @@ static void drawHamSstv() {
   uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
 }
 
+static int sstvTabAt(int x, int y);
+static void sstvGoTab(int t);
 static void sstvTap(int x, int y) {
+  const int t = sstvTabAt(x, y);
+  if (t >= 0) { sstvGoTab(t); return; }
   if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) { showScreen(SCR_HAM_TOOLS); return; }
   if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) {         // yarıdakini bırak, yeni görüntü bekle
     if (sstvState == SST_IMAGE) Serial.printf("SSTV: %s yarida birakildi (satir %d)\n", SSTV_MODE[sstvMode].name, sstvLine);
@@ -12921,32 +12973,715 @@ static void sstvTap(int x, int y) {
   }
 }
 
-// Biten (ya da yarıda kalan) görüntü: /sstv.bmp (24 bit, alttan üste)
-static void sstvSaveBmp() {
-  if (sstvImg == nullptr || sstvRows < 8 || !meshFsReady()) return;
-  const int h = sstvRows, rowBytes = SSTV_W * 3;
+
+// ---------- SSTV galeri: alınan ve gönderilecek resimler (FFat, /sstv) ----------
+// /sstv/i.dat dizin, /sstv/<id>.565 resim (320 x satır, RGB565), /sstv/<id>.th küçük resim (80 x 64).
+// En çok 12 alınan (RX) ve 12 gönderilecek (yüklenen ya da kaydedilen) resim; dolunca o türün en eskisi silinir.
+enum { SSTV_K_RX = 0, SSTV_K_USER };
+const int      SSTV_ITEMS = 24, SSTV_KEEP = 12, SSTV_TW = 80, SSTV_TH = 64;
+const uint32_t SSTV_GAL_MAGIC = 0x31475353UL;          // "SSG1"
+struct SstvGalHead { uint32_t magic; uint16_t count, itemSize; uint32_t nextId; };
+static SstvItem sstvItems[SSTV_ITEMS];
+static int      sstvItemN = 0;
+static uint32_t sstvNextId = 1;
+static bool     sstvGalLoaded = false;
+
+static void sstvPath(char* out, size_t n, uint32_t id, const char* ext) { snprintf(out, n, "/sstv/%lu.%s", (unsigned long)id, ext); }
+
+static void sstvGalLoad() {
+  if (sstvGalLoaded) return;
+  sstvGalLoaded = true;
+  sstvItemN = 0;
+  if (!meshFsReady()) return;
+  File f = FFat.open("/sstv/i.dat", "r");
+  if (!f) return;
+  SstvGalHead h;
+  if (f.read((uint8_t*)&h, sizeof(h)) == sizeof(h) && h.magic == SSTV_GAL_MAGIC && h.itemSize == sizeof(SstvItem) && h.count <= SSTV_ITEMS &&
+      f.read((uint8_t*)sstvItems, sizeof(SstvItem) * h.count) == sizeof(SstvItem) * h.count) {
+    sstvItemN = h.count;
+    sstvNextId = h.nextId;
+    for (int i = 0; i < sstvItemN; i++) sstvItems[i].note[sizeof(sstvItems[i].note) - 1] = 0;
+  }
+  f.close();
+}
+
+static void sstvGalSave() {
+  if (!meshFsReady()) return;
+  FFat.mkdir("/sstv");
+  File f = FFat.open("/sstv/i.dat", "w");
+  if (!f) return;
+  SstvGalHead h = {SSTV_GAL_MAGIC, (uint16_t)sstvItemN, (uint16_t)sizeof(SstvItem), sstvNextId};
+  f.write((const uint8_t*)&h, sizeof(h));
+  f.write((const uint8_t*)sstvItems, sizeof(SstvItem) * sstvItemN);
+  f.close();
+}
+
+static int sstvGalFind(uint32_t id) {
+  for (int i = 0; i < sstvItemN; i++) if (sstvItems[i].id == id) return i;
+  return -1;
+}
+
+static void sstvGalRemoveAt(int i) {
+  char p[32];
+  sstvPath(p, sizeof(p), sstvItems[i].id, "565"); FFat.remove(p);
+  sstvPath(p, sizeof(p), sstvItems[i].id, "th");  FFat.remove(p);
+  memmove(&sstvItems[i], &sstvItems[i + 1], sizeof(SstvItem) * (size_t)(sstvItemN - i - 1));
+  sstvItemN--;
+}
+
+// Resmi (320 x rows, RGB565) galeriye ekler; yeni kaydın kimliği ya da 0
+static uint32_t sstvGalAdd(uint8_t kind, int8_t mode, int rows, const char* note, const uint16_t* img) {
+  sstvGalLoad();
+  if (!meshFsReady() || img == nullptr || rows < 1) return 0;
+  int same = 0, oldest = -1;
+  for (int i = 0; i < sstvItemN; i++) if (sstvItems[i].kind == kind) { same++; if (oldest < 0) oldest = i; }
+  if (same >= SSTV_KEEP && oldest >= 0) sstvGalRemoveAt(oldest);
+  if (sstvItemN >= SSTV_ITEMS) sstvGalRemoveAt(0);
+  FFat.mkdir("/sstv");
+  const uint32_t id = sstvNextId++;
+  char p[32];
+  sstvPath(p, sizeof(p), id, "565");
+  File f = FFat.open(p, "w");
+  if (!f) return 0;
+  const size_t bytes = sizeof(uint16_t) * SSTV_W * (size_t)rows;
+  const bool ok = f.write((const uint8_t*)img, bytes) == bytes;
+  f.close();
+  if (!ok) { FFat.remove(p); Serial.println("SSTV: galeriye yazilamadi (yer yok?)"); return 0; }
+  static uint16_t th[SSTV_TW * SSTV_TH];
+  for (int y = 0; y < SSTV_TH; y++) {
+    const int sy = y * SSTV_H / SSTV_TH;
+    for (int x = 0; x < SSTV_TW; x++) th[y * SSTV_TW + x] = sy < rows ? img[sy * SSTV_W + x * SSTV_W / SSTV_TW] : 0;
+  }
+  sstvPath(p, sizeof(p), id, "th");
+  f = FFat.open(p, "w");
+  if (f) { f.write((const uint8_t*)th, sizeof(th)); f.close(); }
+  SstvItem& it = sstvItems[sstvItemN++];
+  memset(&it, 0, sizeof(it));
+  it.id = id;
+  it.unix = (uint32_t)time(nullptr);
+  it.kind = kind;
+  it.mode = mode;
+  it.rows = (uint16_t)rows;
+  snprintf(it.note, sizeof(it.note), "%s", note ? note : "");
+  sstvGalSave();
+  Serial.printf("SSTV galeri: %s #%lu (%d satir, %d resim)\n", kind == SSTV_K_RX ? "alinan" : "gonderilecek", (unsigned long)id, rows, sstvItemN);
+  return id;
+}
+
+static bool sstvGalRead(uint32_t id, uint16_t* dst) {
+  const int i = sstvGalFind(id);
+  if (i < 0 || dst == nullptr) return false;
+  memset(dst, 0, sizeof(uint16_t) * SSTV_W * SSTV_H);
+  char p[32];
+  sstvPath(p, sizeof(p), id, "565");
+  File f = FFat.open(p, "r");
+  if (!f) return false;
+  const size_t want = sizeof(uint16_t) * SSTV_W * (size_t)sstvItems[i].rows;
+  const bool ok = f.read((uint8_t*)dst, want) == want;
+  f.close();
+  return ok;
+}
+
+static void sstvGalDelete(uint32_t id) {
+  const int i = sstvGalFind(id);
+  if (i < 0) return;
+  sstvGalRemoveAt(i);
+  sstvGalSave();
+}
+
+// ---------- SSTV gönderme ----------
+// Resim kartın ses çıkışından çalınır: VOX'u açmak için 0,8 s ton, VIS, sonra satırlar. Telsiz VOX ile ya da elle
+// yayına girer (kart PTT'ye basamaz). Çıkış: SPEAKER (hoparlör, telsizin mikrofonuna tutulur) ya da CABLE
+// (düşük düzey, kartın ses çıkışından telsizin mikrofon girişine; araya zayıflatıcı gerekebilir). Kimlik için
+// resmin altına çağrı işareti ve lokatör yazılır (kapatılabilir).
+static const uint8_t SSTV_TX_MODE[] = {5, 0, 1, 2, 3, 8, 9};          // Robot 36, Martin M1/M2, Scottie S1/S2, PD 120/180
+const int SSTV_TX_MODES = sizeof(SSTV_TX_MODE);
+static const uint16_t SSTV_CABLE_AMP[5] = {250, 500, 1000, 2000, 4000};
+static uint8_t  sstvTxModeIdx = 0, sstvTxOut = 0, sstvTxLevel = 3, sstvTxId = 1;   // NVS "sstm", "ssto", "sstl", "ssid"
+static int32_t  sstvTxSel = -1;                          // -1 CQ kartı, -2 test resmi, >0 galeri kimliği
+static bool     sstvTxFromWeb = false;
+static uint16_t* sstvTxImg = nullptr;                    // PSRAM: gönderilecek resim (yazı eklenmiş)
+static volatile int  sstvTxLineNow = 0;
+static uint32_t sstvTxStartMs = 0;
+static int      sstvTxMode = 0, sstvTxStage = 0, sstvTxPre = 0, sstvTxPreN = 0, sstvTxPartI = 0, sstvTxPartN = 0, sstvTxPx = 0, sstvTxLineI = 0;
+static float    sstvTxPreHz[24], sstvTxPreMs[24];
+static SstvPart sstvTxParts[12];
+static uint8_t* sstvTxCh = nullptr;                      // PSRAM: 4 kanal x 640
+static double   sstvTxRemain = 0, sstvTxPhase = 0;
+static float    sstvTxHz = 0, sstvTxAmp = 6000;
+
+static void sstvTxPreAdd(float hz, float ms) { if (sstvTxPreN < 24) { sstvTxPreHz[sstvTxPreN] = hz; sstvTxPreMs[sstvTxPreN] = ms; sstvTxPreN++; } }
+static void sstvTxPart(int i, uint16_t hz, uint8_t ch, uint16_t npx, float ms) { sstvTxParts[i].hz = hz; sstvTxParts[i].ch = ch; sstvTxParts[i].npx = npx; sstvTxParts[i].ms = ms; }
+
+static void sstvTxYuv(int row, int x, uint8_t& Y, uint8_t& Cr, uint8_t& Cb) {
+  const uint16_t p = sstvTxImg[(row < 0 ? 0 : row >= SSTV_H ? SSTV_H - 1 : row) * SSTV_W + (x < 0 ? 0 : x >= SSTV_W ? SSTV_W - 1 : x)];
+  const float r = (p >> 11) << 3, g = ((p >> 5) & 63) << 2, b = (p & 31) << 3, y = 0.299f * r + 0.587f * g + 0.114f * b;
+  const float cr = 128 + 0.713f * (r - y), cb = 128 + 0.564f * (b - y);
+  Y = (uint8_t)(y > 255 ? 255 : y); Cr = (uint8_t)(cr < 0 ? 0 : cr > 255 ? 255 : cr); Cb = (uint8_t)(cb < 0 ? 0 : cb > 255 ? 255 : cb);
+}
+
+// Satırın parçalarını ve kanal değerlerini hazırlar
+static void sstvTxBuildLine() {
+  const SstvMode& m = SSTV_MODE[sstvTxMode];
+  const int L = sstvTxLineI;
+  uint8_t* c0 = sstvTxCh; uint8_t* c1 = sstvTxCh + 640; uint8_t* c2 = sstvTxCh + 1280; uint8_t* c3 = sstvTxCh + 1920;
+  uint8_t Y, Cr, Cb;
+  switch (m.fam) {
+    case SSTV_MARTIN:
+    case SSTV_SCOTTIE:
+      for (int x = 0; x < SSTV_W; x++) {
+        const uint16_t p = sstvTxImg[L * SSTV_W + x];
+        c0[x] = (uint8_t)((p >> 11) << 3); c1[x] = (uint8_t)(((p >> 5) & 63) << 2); c2[x] = (uint8_t)((p & 31) << 3);
+      }
+      if (m.fam == SSTV_MARTIN) {
+        sstvTxPart(0, 1200, 255, 0, m.syncMs); sstvTxPart(1, 1500, 255, 0, m.porchMs); sstvTxPart(2, 0, 1, 320, m.scanMs); sstvTxPart(3, 1500, 255, 0, m.sepMs);
+        sstvTxPart(4, 0, 2, 320, m.scanMs); sstvTxPart(5, 1500, 255, 0, m.sepMs); sstvTxPart(6, 0, 0, 320, m.scanMs); sstvTxPart(7, 1500, 255, 0, m.sepMs);
+        sstvTxPartN = 8;
+      } else {
+        sstvTxPart(0, 1500, 255, 0, m.sepMs); sstvTxPart(1, 0, 1, 320, m.scanMs); sstvTxPart(2, 1500, 255, 0, m.sepMs); sstvTxPart(3, 0, 2, 320, m.scanMs);
+        sstvTxPart(4, 1200, 255, 0, m.syncMs); sstvTxPart(5, 1500, 255, 0, m.porchMs); sstvTxPart(6, 0, 0, 320, m.scanMs);
+        sstvTxPartN = 7;
+      }
+      break;
+    case SSTV_ROBOT36:
+    case SSTV_ROBOT72: {
+      const int row = L * SSTV_H / m.lines;
+      for (int x = 0; x < SSTV_W; x++) { sstvTxYuv(row, x, Y, Cr, Cb); c0[x] = Y; }
+      for (int x = 0; x < 160; x++) {
+        uint8_t y1, r1, b1, y2, r2, b2;
+        sstvTxYuv(row, 2 * x, y1, r1, b1); sstvTxYuv(row, 2 * x + 1, y2, r2, b2);
+        c1[x] = (uint8_t)((r1 + r2) / 2); c2[x] = (uint8_t)((b1 + b2) / 2);
+      }
+      sstvTxPart(0, 1200, 255, 0, 9.0f); sstvTxPart(1, 1500, 255, 0, 3.0f); sstvTxPart(2, 0, 0, 320, m.scanMs);
+      if (m.fam == SSTV_ROBOT36) {
+        const bool cb = L & 1;
+        sstvTxPart(3, cb ? 2300 : 1500, 255, 0, 4.5f); sstvTxPart(4, 1900, 255, 0, 1.5f); sstvTxPart(5, 0, cb ? 2 : 1, 160, 44.0f);
+        sstvTxPartN = 6;
+      } else {
+        sstvTxPart(3, 1500, 255, 0, 4.5f); sstvTxPart(4, 1900, 255, 0, 1.5f); sstvTxPart(5, 0, 1, 160, 69.0f);
+        sstvTxPart(6, 2300, 255, 0, 4.5f); sstvTxPart(7, 1900, 255, 0, 1.5f); sstvTxPart(8, 0, 2, 160, 69.0f);
+        sstvTxPartN = 9;
+      }
+      break;
+    }
+    default: {                                          // PD: iki satır; 320 ya da 640 piksel
+      const bool wide = m.outH != 2 * m.lines;
+      const int W = wide ? 640 : 320, out = wide ? 2 * m.lines : 2 * m.lines;
+      const int r0 = (2 * L) * SSTV_H / out, r1 = (2 * L + 1) * SSTV_H / out;
+      for (int x = 0; x < W; x++) {
+        const int sx = wide ? x / 2 : x;
+        uint8_t ya, ra, ba, yb, rb, bb;
+        sstvTxYuv(r0, sx, ya, ra, ba); sstvTxYuv(r1, sx, yb, rb, bb);
+        c0[x] = ya; c3[x] = yb; c1[x] = (uint8_t)((ra + rb) / 2); c2[x] = (uint8_t)((ba + bb) / 2);
+      }
+      sstvTxPart(0, 1200, 255, 0, m.syncMs); sstvTxPart(1, 1500, 255, 0, m.porchMs);
+      sstvTxPart(2, 0, 0, (uint16_t)W, m.scanMs); sstvTxPart(3, 0, 1, (uint16_t)W, m.scanMs); sstvTxPart(4, 0, 2, (uint16_t)W, m.scanMs); sstvTxPart(5, 0, 3, (uint16_t)W, m.scanMs);
+      sstvTxPartN = 6;
+      break;
+    }
+  }
+  sstvTxPartI = 0;
+  sstvTxPx = 0;
+}
+
+// Sıradaki ton parçası; bitti ise false
+static bool sstvTxNextSeg(float& hz, float& ms) {
+  for (;;) {
+    if (sstvTxStage == 0) {
+      if (sstvTxPre < sstvTxPreN) { hz = sstvTxPreHz[sstvTxPre]; ms = sstvTxPreMs[sstvTxPre]; sstvTxPre++; return true; }
+      sstvTxStage = 1;
+      sstvTxLineI = 0;
+      sstvTxBuildLine();
+    }
+    if (sstvTxStage == 1) {
+      if (sstvTxPartI < sstvTxPartN) {
+        const SstvPart& p = sstvTxParts[sstvTxPartI];
+        if (p.ch == 255) { hz = p.hz; ms = p.ms; sstvTxPartI++; return true; }
+        const uint8_t v = sstvTxCh[p.ch * 640 + sstvTxPx];
+        hz = 1500.0f + v * (800.0f / 255.0f);
+        ms = p.ms / p.npx;
+        if (++sstvTxPx >= p.npx) { sstvTxPx = 0; sstvTxPartI++; }
+        return true;
+      }
+      sstvTxLineI++;
+      sstvTxLineNow = sstvTxLineI;
+      if (sstvTxLineI >= SSTV_MODE[sstvTxMode].lines) { sstvTxStage = 2; hz = 1500; ms = 30; return true; }   // kısa kuyruk
+      sstvTxBuildLine();
+      continue;
+    }
+    return false;
+  }
+}
+
+// Ses görevinden: n örnek üretir; bitince 0 döner (16 kHz, faz sürekli)
+static int sstvTxFill(int16_t* out, int n) {
+  int k = 0;
+  while (k < n) {
+    if (sstvTxRemain < 1.0) {
+      float hz, ms;
+      if (!sstvTxNextSeg(hz, ms)) break;
+      sstvTxHz = hz;
+      sstvTxRemain += ms * (SSTV_FS / 1000.0);
+      continue;
+    }
+    out[k++] = sstvTxHz > 0 ? (int16_t)(sinf((float)sstvTxPhase) * sstvTxAmp) : 0;
+    sstvTxPhase += 2.0 * M_PI * sstvTxHz / SSTV_FS;
+    if (sstvTxPhase > 2.0 * M_PI) sstvTxPhase -= 2.0 * M_PI;
+    sstvTxRemain -= 1.0;
+  }
+  return k;
+}
+
+static float sstvTxSeconds(int mode) {
+  return 0.8f + 0.91f + SSTV_MODE[mode].lines * SSTV_MODE[mode].lineMs / 1000.0f + (SSTV_MODE[mode].fam == SSTV_SCOTTIE ? 0.009f : 0.0f);
+}
+
+// Başlangıç: VOX tonları, VIS (ve Scottie'nin ilk eşzamanı)
+static void sstvTxBegin(int mode) {
+  sstvTxMode = mode;
+  sstvTxPreN = sstvTxPre = 0;
+  for (int k = 0; k < 4; k++) { sstvTxPreAdd(1900, 100); sstvTxPreAdd(1500, 100); }      // VOX açılsın
+  sstvTxPreAdd(1900, 300); sstvTxPreAdd(1200, 10); sstvTxPreAdd(1900, 300); sstvTxPreAdd(1200, 30);
+  const int code = SSTV_MODE[mode].vis;
+  int ones = 0;
+  for (int b = 0; b < 7; b++) { const int bit = (code >> b) & 1; ones += bit; sstvTxPreAdd(bit ? 1100 : 1300, 30); }
+  sstvTxPreAdd((ones & 1) ? 1100 : 1300, 30);
+  sstvTxPreAdd(1200, 30);
+  if (SSTV_MODE[mode].fam == SSTV_SCOTTIE) sstvTxPreAdd(1200, 9);
+  sstvTxStage = 0;
+  sstvTxRemain = 0;
+  sstvTxPhase = 0;
+  sstvTxLineNow = 0;
+  sstvTxEnded = false;
+}
+
+// ---- Resme yazı: 1 bitlik bir sprite'a yazılır, sonra kenarlı olarak resme işlenir ----
+static void sstvText(uint16_t* img, int cx, int y, int size, uint16_t color, const char* text, bool outline) {
+  LGFX_Sprite m;
+  m.setColorDepth(1);
+  m.setPsram(true);
+  const int w = (int)strlen(text) * 6 * size + 4, h = 8 * size + 4;
+  if (!m.createSprite(w, h)) return;
+  m.fillSprite(0);
+  m.setTextSize(size);
+  m.setTextColor(1);
+  m.setTextDatum(top_left);
+  m.drawString(text, 2, 2);
+  const int x0 = cx - w / 2;
+  for (int pass = outline ? 0 : 1; pass < 2; pass++) {
+    for (int yy = 0; yy < h; yy++) for (int xx = 0; xx < w; xx++) {
+      if (!m.readPixelValue(xx, yy)) continue;
+      for (int dy = pass ? 0 : -2; dy <= (pass ? 0 : 2); dy++) for (int dx = pass ? 0 : -2; dx <= (pass ? 0 : 2); dx++) {
+        const int px = x0 + xx + dx, py = y + yy + dy;
+        if (px >= 0 && px < SSTV_W && py >= 0 && py < SSTV_H) img[py * SSTV_W + px] = pass ? color : 0;
+      }
+    }
+  }
+  m.deleteSprite();
+}
+
+static void sstvMakeCq(uint16_t* img) {                 // CQ kartı: koyu mavi zemin, CQ, çağrı işareti, lokatör, tarih
+  for (int y = 0; y < SSTV_H; y++) for (int x = 0; x < SSTV_W; x++) img[y * SSTV_W + x] = sstvRgb(10, 20 + y / 4, 70 + y / 3);
+  for (int x = 0; x < SSTV_W; x++) { img[100 * SSTV_W + x] = sstvRgb(255, 200, 0); img[101 * SSTV_W + x] = sstvRgb(255, 200, 0); }
+  char loc[8], buf[48];
+  maidenhead(homeLat, homeLon, loc);
+  sstvText(img, SSTV_W / 2, 12, 9, sstvRgb(255, 210, 0), "CQ", true);
+  sstvText(img, SSTV_W / 2, 112, 6, sstvRgb(255, 255, 255), cfgCall[0] ? cfgCall : "N0CALL", true);
+  snprintf(buf, sizeof(buf), "%.6s  SSTV", loc);
+  sstvText(img, SSTV_W / 2, 176, 3, sstvRgb(120, 255, 160), buf, true);
+  const time_t t = time(nullptr);
+  struct tm tmv;
+  gmtime_r(&t, &tmv);
+  if (t > 1700000000) { snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d UTC", tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday, tmv.tm_hour, tmv.tm_min); sstvText(img, SSTV_W / 2, 220, 2, sstvRgb(200, 220, 255), buf, true); }
+}
+
+static void sstvMakeBars(uint16_t* img) {               // renk çubukları ve gri geçiş
+  static const uint8_t bars[8][3] = {{255,255,255},{255,255,0},{0,255,255},{0,255,0},{255,0,255},{255,0,0},{0,0,255},{0,0,0}};
+  for (int y = 0; y < SSTV_H; y++) for (int x = 0; x < SSTV_W; x++) {
+    if (y < 128) img[y * SSTV_W + x] = sstvRgb(bars[x / 40][0], bars[x / 40][1], bars[x / 40][2]);
+    else { const int v = x * 255 / 319; img[y * SSTV_W + x] = sstvRgb(v, v, v); }
+  }
+}
+
+static void sstvIdStamp(uint16_t* img) {                 // kimlik: alt şeritte çağrı işareti ve lokatör
+  char loc[8], buf[24];
+  maidenhead(homeLat, homeLon, loc);
+  snprintf(buf, sizeof(buf), "%s %.6s", cfgCall[0] ? cfgCall : "N0CALL", loc);
+  sstvText(img, SSTV_W / 2, SSTV_H - 30, 3, sstvRgb(255, 255, 255), buf, true);
+}
+
+// Gönderilecek resmi hazırlar (seçime göre) ve kimlik yazısını ekler
+static bool sstvTxPrepare(bool stamp) {
+  if (sstvTxImg == nullptr) sstvTxImg = (uint16_t*)ps_malloc(sizeof(uint16_t) * SSTV_W * SSTV_H);
+  if (sstvTxCh == nullptr) sstvTxCh = (uint8_t*)ps_malloc(4 * 640);
+  if (sstvTxImg == nullptr || sstvTxCh == nullptr) return false;
+  if (sstvTxSel > 0) {
+    sstvGalLoad();
+    if (!sstvGalRead((uint32_t)sstvTxSel, sstvTxImg)) { sstvTxSel = -1; sstvMakeCq(sstvTxImg); }
+  } else if (sstvTxSel == -2) sstvMakeBars(sstvTxImg);
+  else sstvMakeCq(sstvTxImg);
+  if (stamp && sstvTxId && sstvTxSel != -1) sstvIdStamp(sstvTxImg);     // (CQ kartında çağrı işareti zaten var)
+  return true;
+}
+
+static void sstvTxSaveSettings() {
+  Preferences prefs;
+  prefs.begin("airradar", false);
+  prefs.putUChar("sstm", sstvTxModeIdx);
+  prefs.putUChar("ssto", sstvTxOut);
+  prefs.putUChar("sstl", sstvTxLevel);
+  prefs.putUChar("ssid", sstvTxId);
+  prefs.end();
+}
+
+static void sstvTxLoadSettings() {
+  static bool done = false;
+  if (done) return;
+  done = true;
+  Preferences prefs;
+  prefs.begin("airradar", true);
+  sstvTxModeIdx = prefs.getUChar("sstm", 0) % SSTV_TX_MODES;
+  sstvTxOut = prefs.getUChar("ssto", 0) % 2;
+  sstvTxLevel = prefs.getUChar("sstl", 3);
+  if (sstvTxLevel < 1 || sstvTxLevel > 5) sstvTxLevel = 3;
+  sstvTxId = prefs.getUChar("ssid", 1) ? 1 : 0;
+  prefs.end();
+}
+
+// Ses düzeyi: hoparlörde kodek düzeyi seviyeye göre, kabloda kodek en kısıkta ve örnek genliği küçük
+static bool sstvTxAudioStart() {
+  if (!audioStart()) return false;
+  if (sstvTxOut == 0) { es8311Write(0x32, DMR_VOL[sstvTxLevel - 1]); sstvTxAmp = 12000; }
+  else                { es8311Write(0x32, DMR_VOL[0]); sstvTxAmp = SSTV_CABLE_AMP[sstvTxLevel - 1]; }
+  return true;
+}
+
+static void sstvTxStop(bool done) {
+  sstvTxOn = false;
+  sstvTxCountMs = 0;
+  if (audioReady) es8311Write(0x32, DMR_VOL[dmrVolIdx]);
+  const int mode = SSTV_TX_MODE[sstvTxModeIdx];
+  if (done) {
+    Serial.printf("SSTV gonderildi: %s, %.0f s\n", SSTV_MODE[mode].name, (millis() - sstvTxStartMs) / 1000.0f);
+    if (sstvTxSel > 0) {
+      const int i = sstvGalFind((uint32_t)sstvTxSel);
+      if (i >= 0) { sstvItems[i].sent = sstvItems[i].sent < 255 ? sstvItems[i].sent + 1 : 255; sstvItems[i].lastSent = (uint32_t)time(nullptr); sstvItems[i].mode = (int8_t)mode; sstvGalSave(); }
+    }
+  } else {
+    Serial.printf("SSTV gonderme durduruldu (satir %d)\n", sstvTxLineNow);
+  }
+  sstvTxFromWeb = false;
+}
+
+// ---------- SSTV ekranları: RECEIVE / GALLERY / SEND sekmeleri ----------
+const int SSTV_TAB_Y = 44, SSTV_TAB_H = 36, SSTV_TAB_W = 140;
+static const int SSTV_TAB_X[3] = {20, 170, 320};
+const int SG_COLS = 4, SG_ROWS = 3, SG_X0 = 15, SG_DX = 112, SG_Y0 = 88, SG_DY = 100;
+static int      sstvGalPage = 0, sstvViewIdx = -1;
+static uint32_t sstvDelMs = 0;
+
+static void drawSstvTabs(int active) {
+  static const char* const T[3] = {"RECEIVE", "GALLERY", "SEND"};
+  if (sstvTxOn || sstvTxCountMs) {                       // gönderirken sekmeler yerine durum
+    char buf[64];
+    lcd.fillRect(15, SSTV_TAB_Y, 450, SSTV_TAB_H, TFT_BLACK);
+    const int mode = SSTV_TX_MODE[sstvTxModeIdx];
+    if (sstvTxCountMs) snprintf(buf, sizeof(buf), "VOX / PTT: SENDING IN %d", (int)((sstvTxCountMs - millis() + 999) / 1000));
+    else {
+      const int pct = sstvTxLineNow * 100 / SSTV_MODE[mode].lines;
+      const int left = (int)(sstvTxSeconds(mode) - (millis() - sstvTxStartMs) / 1000.0f);
+      snprintf(buf, sizeof(buf), "SENDING %s %d%%  %d:%02d", SSTV_MODE[mode].name, pct, left < 0 ? 0 : left / 60, left < 0 ? 0 : left % 60);
+    }
+    lcd.setTextDatum(middle_center);
+    lcd.setTextSize(2);
+    lcd.setTextColor(lcd.color565(255, 90, 90), TFT_BLACK);
+    lcd.drawString(buf, 240, SSTV_TAB_Y + SSTV_TAB_H / 2);
+    return;
+  }
+  for (int i = 0; i < 3; i++) uiButton(SSTV_TAB_X[i], SSTV_TAB_Y, SSTV_TAB_W, SSTV_TAB_H, T[i], i == active);
+}
+
+static int sstvTabAt(int x, int y) {
+  if (sstvTxOn || sstvTxCountMs) return -1;
+  for (int i = 0; i < 3; i++) if (inRect(x, y, SSTV_TAB_X[i], SSTV_TAB_Y, SSTV_TAB_W, SSTV_TAB_H)) return i;
+  return -1;
+}
+
+static void sstvGoTab(int t) { showScreen(t == 0 ? SCR_HAM_SSTV : t == 1 ? SCR_SSTV_GAL : SCR_SSTV_SEND); }
+
+static void sstvFmtTime(char* out, size_t n, uint32_t unix) {
+  if (unix < 1700000000UL) { snprintf(out, n, "--"); return; }
+  const time_t t = (time_t)unix;
+  struct tm tmv;
+  gmtime_r(&t, &tmv);
+  snprintf(out, n, "%02d-%02d %02d:%02d", tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_hour, tmv.tm_min);
+}
+
+// Galeride görünen sıra: en yeni önce
+static int sstvGalOrder(int k) { return sstvItemN - 1 - k; }
+
+static void drawSstvGal() {
+  char buf[64];
+  uiTitle("SSTV");
+  drawSstvTabs(1);
+  sstvGalLoad();
+  const int per = SG_COLS * SG_ROWS, pages = sstvItemN > 0 ? (sstvItemN + per - 1) / per : 1;
+  if (sstvGalPage >= pages) sstvGalPage = pages - 1;
+  static uint16_t th[SSTV_TW * SSTV_TH];
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  if (sstvItemN == 0) uiCenterText("no pictures yet", 200, greenDim);
+  for (int k = 0; k < per; k++) {
+    const int n = sstvGalPage * per + k;
+    if (n >= sstvItemN) break;
+    const SstvItem& it = sstvItems[sstvGalOrder(n)];
+    const int cx = SG_X0 + (k % SG_COLS) * SG_DX, cy = SG_Y0 + (k / SG_COLS) * SG_DY;
+    char p[32];
+    sstvPath(p, sizeof(p), it.id, "th");
+    File f = FFat.open(p, "r");
+    bool ok = false;
+    if (f) { ok = f.read((uint8_t*)th, sizeof(th)) == sizeof(th); f.close(); }
+    if (ok) {
+      for (int i = 0; i < SSTV_TW * SSTV_TH; i++) th[i] = (uint16_t)((th[i] >> 8) | (th[i] << 8));
+      lcd.pushImage(cx + 15, cy, SSTV_TW, SSTV_TH, th);
+    }
+    lcd.drawRect(cx + 14, cy - 1, SSTV_TW + 2, SSTV_TH + 2, it.kind == SSTV_K_RX ? greenDim : (uint16_t)TFT_YELLOW);
+    sstvFmtTime(p, sizeof(p), it.unix);
+    lcd.setTextColor(it.kind == SSTV_K_RX ? green : (uint16_t)TFT_YELLOW, TFT_BLACK);
+    snprintf(buf, sizeof(buf), "%s %s", it.kind == SSTV_K_RX ? "RX" : "TX", p);
+    lcd.drawString(buf, cx + 55, cy + SSTV_TH + 4);
+    lcd.setTextColor(greenDim, TFT_BLACK);
+    if (it.sent) snprintf(buf, sizeof(buf), "%.10s sent %d", it.note, (int)it.sent); else snprintf(buf, sizeof(buf), "%.16s", it.note);
+    lcd.drawString(buf, cx + 55, cy + SSTV_TH + 16);
+  }
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "page %d/%d - green: received, yellow: to send", sstvGalPage + 1, pages);
+  lcd.drawString(buf, 240, 390);
+  uiButton(SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H, "<", false);
+  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false);
+  uiButton(SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H, ">", false);
+}
+
+static void sstvGalTap(int x, int y) {
+  const int t = sstvTabAt(x, y);
+  if (t >= 0) { sstvGoTab(t); return; }
+  const int per = SG_COLS * SG_ROWS;
+  if (inRect(x, y, SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H)) { showScreen(SCR_HAM_TOOLS); return; }
+  if (inRect(x, y, SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H)) { if (sstvGalPage > 0) { sstvGalPage--; showScreen(SCR_SSTV_GAL); } return; }
+  if (inRect(x, y, SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H)) { if ((sstvGalPage + 1) * per < sstvItemN) { sstvGalPage++; showScreen(SCR_SSTV_GAL); } return; }
+  for (int k = 0; k < per; k++) {
+    const int cx = SG_X0 + (k % SG_COLS) * SG_DX, cy = SG_Y0 + (k / SG_COLS) * SG_DY;
+    if (inRect(x, y, cx, cy - 2, SG_DX, SG_DY - 4)) {
+      const int n = sstvGalPage * per + k;
+      if (n < sstvItemN) { sstvViewIdx = sstvGalOrder(n); sstvDelMs = 0; showScreen(SCR_SSTV_VIEW); }
+      return;
+    }
+  }
+}
+
+static void drawSstvView() {
+  char buf[80], tm[20];
+  if (sstvViewIdx < 0 || sstvViewIdx >= sstvItemN) { showScreen(SCR_SSTV_GAL); return; }
+  const SstvItem& it = sstvItems[sstvViewIdx];
+  snprintf(buf, sizeof(buf), "%s PICTURE #%lu", it.kind == SSTV_K_RX ? "RECEIVED" : "TO SEND", (unsigned long)it.id);
+  uiTitle(buf);
+  if (sstvTxImg == nullptr) sstvTxImg = (uint16_t*)ps_malloc(sizeof(uint16_t) * SSTV_W * SSTV_H);     // (gönderme belleği ara bellek olarak)
+  static uint16_t line[SSTV_W];
+  if (sstvTxImg && !sstvTxOn && sstvGalRead(it.id, sstvTxImg)) {
+    for (int y = 0; y < SSTV_H; y++) {
+      for (int x = 0; x < SSTV_W; x++) { const uint16_t v = sstvTxImg[y * SSTV_W + x]; line[x] = (uint16_t)((v >> 8) | (v << 8)); }
+      lcd.pushImage(SSTV_X, 50 + y, SSTV_W, 1, line);
+    }
+  } else uiCenterText("cannot read the picture", 170, greenDim);
+  lcd.drawRect(SSTV_X - 1, 49, SSTV_W + 2, SSTV_H + 2, greenDim);
+  sstvFmtTime(tm, sizeof(tm), it.unix);
+  lcd.setTextDatum(top_center);
+  lcd.setTextSize(2);
+  lcd.setTextColor(greenBright, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "%s  %s UTC", it.mode >= 0 && it.mode < SSTV_MODES ? SSTV_MODE[it.mode].name : "-", tm);
+  lcd.drawString(buf, 240, 314);
+  lcd.setTextSize(1);
+  lcd.setTextColor(green, TFT_BLACK);
+  if (it.sent) { sstvFmtTime(tm, sizeof(tm), it.lastSent); snprintf(buf, sizeof(buf), "%s - sent %d times, last %s UTC", it.note, (int)it.sent, tm); }
+  else snprintf(buf, sizeof(buf), "%s - %d lines - not sent yet", it.note, (int)it.rows);
+  lcd.drawString(buf, 240, 338);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString(sstvDelMs && millis() - sstvDelMs < 5000 ? "tap DELETE again to erase this picture" : "SEND: open it on the SEND page", 240, 356);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "SEND", false);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, sstvDelMs && millis() - sstvDelMs < 5000 ? "DELETE?" : "DELETE", false);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+}
+
+static void sstvViewTap(int x, int y) {
+  if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) { showScreen(SCR_SSTV_GAL); return; }
+  if (sstvViewIdx < 0 || sstvViewIdx >= sstvItemN) return;
+  if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) { sstvTxSel = (int32_t)sstvItems[sstvViewIdx].id; sstvTxFromWeb = false; showScreen(SCR_SSTV_SEND); return; }
+  if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) {
+    if (sstvDelMs && millis() - sstvDelMs < 5000) {
+      const uint32_t id = sstvItems[sstvViewIdx].id;
+      lcd.fillScreen(TFT_BLACK);                        // (silme sırasında ekran titrer)
+      sstvGalDelete(id);
+      if (sstvTxSel == (int32_t)id) sstvTxSel = -1;
+      sstvDelMs = 0;
+      showScreen(SCR_SSTV_GAL);
+    } else {
+      sstvDelMs = millis() ? millis() : 1;
+      drawSstvView();
+    }
+  }
+}
+
+// SEND sekmesi: önizleme, mod / çıkış / düzey / kimlik, resim seçimi ve START
+const int SS_ROW_Y = 348, SS_ROW_H = 44;
+static const int SS_X[4] = {20, 134, 248, 352};
+static const int SS_W[4] = {108, 108, 98, 108};
+
+static void drawSstvSendPreview() {
+  if (!sstvTxPrepare(true)) return;
+  static uint16_t line[SSTV_W];
+  for (int y = 0; y < SSTV_H; y++) {
+    for (int x = 0; x < SSTV_W; x++) { const uint16_t v = sstvTxImg[y * SSTV_W + x]; line[x] = (uint16_t)((v >> 8) | (v << 8)); }
+    lcd.pushImage(SSTV_X, SSTV_Y + y, SSTV_W, 1, line);
+  }
+  lcd.drawRect(SSTV_X - 1, SSTV_Y - 1, SSTV_W + 2, SSTV_H + 2, sstvTxFromWeb ? (uint16_t)TFT_YELLOW : greenDim);
+  if (sstvTxFromWeb && !sstvTxOn) {
+    lcd.fillRect(SSTV_X, SSTV_Y, SSTV_W, 14, TFT_BLACK);
+    lcd.setTextSize(1);
+    lcd.setTextDatum(top_center);
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    lcd.drawString("REQUEST FROM THE WEB PANEL - tap START to send", 240, SSTV_Y + 3);
+  }
+}
+
+static void drawSstvSendButtons() {
+  char b[20];
+  const int mode = SSTV_TX_MODE[sstvTxModeIdx];
+  const bool busy = sstvTxOn || sstvTxCountMs;
+  uiButton(SS_X[0], SS_ROW_Y, SS_W[0], SS_ROW_H, SSTV_MODE[mode].name, false);
+  uiButton(SS_X[1], SS_ROW_Y, SS_W[1], SS_ROW_H, sstvTxOut ? "CABLE" : "SPEAKER", false);
+  snprintf(b, sizeof(b), "LEVEL %d", (int)sstvTxLevel);
+  uiButton(SS_X[2], SS_ROW_Y, SS_W[2], SS_ROW_H, b, false);
+  uiButton(SS_X[3], SS_ROW_Y, SS_W[3], SS_ROW_H, sstvTxId ? "ID ON" : "ID OFF", sstvTxId != 0);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, sstvTxSel == -1 ? "CQ CARD" : sstvTxSel == -2 ? "TEST BARS" : "PICTURE", false);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, busy ? "STOP" : "START", busy);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+  lcd.fillRect(15, SS_ROW_Y + SS_ROW_H + 1, 450, 10, TFT_BLACK);
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  char t[80];
+  const float sec = sstvTxSeconds(mode);
+  snprintf(t, sizeof(t), "%s takes %d:%02d - the radio sends on VOX (or hold PTT)", SSTV_MODE[mode].name, (int)sec / 60, (int)sec % 60);
+  lcd.drawString(t, 240, SS_ROW_Y + SS_ROW_H + 2);
+}
+
+static void drawSstvSend() {
+  uiTitle("SSTV");
+  sstvTxLoadSettings();
+  drawSstvTabs(2);
+  drawSstvSendPreview();
+  drawSstvSendButtons();
+}
+
+static void sstvSendTap(int x, int y) {
+  const bool busy = sstvTxOn || sstvTxCountMs;
+  if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) {
+    if (busy) { sstvTxStop(false); showScreen(SCR_SSTV_SEND); return; }
+    if (!cfgCall[0]) { uiCenterText("set your CALLSIGN in SETTINGS first", SSTV_Y + 120, lcd.color565(255, 90, 90)); return; }
+    if (!sstvTxPrepare(true) || !sstvTxAudioStart()) { uiCenterText(audioStatus[0] ? audioStatus : "NO SOUND OUTPUT", SSTV_Y + 120, lcd.color565(255, 90, 90)); return; }
+    sstvTxCountMs = millis() + 3000;                     // 3 saniye: telsize ve VOX'a hazırlık
+    sstvOn = false;                                     // (kendi sesimizi çözmeyelim)
+    micOn = false;
+    drawSstvTabs(2);
+    drawSstvSendButtons();
+    return;
+  }
+  if (busy) return;                                     // gönderirken öteki düğmeler kapalı
+  const int t = sstvTabAt(x, y);
+  if (t >= 0) { sstvGoTab(t); return; }
+  if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) { showScreen(SCR_HAM_TOOLS); return; }
+  bool redraw = false, settings = false;
+  if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) {          // CQ kartı -> test çubukları -> (seçilen galeri resmi)
+    static int32_t lastPicked = 0;
+    if (sstvTxSel > 0) lastPicked = sstvTxSel;
+    sstvTxSel = sstvTxSel == -1 ? -2 : (sstvTxSel == -2 && lastPicked > 0 && sstvGalFind((uint32_t)lastPicked) >= 0) ? lastPicked : -1;
+    sstvTxFromWeb = false;
+    redraw = true;
+  }
+  for (int i = 0; i < 4; i++) {
+    if (!inRect(x, y, SS_X[i], SS_ROW_Y, SS_W[i], SS_ROW_H)) continue;
+    if (i == 0) sstvTxModeIdx = (uint8_t)((sstvTxModeIdx + 1) % SSTV_TX_MODES);
+    if (i == 1) sstvTxOut = sstvTxOut ? 0 : 1;
+    if (i == 2) sstvTxLevel = (uint8_t)(sstvTxLevel % 5 + 1);
+    if (i == 3) { sstvTxId = sstvTxId ? 0 : 1; redraw = true; }
+    settings = true;
+  }
+  if (settings) { lcd.fillScreen(TFT_BLACK); sstvTxSaveSettings(); showScreen(SCR_SSTV_SEND); return; }
+  if (redraw) { drawSstvSendPreview(); drawSstvSendButtons(); }
+}
+
+// Ana döngüden (SSTV sayfaları açıkken): geri sayım, ilerleme, bitiş
+static void sstvTxService(uint32_t now) {
+  const bool page = screen == SCR_HAM_SSTV || screen == SCR_SSTV_GAL || screen == SCR_SSTV_VIEW || screen == SCR_SSTV_SEND;
+  if (!page && (sstvTxOn || sstvTxCountMs)) sstvTxStop(false);              // sayfadan çıkınca gönderme biter
+  if (sstvTxCountMs && (int32_t)(now - sstvTxCountMs) >= 0) {
+    sstvTxCountMs = 0;
+    sstvTxBegin(SSTV_TX_MODE[sstvTxModeIdx]);
+    sstvTxStartMs = now;
+    sstvTxOn = true;
+    Serial.printf("SSTV gonderme basladi: %s, %s, duzey %d\n", SSTV_MODE[SSTV_TX_MODE[sstvTxModeIdx]].name, sstvTxOut ? "kablo" : "hoparlor", (int)sstvTxLevel);
+  }
+  if (sstvTxEnded) {
+    sstvTxEnded = false;
+    sstvTxStop(true);
+    if (screen == SCR_SSTV_SEND) showScreen(SCR_SSTV_SEND);
+  }
+  static uint32_t lastMs = 0;
+  if ((sstvTxOn || sstvTxCountMs) && screen == SCR_SSTV_SEND && now - lastMs >= 500) { lastMs = now; drawSstvTabs(2); }
+}
+
+// Biten (ya da yarıda kalan, en az 8 satır) görüntü galeriye "alınan" olarak eklenir
+static uint32_t sstvGalAdd(uint8_t kind, int8_t mode, int rows, const char* note, const uint16_t* img);
+static void sstvRxSave() {
+  if (sstvImg == nullptr || sstvRows < 8 || sstvMode < 0) return;
+  if (screen == SCR_HAM_SSTV) drawSstvRows();
+  sstvSaved = sstvGalAdd(0, (int8_t)sstvMode, sstvRows, SSTV_MODE[sstvMode].name, sstvImg) != 0;
+}
+
+// Web: galeri resmini BMP (24 bit, alttan üste) olarak yollar; th: 80 x 64 küçük resim
+static bool sstvWebBmp(WiFiClient& c, uint32_t id, bool thumb) {
+  const int gi = sstvGalFind(id);
+  if (gi < 0 || !meshFsReady()) return false;
+  char p[32];
+  sstvPath(p, sizeof(p), id, thumb ? "th" : "565");
+  File f = FFat.open(p, "r");
+  if (!f) return false;
+  const int w = thumb ? SSTV_TW : SSTV_W, h = thumb ? SSTV_TH : sstvItems[gi].rows, rowBytes = w * 3;
   const uint32_t size = 54 + (uint32_t)rowBytes * h;
   uint8_t hd[54] = {'B', 'M'};
   auto put32 = [&](int o, uint32_t v) { hd[o] = v; hd[o + 1] = v >> 8; hd[o + 2] = v >> 16; hd[o + 3] = v >> 24; };
-  put32(2, size); put32(10, 54); put32(14, 40); put32(18, SSTV_W); put32(22, (uint32_t)h);
+  put32(2, size); put32(10, 54); put32(14, 40); put32(18, (uint32_t)w); put32(22, (uint32_t)h);
   hd[26] = 1; hd[28] = 24; put32(34, (uint32_t)rowBytes * h);
-  File f = FFat.open("/sstv.bmp", "w");
-  if (!f) return;
-  bool ok = f.write(hd, 54) == 54;
-  uint8_t* row = sstvRowBuf;                             // (4 x 320 bayt: bir satıra yeter)
-  for (int r = h - 1; r >= 0 && ok; r--) {
-    for (int x = 0; x < SSTV_W; x++) {
-      const uint16_t p = sstvImg[r * SSTV_W + x];
-      row[x * 3 + 0] = (uint8_t)((p & 0x1F) << 3);
-      row[x * 3 + 1] = (uint8_t)(((p >> 5) & 0x3F) << 2);
-      row[x * 3 + 2] = (uint8_t)((p >> 11) << 3);
+  char head[240];
+  const int hn = snprintf(head, sizeof(head), "HTTP/1.1 200 OK\r\nContent-Type: image/bmp\r\nContent-Length: %u\r\nConnection: close\r\nCache-Control: no-store\r\n"
+                          "Content-Disposition: %s; filename=\"sstv-%lu.bmp\"\r\n\r\n", (unsigned)size, thumb ? "inline" : "attachment", (unsigned long)id);
+  c.write((const uint8_t*)head, (size_t)hn);
+  c.write(hd, 54);
+  static uint16_t src[SSTV_W];
+  static uint8_t row[SSTV_W * 3];
+  for (int r = h - 1; r >= 0; r--) {
+    f.seek((uint32_t)r * w * 2);
+    if (f.read((uint8_t*)src, (size_t)w * 2) != (size_t)w * 2) memset(src, 0, sizeof(src));
+    for (int x = 0; x < w; x++) {
+      const uint16_t v = src[x];
+      row[x * 3 + 0] = (uint8_t)((v & 0x1F) << 3);
+      row[x * 3 + 1] = (uint8_t)(((v >> 5) & 0x3F) << 2);
+      row[x * 3 + 2] = (uint8_t)((v >> 11) << 3);
     }
-    ok = f.write(row, rowBytes) == (size_t)rowBytes;
+    c.write(row, (size_t)rowBytes);
   }
   f.close();
-  if (!ok) FFat.remove("/sstv.bmp");
-  sstvSaved = ok;
-  Serial.printf("SSTV: resim %s (%d satir)\n", ok ? "saklandi /sstv.bmp" : "SAKLANAMADI", h);
+  return true;
 }
 
 static void tools2KeyboardDone(bool ok) {
@@ -17964,7 +18699,8 @@ static const char WEB_PAGE[] PROGMEM =
   "h+='<h2>LOGBOOK</h2><small>'+G.count+' of '+G.max+' contacts on the device. Times are UTC; a new contact gets the current time. These buttons act at once, without SAVE.</small><div class=r><div>'+inp('gc','callsign worked','',11)+'</div><div>'+inp('gf','MHz',G.lastFreq,10)+'</div><div>'+sel('gm','mode',G.modes,G.lastMode)+'</div></div><div class=r><div>'+inp('gs','RST sent','59',3)+'</div><div>'+inp('gr','RST received','59',3)+'</div><div>'+inp('gn','note','',24)+'</div></div>';\n"
   "h+=\"<button onclick='addq()'>ADD CONTACT</button><button onclick='adif()'>DOWNLOAD ADIF</button><button onclick='sstv()'>LAST SSTV PICTURE</button><button onclick='clr()'>CLEAR LOGBOOK</button>\";\n"
   "if(G.recent.length){h+='<table>';for(i=0;i<G.recent.length;i++){var q=G.recent[i];h+='<tr><td>'+esc(q.time)+'<td>'+esc(q.call)+'<td>'+esc(q.freq)+'<td>'+esc(q.mode)+'<td>'+esc(q.sent)+' / '+esc(q.rcvd)+'<td>'+esc(q.note)}h+='</table><small>The newest '+G.recent.length+'. The ADIF file has them all. Edit or delete a contact on the device.</small>'}\n"
-  "$('A').innerHTML=h;$('A').style.display='';$('L').style.display='none'}\n"
+  "h+='<h2>SSTV PICTURES</h2><div id=ss>loading...</div>';\n"
+  "$('A').innerHTML=h;$('A').style.display='';$('L').style.display='none';ssLoad()}\n"
   "function v(i){return $(i).value.trim()}\n"
   "function num(i){var s=v(i).replace(',','.');return s===''?null:parseFloat(s)}\n"
   "function collect(){var i,o={location:{name:v('ln'),lat:num('la'),lon:num('lo')},callsign:v('cs'),beacon:{comment:v('bc'),status:v('bs')},quickTo:[],quickText:[],dmr:{turkey:$('dt').checked,groups:[]},repeaters:[],mesh:{host:v('mh'),user:v('mu'),root:v('mr'),channel:v('mc')},sound:{volume:+$('sv').value,aprs:+$('sa').value,mesh:+$('sm').value,satellite:$('ss').value=='1',emergency:+$('se').value,click:$('sk').value=='1',quiet:+$('sq').value}};\n"
@@ -17982,6 +18718,19 @@ static const char WEB_PAGE[] PROGMEM =
   "function clr(){if(confirm('Erase ALL contacts on the device? Download the ADIF file first.'))act('/api/log/clear','CLEAR','Logbook cleared.')}\n"
   "function bk(){location='/api/backup?t='+T}\n"
   "function rs(e){if(!e.files.length)return;var r=new FileReader();r.onload=function(){post(r.result,'Backup restored.')};r.readAsText(e.files[0]);e.value=''}\n"
+  "var S2=null;\n"
+  "function ssLoad(){api('/api/sstv/list').then(function(j){if(j.ok===false){$('ss').textContent=j.error;return}S2=j;ssDraw()}).catch(gone)}\n"
+  "function ssDraw(){var j=S2,i,h='<small>Device: '+esc(j.tx)+'. A send request is confirmed on the device: HAM TOOLS &gt; SSTV &gt; SEND &gt; START (the radio sends on VOX). Green: received, yellow: to send.</small>';\n"
+  "h+='<div class=r><div>'+sel('ssm','mode for sending',j.modes,j.mode)+'</div><div>'+inp('ssn','name of an uploaded picture','',18)+'</div></div>';\n"
+  "h+=\"<input type=file id=ssf accept='image/*'><button onclick='ssUp()'>UPLOAD PICTURE</button><button onclick='ssSend(-1)'>SEND CQ CARD</button><button onclick='ssSend(-2)'>SEND TEST BARS</button><canvas id=ssc width=320 height=256 style='display:none'></canvas><div>\";\n"
+  "for(i=0;i<j.items.length;i++){var t=j.items[i];h+=\"<div style='display:inline-block;margin:6px;vertical-align:top;width:172px'><img src='/api/sstv/bmp?t=\"+T+'&id='+t.id+\"&th=1' width=160 height=128 style='image-rendering:pixelated;border:2px solid \"+(t.rx?'#3f6':'#fc0')+\"'><br><small>\"+(t.rx?'RX ':'TX ')+esc(t.time)+' '+esc(t.mode)+'<br>'+esc(t.note)+(t.sent?' - sent '+t.sent:'')+\"</small><br><button onclick='ssSend(\"+t.id+\")'>SEND</button><button onclick='ssBmp(\"+t.id+\")'>BMP</button><button onclick='ssDel(\"+t.id+\")'>DEL</button></div>\"}\n"
+  "$('ss').innerHTML=h+'</div>'}\n"
+  "function ssBmp(id){location='/api/sstv/bmp?t='+T+'&id='+id}\n"
+  "function ssAct(p,b,ok){msg('working...');api(p,{method:'POST',body:b}).then(function(j){if(j.ok){msg(ok);ssLoad()}else msg('NOT done: '+j.error)}).catch(gone)}\n"
+  "function ssSend(id){ssAct('/api/sstv/send?id='+id+'&mode='+$('ssm').value,'','Request sent. On the device open HAM TOOLS > SSTV > SEND and tap START.')}\n"
+  "function ssDel(id){if(confirm('Delete this picture on the device?'))ssAct('/api/sstv/del?id='+id,'','Picture deleted.')}\n"
+  "function ssUp(){var f=$('ssf').files[0];if(!f){msg('Choose a picture first.');return}var im=new Image();im.onload=function(){var c=$('ssc'),x=c.getContext('2d'),k=Math.max(320/im.width,256/im.height),w=im.width*k,hh=im.height*k,i;x.fillStyle='#000';x.fillRect(0,0,320,256);x.drawImage(im,(320-w)/2,(256-hh)/2,w,hh);var d=x.getImageData(0,0,320,256).data,b=new Uint8Array(163840);for(i=0;i<81920;i++){var q=((d[4*i]&248)<<8)|((d[4*i+1]&252)<<3)|(d[4*i+2]>>3);b[2*i]=q&255;b[2*i+1]=q>>8}ssPart(b,0)};im.onerror=function(){msg('This picture cannot be read by the browser.')};im.src=URL.createObjectURL(f)}\n"
+  "function ssPart(b,o){if(o>=b.length){api('/api/sstv/up?done=1',{method:'POST',body:v('ssn')||'upload'}).then(function(j){if(j.ok){msg('Picture uploaded.');ssLoad()}else msg('NOT uploaded: '+j.error)}).catch(gone);return}msg('uploading '+Math.round(o*100/b.length)+'%');api('/api/sstv/up?off='+o,{method:'POST',body:b.slice(o,o+8192)}).then(function(j){if(j.ok)ssPart(b,o+8192);else msg('NOT uploaded: '+j.error)}).catch(gone)}\n"
   "</script></body></html>\n";
 
 // ============================================================================
@@ -17992,6 +18741,8 @@ static const char WEB_PAGE[] PROGMEM =
 // beş yanlış denemede kilitlenir. Şifreler (WiFi, MQTT, DMR) panelde gösterilmez, değiştirilemez ve
 // yedeğe girmez. Bağlantı şifresiz HTTP'dir; kendi ağınız içindir.
 static WiFiServer webServer(80);
+static uint16_t* sstvUpBuf = nullptr;                   // web yüklemesi: 320x256 RGB565 (PSRAM)
+static size_t   sstvUpBytes = 0;
 static bool     webOn = false, webLocked = false, webNoteDirty = false;
 static char     webPin[8] = "", webToken[20] = "";
 static int      webFails = 0;
@@ -18023,6 +18774,26 @@ static bool webStart() {
   webOn = true;
   Serial.printf("Web paneli: acildi, http://%s\n", WiFi.localIP().toString().c_str());      // (PIN seri porta yazılmaz)
   return true;
+}
+
+// Sorgu dizesinden bir değer ("id=5&th=1" içinde "id" -> "5"); yoksa ""
+static const char* webQ(const char* qs, const char* key) {
+  static char out[4][24];
+  static int k = 0;
+  char* o = out[k = (k + 1) & 3];
+  o[0] = 0;
+  const size_t kl = strlen(key);
+  for (const char* p = qs; p && *p; ) {
+    if (strncmp(p, key, kl) == 0 && p[kl] == '=') {
+      size_t n = 0;
+      for (const char* v = p + kl + 1; *v && *v != '&' && n < 23; v++) o[n++] = *v;
+      o[n] = 0;
+      return o;
+    }
+    p = strchr(p, '&');
+    if (p) p++;
+  }
+  return o;
 }
 
 static void webSetNote(const char* text) {
@@ -18355,9 +19126,11 @@ static void webHandle(WiFiClient& c) {
   webHeader(webBuf, "X-Token", tok, sizeof(tok));
   webHeader(webBuf, "Content-Length", clen, sizeof(clen));
   char* q = strchr(path, '?');
+  char qs[72] = "";
   if (q) {                                                // /api/backup?t=... (indirme bağlantısı başlık gönderemez)
     *q = 0;
-    if (strncmp(q + 1, "t=", 2) == 0 && !tok[0]) snprintf(tok, sizeof(tok), "%.20s", q + 3);
+    snprintf(qs, sizeof(qs), "%s", q + 1);
+    if (!tok[0]) snprintf(tok, sizeof(tok), "%.20s", webQ(qs, "t"));
   }
   const bool post = strcmp(method, "POST") == 0;
   size_t blen = 0;
@@ -18419,19 +19192,73 @@ static void webHandle(WiFiClient& c) {
     for (int i = -1; i < qsoCount; i++) { const size_t n2 = qsoAdif(i, rec, sizeof(rec)); c.write((const uint8_t*)rec, n2); }
     webSetNote("logbook downloaded (ADIF)");
     Serial.printf("Web paneli: defter indirildi (%d kayit)\n", qsoCount);
-  } else if (!post && strcmp(path, "/api/sstv.bmp") == 0) {      // son SSTV resmi
-    File f = meshFsReady() ? FFat.open("/sstv.bmp", "r") : File();
-    if (!f) { webError(c, 404, "No SSTV picture yet."); }
+  } else if (!post && (strcmp(path, "/api/sstv.bmp") == 0 || strcmp(path, "/api/sstv/bmp") == 0)) {      // galeri resmi (ya da en yeni alınan)
+    sstvGalLoad();
+    uint32_t id = (uint32_t)atol(webQ(qs, "id"));
+    if (id == 0) for (int i = sstvItemN - 1; i >= 0; i--) if (sstvItems[i].kind == SSTV_K_RX) { id = sstvItems[i].id; break; }
+    if (!sstvWebBmp(c, id, webQ(qs, "th")[0] == '1')) webError(c, 404, "No such SSTV picture.");
+    else if (webQ(qs, "th")[0] != '1') webSetNote("SSTV picture downloaded");
+  } else if (!post && strcmp(path, "/api/sstv/list") == 0) {
+    sstvGalLoad();
+    size_t n = 0;
+    const size_t cap = WEB_BUF - 64;
+    n += snprintf(webBuf + n, cap - n, "{\"ok\":true,\"tx\":\"%s\",\"sel\":%ld,\"modes\":[", sstvTxOn ? "sending" : sstvTxCountMs ? "starting" : sstvTxFromWeb ? "waiting" : "idle", (long)sstvTxSel);
+    for (int i = 0; i < SSTV_TX_MODES; i++) n += snprintf(webBuf + n, cap - n, "%s\"%s\"", i ? "," : "", SSTV_MODE[SSTV_TX_MODE[i]].name);
+    n += snprintf(webBuf + n, cap - n, "],\"mode\":%d,\"items\":[", (int)sstvTxModeIdx);
+    for (int i = sstvItemN - 1; i >= 0 && n < cap - 200; i--) {
+      const SstvItem& it = sstvItems[i];
+      char tm[20], note[48];
+      sstvFmtTime(tm, sizeof(tm), it.unix);
+      size_t k = 0;
+      for (const char* p = it.note; *p && k < sizeof(note) - 2; p++) if (*p != '"' && *p != '\\' && (unsigned char)*p >= 32) note[k++] = *p;
+      note[k] = 0;
+      n += snprintf(webBuf + n, cap - n, "%s{\"id\":%lu,\"rx\":%s,\"time\":\"%s\",\"mode\":\"%s\",\"sent\":%d,\"note\":\"%s\",\"rows\":%d}", i == sstvItemN - 1 ? "" : ",",
+                    (unsigned long)it.id, it.kind == SSTV_K_RX ? "true" : "false", tm, it.mode >= 0 && it.mode < SSTV_MODES ? SSTV_MODE[it.mode].name : "-", (int)it.sent, note, (int)it.rows);
+    }
+    n += snprintf(webBuf + n, cap - n, "]}");
+    webSend(c, 200, "application/json", webBuf, n, nullptr);
+  } else if (post && strcmp(path, "/api/sstv/up") == 0) {             // yükleme: 320x256 RGB565 parçalar, sonra done=1 (gövde: ad)
+    if (sstvUpBuf == nullptr) sstvUpBuf = (uint16_t*)ps_malloc(sizeof(uint16_t) * SSTV_W * SSTV_H);
+    if (sstvUpBuf == nullptr) { webError(c, 500, "no memory"); }
+    else if (webQ(qs, "done")[0] == '1') {
+      char name[24];
+      size_t k = 0;
+      for (size_t i = 0; i < blen && k < sizeof(name) - 1; i++) { const char ch = webBuf[i]; if ((unsigned char)ch >= 32 && ch != '"' && ch != '\\') name[k++] = ch; }
+      name[k] = 0;
+      if (sstvUpBytes < sizeof(uint16_t) * SSTV_W * SSTV_H) webError(c, 400, "picture incomplete");
+      else {
+        const uint32_t id = sstvGalAdd(SSTV_K_USER, -1, SSTV_H, name[0] ? name : "upload", sstvUpBuf);
+        sstvUpBytes = 0;
+        if (id == 0) webError(c, 507, "could not store the picture (storage full?)");
+        else { char body[48]; const int bn = snprintf(body, sizeof(body), "{\"ok\":true,\"id\":%lu}", (unsigned long)id); webSend(c, 200, "application/json", body, (size_t)bn, nullptr); webSetNote("SSTV picture uploaded"); }
+      }
+    } else {
+      const size_t off = (size_t)atol(webQ(qs, "off")), total = sizeof(uint16_t) * SSTV_W * SSTV_H;
+      if (off + blen > total || (off & 1)) webError(c, 400, "bad part");
+      else {
+        if (off == 0) sstvUpBytes = 0;
+        memcpy((uint8_t*)sstvUpBuf + off, webBuf, blen);
+        if (off == sstvUpBytes) sstvUpBytes = off + blen;
+        webSend(c, 200, "application/json", "{\"ok\":true}", 11, nullptr);
+      }
+    }
+  } else if (post && strcmp(path, "/api/sstv/del") == 0) {
+    sstvGalLoad();
+    const uint32_t id = (uint32_t)atol(webQ(qs, "id"));
+    if (sstvGalFind(id) < 0) webError(c, 404, "No such SSTV picture.");
+    else { sstvGalDelete(id); if (sstvTxSel == (int32_t)id) { sstvTxSel = -1; sstvTxFromWeb = false; } webSend(c, 200, "application/json", "{\"ok\":true}", 11, nullptr); webSetNote("SSTV picture deleted"); }
+  } else if (post && strcmp(path, "/api/sstv/send") == 0) {           // gönderim isteği: cihazda START ile onaylanır
+    sstvGalLoad();
+    const long id = atol(webQ(qs, "id"));
+    const int mi = atoi(webQ(qs, "mode"));
+    if ((id > 0 && sstvGalFind((uint32_t)id) < 0) || (id <= 0 && id != -1 && id != -2) || mi < 0 || mi >= SSTV_TX_MODES) webError(c, 400, "bad picture or mode");
+    else if (sstvTxOn || sstvTxCountMs) webError(c, 409, "the device is sending a picture now");
     else {
-      char head[200];
-      const int hn = snprintf(head, sizeof(head), "HTTP/1.1 200 OK\r\nContent-Type: image/bmp\r\nContent-Length: %u\r\nConnection: close\r\nCache-Control: no-store\r\n"
-                              "Content-Disposition: attachment; filename=\"sstv.bmp\"\r\n\r\n", (unsigned)f.size());
-      c.write((const uint8_t*)head, (size_t)hn);
-      uint8_t chunk[1024];
-      size_t n2;
-      while ((n2 = f.read(chunk, sizeof(chunk))) > 0) c.write(chunk, n2);
-      f.close();
-      webSetNote("SSTV picture downloaded");
+      sstvTxSel = (int32_t)id;
+      if (sstvTxModeIdx != (uint8_t)mi) { sstvTxModeIdx = (uint8_t)mi; sstvTxSaveSettings(); }
+      sstvTxFromWeb = true;
+      webSend(c, 200, "application/json", "{\"ok\":true}", 11, nullptr);
+      webSetNote("SSTV send request: confirm on the SSTV SEND page");
     }
   } else if (post && (strcmp(path, "/api/log") == 0 || strcmp(path, "/api/log/clear") == 0)) {
     char err[96] = "";
@@ -18571,6 +19398,9 @@ static void showScreen(int id) {
   else if (id == SCR_HAM_PROP)   drawPropagation();
   else if (id == SCR_HAM_AURORA) drawAurora();
   else if (id == SCR_HAM_SSTV)   drawHamSstv();
+  else if (id == SCR_SSTV_GAL)   drawSstvGal();
+  else if (id == SCR_SSTV_VIEW)  drawSstvView();
+  else if (id == SCR_SSTV_SEND)  drawSstvSend();
   else if (id == SCR_LIST)       drawListPage();
   else if (id == SCR_DETAIL)     drawDetail();
   else if (id == SCR_MENU)       drawMenu();
@@ -19003,6 +19833,18 @@ static void handleTap(int x, int y) {
 
     case SCR_HAM_SSTV:
       sstvTap(x, y);
+      break;
+
+    case SCR_SSTV_GAL:
+      sstvGalTap(x, y);
+      break;
+
+    case SCR_SSTV_VIEW:
+      sstvViewTap(x, y);
+      break;
+
+    case SCR_SSTV_SEND:
+      sstvSendTap(x, y);
       break;
 
     case SCR_HAM_OPEN:
@@ -19575,6 +20417,7 @@ void loop() {
   dxcService(now);
   dtmfService(now);
   sstvService(now);
+  sstvTxService(now);
   bgMemService(now);
   tlsService(now);
   gpsService(now);

@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v5.18 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v5.19 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -78,7 +78,7 @@ HOME > SETTINGS.
 | UNITS | Uzaklık, irtifa ve hız birimleri |
 | SCREEN & LED | Ekranın kendiliğinden kapanması, durum LED'i, ekran yönü, dokunmatik testi (aşağıda) |
 | SOUND | Ses düzeyi, mesaj sesleri, dokunma sesi, sessiz saatler (aşağıda) |
-| FACTORY RESET | Bütün ayarları, WiFi bilgisini, mesajları ve harita belleğini siler; onay ister |
+| FACTORY RESET | Bütün ayarları, WiFi bilgisini, mesajları, görüşme defterini, hava geçmişini, SSTV resmini ve harita belleğini siler; onay ister. Önce web panelinden defteri (DOWNLOAD ADIF) ve resmi yedekleyin |
 
 ### WIFI
 
@@ -255,7 +255,7 @@ MENU > APRS SETTINGS.
 | CALLSIGN LABELS | İstasyonların yanında çağrı işareti |
 | KEEP STATIONS | Duyulmayan istasyonun haritada kalma süresi |
 | CLEAR MESSAGES | Saklanan mesajları siler; ikinci dokunuş onaylar |
-| CLEAR MAP CACHE | Saklanan harita karolarını siler; doluluk oranını gösterir; ikinci dokunuş onaylar |
+| CLEAR MAP CACHE | Yalnızca saklanan harita karolarını siler; defter, mesajlar, hava geçmişi ve SSTV resmi korunur (5.18.1). Doluluk oranını gösterir; ikinci dokunuş onaylar |
 | STAY CONNECTED | APRS bağlantısını başka modlarda da açık tutar (OFF / IN ALL MODES); ayrıntısı [MESH bölümünde](#8b-mesh-meshtastic) |
 
 ### Konum bildirme (BEACON)
@@ -392,7 +392,7 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 
 <img src="img/manual/mesh-packets.png" width="240" alt="Paket günlüğü">
 
-- **Mesajlar saklanır:** son 40 mesaj ve 80 düğüm cihazın dosya belleğine yazılır, cihaz kapanıp açılınca geri gelir. Yazma işlemi sayfa değiştirirken yapılır (en sık dakikada bir); aynı sayfada beklerseniz 10 dakikada bir ekran kısa süre yeniden çizilerek kaydedilir. Son dakikalarda gelen mesajlar ani güç kesilmesinde kaybolabilir. APRS SETTINGS > CLEAR MAP CACHE ve FACTORY RESET bu kaydı da siler.
+- **Mesajlar saklanır:** son 40 mesaj ve 80 düğüm cihazın dosya belleğine yazılır, cihaz kapanıp açılınca geri gelir. Yazma işlemi sayfa değiştirirken yapılır (en sık dakikada bir); aynı sayfada beklerseniz 10 dakikada bir ekran kısa süre yeniden çizilerek kaydedilir. Son dakikalarda gelen mesajlar ani güç kesilmesinde kaybolabilir. FACTORY RESET bu kaydı da siler; CLEAR MAP CACHE 5.18.1'den beri silmez.
 - **Gönderme nasıl çalışır:** cihaz ağda çağrı işaretinizle sanal bir düğüm olarak görünür. Mesaj MQTT sunucusuna gider; radyoya çıkması, bir geçit düğümünün onu aktarmasına bağlıdır. Göndermek için kanal adı (MESH SETTINGS > CHANNEL) ağdakiyle aynı olmalıdır.
 - Yalnızca MQTT'ye aktarılan trafik görünür; şifreli kanalların içeriği okunamaz.
 
@@ -536,18 +536,40 @@ Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, g�
 <td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Araçlar"><br>TOOLS</td>
 </tr></table>
 
-**SSTV (sürüm 5.18):** yavaş taramalı TV resimlerini kartın mikrofonundan çözer. Telsizin hoparlörünü kartın mikrofonuna yakın tutun.
+**SSTV (sürüm 5.18, gönderme ve galeri 5.19):** üç sekme vardır: RECEIVE, GALLERY, SEND.
+
+*RECEIVE* — yavaş taramalı TV resimlerini kartın mikrofonundan çözer. Telsizin hoparlörünü kartın mikrofonuna yakın tutun.
 
 - Mod, resmin başındaki VIS kodundan kendiliğinden anlaşılır: Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180. ISS'ten gelen resimler genellikle PD 120, PD 180 ya da Robot 36'dır.
 - Resim geldikçe satır satır çizilir. Her satırdaki eşzaman darbesi izlendiği için ses kartlarının hız farkından gelen eğiklik kendiliğinden düzelir.
-- Ortadaki gösterge o anki ses frekansıdır (1100–2300 Hz; 1200 eşzaman, 1500 siyah, 2300 beyaz). Resim yokken 1900 Hz'te duran bir çizgi öncü tonudur.
-- Biten (ya da sinyal kesilip yarıda kalan) resim cihazda `sstv.bmp` olarak saklanır; web panelindeki **LAST SSTV PICTURE** ile indirilir. Yeni resim eskisinin yerine geçer.
+- Alttaki gösterge o anki ses frekansıdır (1100–2300 Hz; 1200 eşzaman, 1500 siyah, 2300 beyaz).
+- Biten (ya da sinyal kesilip yarıda kalan) resim galeriye "alınan" olarak eklenir.
 - **GAIN** mikrofon kazancı (Mors ve DTMF ile ortak), **RESTART** yarıdaki resmi bırakıp yeni bir resim bekler.
-- VIS kodu olmayan ya da desteklenmeyen modlar çözülmez; desteklenmeyen kod ekranda yazar. Kart üzerindeki mikrofonla odadaki gürültü resme karlanma olarak geçer; telsizin ses çıkışını sessiz bir yerde mikrofona yakın tutmak en iyisidir.
+- Alıcı yalnızca RECEIVE sekmesi açıkken dinler.
+
+*GALLERY* — alınan (yeşil çerçeve) ve gönderilecek (sarı çerçeve) resimler, en yeni önce, sayfada 12 tane. En çok 12 alınan ve 12 gönderilecek resim saklanır; dolunca o türün en eskisi silinir. Bir resme dokununca büyük görünür: mod, saat, kaç kez gönderildiği. **SEND** resmi SEND sekmesine götürür, **DELETE** (iki dokunuş) siler.
+
+*SEND* — seçilen resmi kartın ses çıkışından SSTV olarak çalar; telsiz VOX ile yayına girer (ya da PTT'ye siz basarsınız; kart PTT'ye basamaz).
+
+- **MODE:** Robot 36, Martin M1, Martin M2, Scottie S1, Scottie S2, PD 120, PD 180. Altta süresi yazar.
+- **SPEAKER / CABLE:** SPEAKER, kartın hoparlörünü telsizin mikrofonuna tutmak içindir. CABLE, kartın ses çıkışından telsizin mikrofon girişine kablo içindir: ses çok kısık çıkar; telsize göre araya bir zayıflatıcı gerekebilir.
+- **LEVEL 1–5:** çıkış düzeyi. Telsizin sapması (deviation) aşırı olmayacak, VOX'u da açacak en düşük düzeyi deneyerek bulun.
+- **ID ON / OFF:** resmin altına çağrı işaretiniz ve lokatörünüz yazılır. Kimlik bildirimi için açık tutun.
+- **PICTURE:** CQ CARD (çağrı işareti, lokatör, tarih), TEST BARS ve galeriden seçilen resim arasında geçer.
+- **START:** 3 saniye geri sayım (telsizin VOX'u ve sizin hazırlığınız için), sonra önce VOX'u açan kısa tonlar, VIS ve resim gelir. Gönderirken üst satırda kalan süre görünür. **STOP** gönderimi keser. SSTV sayfalarından çıkmak da gönderimi durdurur.
+- Gönderilen galeri resmi "sent N" olarak işaretlenir.
+
+*Web paneli* — HOME > SETTINGS > WIFI > WEB açıkken tarayıcıda **SSTV PICTURES** bölümü vardır:
+
+- Alınan ve gönderilecek resimler küçük resimleriyle listelenir. **BMP** indirir, **DEL** siler.
+- **UPLOAD PICTURE:** telefondan ya da bilgisayardan bir resim seçin. Tarayıcı onu 320×256'ya kırpıp küçültür ve karta yükler; galeride "gönderilecek" olarak görünür.
+- **SEND** (ya da SEND CQ CARD / SEND TEST BARS) bir gönderim isteği bırakır; seçilen mod da ayarlanır. Gönderim kendiliğinden başlamaz: cihazda HAM TOOLS > SSTV > SEND sayfasında resmin üstünde "REQUEST FROM THE WEB PANEL" yazar ve **START** ile başlar. VOX açıkken uzaktan yanlışlıkla yayına girilmesin diye böyledir.
+- LOGBOOK bölümündeki **LAST SSTV PICTURE** en son alınan resmi indirir.
 
 <table><tr>
-<td align="center"><img src="img/manual/ham-sstv.png" width="240" alt="SSTV"><br>SSTV (simülasyon: Martin M1)</td>
-<td align="center"><img src="img/manual/ham-sstv-robot.png" width="240" alt="SSTV gürültülü"><br>Robot 36, gürültülü (simülasyon)</td>
+<td align="center"><img src="img/manual/ham-sstv.png" width="240" alt="SSTV"><br>RECEIVE (simülasyon: Martin M1)</td>
+<td align="center"><img src="img/manual/ham-sstv-gallery.png" width="240" alt="Galeri"><br>GALLERY</td>
+<td align="center"><img src="img/manual/ham-sstv-send.png" width="240" alt="Gönderme"><br>SEND (gönderiyor)</td>
 </tr></table>
 
 <table><tr>

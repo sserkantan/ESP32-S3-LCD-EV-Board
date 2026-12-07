@@ -62,6 +62,16 @@ A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](http
     <td align="center"><img src="docs/img/manual/gps-fix.png" width="250" alt="GPS"><br>GPS</td>
     <td align="center"><img src="docs/img/manual/aprs-map.png" width="250" alt="APRS map (on the board)"><br>APRS map (taken on the board)</td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/img/manual/dxc-list.png" width="250" alt="DX CLUSTER"><br>DX CLUSTER</td>
+    <td align="center"><img src="docs/img/manual/rpt-path.png" width="250" alt="Line of sight to a repeater"><br>Line of sight to a repeater</td>
+    <td align="center"><img src="docs/img/manual/ham-aurora.png" width="250" alt="Aurora"><br>Aurora</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/manual/ham-sstv.png" width="250" alt="SSTV receiver"><br>SSTV receiver</td>
+    <td align="center"><img src="docs/img/manual/ham-sstv-gallery.png" width="250" alt="SSTV gallery"><br>SSTV gallery</td>
+    <td align="center"><img src="docs/img/manual/ham-sstv-send.png" width="250" alt="SSTV sending"><br>SSTV sending</td>
+  </tr>
 </table>
 
 Apart from the APRS map, these images come from the host simulation: the same drawing code as on the device, run with sample data. The callsigns, messages and satellite pass times shown are test data. The APRS map was photographed on the board's screen (the simulation does not download real map tiles).
@@ -111,7 +121,7 @@ Apart from the APRS map, these images come from the host simulation: the same dr
 - Band plan: the IARU Region 1 plan for 2200 m – 10 m and 6 m (QRP, FT8, emergency centres); the Turkish VHF and UHF plan with segments, repeater and simplex channels and calling frequencies.
 - Repeaters in Turkey: nearest-first list, band and mode filters, province map, frequency / shift / tone details, line of sight to a repeater (terrain profile, Fresnel zone). The list is downloaded from `Code/repeaters.csv` in this repository; you can also add your own repeaters on the device.
 - Propagation indicators: solar flux, Kp, solar wind (NOAA SWPC); VHF/UHF openings with an alert (APRS-Agent by TA3HX); the auroral oval with a VHF aurora and visible aurora alert (1-minute Kp).
-- Tools: distance and bearing to a locator, antenna and RF calculator, phonetic alphabet, Q codes, RST, prefix-to-country lookup; Morse trainer, encoder (speaker) and decoder (on-board microphone); DTMF keypad and decoder; SSTV receiver (Martin, Scottie, Robot, PD; from the microphone).
+- Tools: distance and bearing to a locator, antenna and RF calculator, phonetic alphabet, Q codes, RST, prefix-to-country lookup; Morse trainer, encoder (speaker) and decoder (on-board microphone); DTMF keypad and decoder; SSTV receiver and transmitter (Martin, Scottie, Robot, PD; receives from the microphone, sends on the speaker or a cable with VOX), a picture gallery; picture upload and send requests from the web panel.
 - DX CLUSTER: live spots from a telnet DX cluster, optional RBN skimmer spots; band and mode filters, country, band plan segment, one tap to log the contact.
 - POTA spots: who is on the air from a park right now; filter, distance, and one tap to log the contact.
 - Logbook: up to 500 contacts (QSOs); downloaded as an ADIF file from the web panel.
@@ -229,21 +239,24 @@ This project uses data from the services below. Each has its own terms; followin
 - **Beaconing is public and archived.** It is off by default; when on, the position is sent with 1–2 km of ambiguity.
 - **Passwords are stored on the device unencrypted** (the WiFi password and, if entered, the BrandMeister hotspot password).
 - **Server certificates are not verified** on encrypted connections.
+- **When sending SSTV, the transmission is your responsibility.** The board plays the audio; the radio goes on air with VOX or your PTT. Keep ID ON for identification. A send request left from the web panel does not start by itself; it is confirmed with START on the device.
 
 ## Known limits
 
 - **Coverage depends on volunteer receivers.** An aircraft or station visible on commercial services may not appear here.
 - **Route information can be wrong.** Records that contradict the aircraft's position and heading are hidden, but a wrong record that looks plausible can still be shown.
-- **DMR audio is decoded in software.** LISTEN plays the AMBE+2 voice from BrandMeister with an open-source decoder on the device (OpenDMR / mbelib-neo); it sounds a little more metallic than a radio. The device only listens.
+- **DMR audio is decoded in software.** LISTEN plays the AMBE+2 voice from BrandMeister with an open-source decoder on the device (OpenDMR / mbelib-neo); it sounds a little more metallic than a radio. On DMR the device only listens; talking needs extra hardware (see Planned).
 - **The APRS station list and armed satellite alarms are lost at power-off.** APRS messages (the last 35), MESH messages (the last 40), the logbook and weather station graphs (the last 24 hours) are kept.
 - **The device does not know whether a satellite is switched on;** it only computes where it is in the sky. Some satellites work on a schedule or only in sunlight.
 - **The satellite list is fixed** (eight satellites); frequencies are written into the code.
 - **Message text** is limited to 64 characters, ASCII only.
 - **DMR mode downloads continuously** (roughly 25 MB per hour).
+- **The board cannot press PTT when sending SSTV:** the radio's VOX or a manual PTT is needed. The CABLE output is very low; depending on the radio an attenuator may still be needed.
+- **Map storage, the logbook, messages, weather history and SSTV pictures share one partition.** Since 5.18.1 CLEAR MAP CACHE deletes only the map tiles; FACTORY RESET deletes everything. Back up important records from the web panel.
 
 ## How it was tested
 
-The code was tested with scripted scenarios in a host simulation that stands in for the board's hardware and the network services, and compiled with the ESP32-S3 toolchain. The APRS packet parser was compared with the open-source `aprslib` library. The satellite orbit code was compared with the `sgp4` and `skyfield` libraries. All features were confirmed in use on an ESP32-S3 EV Board v1.5.
+The code was tested with scripted scenarios in a host simulation that stands in for the board's hardware and the network services, and compiled with the ESP32-S3 toolchain. The APRS packet parser was compared with the open-source `aprslib` library. The satellite orbit code was compared with the `sgp4` and `skyfield` libraries. All features were confirmed in use on an ESP32-S3 EV Board v1.5; only the SSTV sending and web gallery of 5.19 have so far been tested in the simulation (the sent audio was decoded back by our own receiver in every mode).
 
 ## Planned
 
@@ -252,6 +265,12 @@ Software comes first; extra hardware is left for last. The order may change; thi
 **Software**
 - Completing the repeater list (remaining TRAC records) and reviewing flagged rows.
 - Faster satellite pass calculation.
+- **DMR improvements** (on the BrandMeister Last Heard feed; ideas from bm_monitor, VoxDMR, BrandMeister Dashboard and DMRHub, no code taken):
+  - Followed stations: a sound when a callsign or DMR ID on the list talks on any talkgroup; tap to listen to that group.
+  - Private call alert: calls addressed to your own DMR ID.
+  - Active talkgroups board: tiles for watched and 286 groups with the current talker and last activity; tap to listen.
+  - Keeping the call log, downloading it as CSV from the web panel; today's busiest stations and groups.
+  - Talker Alias: showing the name sent by the talker's radio, when the feed carries it.
 
 **Extra hardware**
 - **GPS (NEO-6M / NEO-7M / NEO-M8N):** position, locator, speed, time, following the position automatically, clock from GPS, sky map (5.7, 5.16). Still to come: mobile APRS and MESH position, nearest repeater alert, track log.
@@ -259,6 +278,7 @@ Software comes first; extra hardware is left for last. The order may change; thi
 - **Heltec V3 (868 MHz):** bridge to the Meshtastic 868 MHz network; a setup where 433 and 868 work together.
 - **Sensors (BMP280, DHT22):** temperature, pressure and humidity; sent as APRS weather.
 - **Battery and INA219:** portable use, battery voltage and consumption display.
+- **Talking on DMR:** there is no open, legal AMBE+2 encoder, so it needs one of two routes: an MMDVM_HS / JumboSPOT board on a UART (connects to BrandMeister as a registered hotspot; the handheld does the voice coding) or an AMBE hardware chip (e.g. ThumbDV).
 - **SA868S and SA818:** UHF and VHF modules for analogue radio contacts through the device.
 - First step: finding free pins from the board schematic; an I/O expander or a companion ESP32 if pins run short.
 

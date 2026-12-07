@@ -2,6 +2,17 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 5.19
+- SSTV gönderme: HAM TOOLS > SSTV > SEND. Robot 36, Martin M1/M2, Scottie S1/S2, PD 120/180; VOX için başta kısa tonlar, VIS, resim. Çıkış SPEAKER ya da CABLE (çok düşük düzey), LEVEL 1-5, ID ON/OFF (çağrı işareti ve lokatör resmin altına), CQ CARD / TEST BARS / galeriden resim; 3 s geri sayım, STOP. Gönderilen sesin kendi alıcımızla çözümü simülatörde her modda denendi.
+- SSTV galerisi: RECEIVE / GALLERY / SEND sekmeleri. Alınan resimler /sstv altında saklanır (12 alınan + 12 gönderilecek), küçük resimli ızgara, büyük görünüm, sil, gönderilme sayısı.
+- Web paneli: SSTV PICTURES bölümü: liste ve küçük resimler, BMP indirme, silme, resim yükleme (tarayıcı 320x256'ya küçültür, 8 KB parçalar), gönderim isteği (cihazda START ile onaylanır).
+- /sstv.bmp yerine galeri; LAST SSTV PICTURE en yeni alınan resmi verir.
+
+## 5.18.1
+- Veri kaybı düzeltmesi: CLEAR MAP CACHE bütün FFat bölümünü biçimlendiriyordu; görüşme defteri, mesajlar, hava geçmişi ve SSTV resmi de siliniyordu. Artık yalnızca /t altındaki harita karoları silinir (bölüm bağlanamıyorsa biçimlendirilir).
+- Aynı risk kendiliğinden de vardı: harita karosu saklanırken yer, eski karolar silindikten sonra da yetmezse bölüm biçimlendiriliyordu. Artık o karo saklanmaz, hiçbir şey biçimlendirilmez.
+- FACTORY RESET sayfası silinenlere defteri, mesajları, hava geçmişini ve SSTV resmini de yazıyor.
+
 ## 5.18
 - HAM TOOLS > SSTV: mikrofondan SSTV alıcı. VIS koduyla Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180. 1700 Hz karıştırma + 750 Hz süzgeç + faz farkı ile frekans; her satırda eşzaman izlenir (eğiklik düzeltme). Resim satır satır çizilir, biten resim /sstv.bmp; web panelinde LAST SSTV PICTURE.
 - GPS saat günlüğü: saat hiç kurulmamışsa "saat kurulmamisti", kaymışsa "duzeltildi (fark N s)".

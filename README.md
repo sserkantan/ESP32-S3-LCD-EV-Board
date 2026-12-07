@@ -62,6 +62,16 @@
     <td align="center"><img src="docs/img/manual/gps-fix.png" width="250" alt="GPS"><br>GPS</td>
     <td align="center"><img src="docs/img/manual/aprs-map.png" width="250" alt="APRS haritası (kartta)"><br>APRS haritası (kartta çekildi)</td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/img/manual/dxc-list.png" width="250" alt="DX CLUSTER"><br>DX CLUSTER</td>
+    <td align="center"><img src="docs/img/manual/rpt-path.png" width="250" alt="Röleye görüş hattı"><br>Röleye görüş hattı</td>
+    <td align="center"><img src="docs/img/manual/ham-aurora.png" width="250" alt="Aurora"><br>Aurora</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/manual/ham-sstv.png" width="250" alt="SSTV alıcı"><br>SSTV alıcı</td>
+    <td align="center"><img src="docs/img/manual/ham-sstv-gallery.png" width="250" alt="SSTV galeri"><br>SSTV galeri</td>
+    <td align="center"><img src="docs/img/manual/ham-sstv-send.png" width="250" alt="SSTV gönderme"><br>SSTV gönderme</td>
+  </tr>
 </table>
 
 APRS haritası dışındaki görüntüler bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunun aynısı, örnek verilerle çalıştırıldı. Görünen çağrı işaretleri, mesajlar ve uydu geçiş saatleri deneme verisidir. APRS haritası kartın ekranından çekildi (simülasyon gerçek harita karolarını indirmez).
@@ -111,7 +121,7 @@ APRS haritası dışındaki görüntüler bilgisayardaki simülasyondan alındı
 - Bant planı: 2200 m – 10 m ve 6 m için IARU Bölge 1 planı (QRP, FT8, acil durum merkezleri); Türkiye VHF ve UHF planı bölümler, röle ve simplex kanalları, çağrı frekanslarıyla.
 - Türkiye röleleri: konuma en yakından başlayan liste, bant ve mod süzgeçleri, il haritası, frekans / kayma / ton ayrıntısı, röleye görüş hattı (arazi profili, Fresnel bölgesi). Liste bu depodaki `Code/repeaters.csv` dosyasından indirilir; kendi rölenizi cihazda elle de ekleyebilirsiniz.
 - Yayılım göstergeleri: güneş akısı, Kp, güneş rüzgârı (NOAA SWPC); VHF/UHF açılışları ve sesli uyarı (APRS-Agent, TA3HX); aurora ovali, VHF aurora ve görülebilir aurora uyarısı (dakikalık Kp).
-- Araçlar: lokatora mesafe ve yön, anten ve RF hesaplayıcı, fonetik alfabe, Q kodları, RST, önekten ülke bulma; Mors çalıştırıcı, kodlayıcı (hoparlör) ve çözücü (kart üzerindeki mikrofon); DTMF tuş takımı ve çözücü; SSTV alıcı (Martin, Scottie, Robot, PD; mikrofondan).
+- Araçlar: lokatora mesafe ve yön, anten ve RF hesaplayıcı, fonetik alfabe, Q kodları, RST, önekten ülke bulma; Mors çalıştırıcı, kodlayıcı (hoparlör) ve çözücü (kart üzerindeki mikrofon); DTMF tuş takımı ve çözücü; SSTV alıcı ve verici (Martin, Scottie, Robot, PD; mikrofondan alır, hoparlör ya da kablodan VOX ile gönderir), resim galerisi; web panelinden resim yükleme ve gönderim isteği.
 - DX CLUSTER: telnet DX kümesinden canlı spotlar, isteğe bağlı RBN skimmer spotları; bant ve mod süzgeci, ülke, bant planı bölümü, tek dokunuşla deftere yazma.
 - POTA spotları: şu anda parklardan yayında olanlar; süzgeç, uzaklık ve tek dokunuşla deftere yazma.
 - Görüşme defteri (LOGBOOK): en çok 500 QSO; web panelinden ADIF dosyası olarak indirilir.
@@ -229,21 +239,24 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 - **Konum bildirme herkese açıktır ve arşivlenir.** Varsayılan olarak kapalıdır; açıldığında konum 1–2 km belirsizlikle gönderilir.
 - **Şifreler cihazda şifrelenmeden saklanır** (WiFi şifresi ve girildiyse BrandMeister hotspot şifresi).
 - **Şifreli bağlantılarda sunucu sertifikası doğrulanmaz.**
+- **SSTV gönderirken yayın sizin sorumluluğunuzdadır.** Kart sesi çalar, telsiz VOX ile ya da sizin PTT'nizle yayına girer. Kimlik için ID ON açık kalsın. Web panelinden bırakılan gönderim isteği kendiliğinden başlamaz; cihazda START ile onaylanır.
 
 ## Bilinen sınırlar
 
 - **Kapsama gönüllü alıcılara bağlıdır.** Ticari servislerde görünen bir uçak ya da istasyon burada görünmeyebilir.
 - **Güzergâh bilgisi yanlış olabilir.** Uçağın konumu ve yönüyle bağdaşmayan kayıtlar gösterilmez, ama akla yatkın görünen yanlış bir kayıt yine çıkabilir.
-- **DMR sesi yazılımla çözülür.** LISTEN, BrandMeister'dan gelen AMBE+2 sesini cihazda açık kaynaklı bir çözücüyle (OpenDMR / mbelib-neo) çalar; ses telsize göre biraz daha metaliktir. Cihaz yalnızca dinler.
+- **DMR sesi yazılımla çözülür.** LISTEN, BrandMeister'dan gelen AMBE+2 sesini cihazda açık kaynaklı bir çözücüyle (OpenDMR / mbelib-neo) çalar; ses telsize göre biraz daha metaliktir. Cihaz DMR'da yalnızca dinler; konuşmak için ek donanım gerekir (Yapılması planlananlar).
 - **APRS istasyon listesi ve kurulan uydu uyarıları cihaz kapanınca silinir.** APRS mesajları (son 35), MESH mesajları (son 40), görüşme defteri ve hava istasyonu grafikleri (son 24 saat) saklanır.
 - **Cihaz bir uydunun o an açık olup olmadığını bilmez;** yalnızca gökyüzündeki yerini hesaplar. Bazı uydular programla ya da yalnızca güneş ışığında çalışır.
 - **Uydu listesi sabittir** (sekiz uydu); frekanslar koda yazılıdır.
 - **Mesaj metni** en çok 64 karakter ve yalnızca ASCII'dir.
 - **DMR modu sürekli veri çeker** (yaklaşık saatte 25 MB).
+- **SSTV gönderirken kart PTT'ye basamaz:** telsizin VOX'u ya da elle PTT gerekir. CABLE çıkışı çok düşük düzeydedir; telsize göre araya zayıflatıcı gerekebilir.
+- **Harita belleği, görüşme defteri, mesajlar, hava geçmişi ve SSTV resimleri aynı bölümdedir.** CLEAR MAP CACHE 5.18.1'den beri yalnızca harita karolarını siler; FACTORY RESET hepsini siler. Önemli kayıtları web panelinden yedekleyin.
 
 ## Nasıl sınandı
 
-Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Uydu yörünge hesabı `sgp4` ve `skyfield` kütüphaneleriyle karşılaştırıldı. Tüm özellikler ESP32S3 EV Board v1.5 kartta kullanılarak doğrulandı.
+Kod, kartın donanımını ve ağ servislerini taklit eden bir bilgisayar simülasyonunda senaryolarla sınandı ve ESP32-S3 derleyicisiyle derlendi. APRS paket çözücü, açık kaynaklı `aprslib` kütüphanesiyle karşılaştırıldı. Uydu yörünge hesabı `sgp4` ve `skyfield` kütüphaneleriyle karşılaştırıldı. Tüm özellikler ESP32S3 EV Board v1.5 kartta kullanılarak doğrulandı; yalnızca 5.19'daki SSTV gönderme ve web galerisi şimdilik simülasyonda sınandı (gönderilen ses kendi alıcımızla her modda geri çözüldü).
 
 ## Yapılması planlananlar
 
@@ -252,6 +265,12 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
 **Yazılım**
 - Röle listesinin tamamlanması (TRAC tablosunun kalan kayıtları) ve işaretli kayıtların elden geçirilmesi.
 - Uydu geçiş hesabının hızlandırılması.
+- **DMR iyileştirmeleri** (BrandMeister Last Heard akışı üzerine; fikirler bm_monitor, VoxDMR, BrandMeister Dashboard ve DMRHub'dan, kod alınmadan):
+  - Takip edilen istasyonlar: listedeki çağrı işareti ya da DMR ID herhangi bir grupta konuşunca sesli uyarı; dokununca o grubu dinleme.
+  - Size özel çağrı uyarısı: hedefi kendi DMR ID'niz olan çağrılar.
+  - Etkin gruplar panosu: izlenen ve 286'lı grupların kutucukları; şu an konuşan, son etkinlik; dokununca dinleme.
+  - Konuşma kaydının saklanması, web panelinden CSV olarak indirilmesi; günün en çok konuşanları ve grupları.
+  - Talker Alias: akışta varsa, konuşanın telsizinden gelen adın gösterilmesi.
 
 **Ek donanım**
 - **GPS (NEO-6M / NEO-7M / NEO-M8N):** konum, lokatör, hız, saat, konumun kendiliğinden izlenmesi, saatin GPS'ten kurulması, gökyüzü haritası (5.7, 5.16). Kalanlar: hareket halinde APRS ve MESH konumu, yakındaki röle uyarısı, yol kaydı.
@@ -259,6 +278,7 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
 - **Heltec V3 (868 MHz):** Meshtastic 868 MHz ağına köprü; 433 ve 868'in birlikte çalıştığı bir yapı.
 - **Sensörler (BMP280, DHT22):** sıcaklık, basınç ve nem; APRS hava durumu olarak yayın.
 - **Pil ve INA219:** taşınabilir kullanım, pil gerilimi ve tüketim göstergesi.
+- **DMR'da konuşma:** sesi AMBE+2'ye çevirecek açık ve yasal bir kodlayıcı olmadığı için iki yoldan biri gerekir: UART ile bağlanan bir MMDVM_HS / JumboSPOT kartı (kayıtlı hotspot olarak BrandMeister'a bağlanır, ses el telsizinde kodlanır) ya da bir AMBE donanım çipi (ör. ThumbDV).
 - **SA868S ve SA818:** UHF ve VHF modülleri ile cihaz üzerinden analog telsiz görüşmesi özelliği eklenecek.
 - İlk adım: kartın şemasından boşta kalan pinlerin çıkarılması; pin yetmezse G/Ç genişletici ya da yardımcı bir ESP32.
 

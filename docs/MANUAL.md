@@ -1,6 +1,6 @@
 # User manual
 
-For EVBoard AirRadar v5.19. Button and row names are written as they appear on the screen.
+For EVBoard AirRadar v5.19.1. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -256,7 +256,7 @@ MENU > APRS SETTINGS.
 | CALLSIGN LABELS | Callsign next to each station |
 | KEEP STATIONS | How long a station that is no longer heard stays on the map |
 | CLEAR MESSAGES | Deletes stored messages; a second tap confirms |
-| CLEAR MAP CACHE | Deletes only the stored map tiles; the logbook, messages, weather history and SSTV picture are kept (5.18.1). Shows how full the storage is; a second tap confirms |
+| CLEAR MAP CACHE | Deletes only the stored map tiles; the logbook, messages, weather history and SSTV picture are kept (5.18.1). If the storage cannot be opened it shows "STORAGE ERROR" and erases nothing (5.19.1); only FACTORY RESET formats it. Shows how full the storage is; a second tap confirms |
 | STAY CONNECTED | Keeps the APRS connection open in other modes (OFF / IN ALL MODES); details in the [MESH section](#8b-mesh-meshtastic) |
 
 ### Position reporting (BEACON)

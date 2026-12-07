@@ -252,7 +252,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 - **Mesaj metni** en çok 64 karakter ve yalnızca ASCII'dir.
 - **DMR modu sürekli veri çeker** (yaklaşık saatte 25 MB).
 - **SSTV gönderirken kart PTT'ye basamaz:** telsizin VOX'u ya da elle PTT gerekir. CABLE çıkışı çok düşük düzeydedir; telsize göre araya zayıflatıcı gerekebilir.
-- **Harita belleği, görüşme defteri, mesajlar, hava geçmişi ve SSTV resimleri aynı bölümdedir.** CLEAR MAP CACHE 5.18.1'den beri yalnızca harita karolarını siler; FACTORY RESET hepsini siler. Önemli kayıtları web panelinden yedekleyin.
+- **Harita belleği, görüşme defteri, mesajlar, hava geçmişi ve SSTV resimleri aynı bölümdedir.** CLEAR MAP CACHE 5.18.1'den beri yalnızca harita karolarını siler; bölüm açılamazsa hiçbir şey silinmez (5.19.1). Bölümü yalnızca FACTORY RESET biçimlendirir. Önemli kayıtları web panelinden yedekleyin.
 
 ## Nasıl sınandı
 

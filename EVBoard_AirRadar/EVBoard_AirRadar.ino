@@ -2149,7 +2149,29 @@ static volatile size_t tileLen = 0;
 static volatile int  tileCode = 0;        // 0: tamam; değilse HTTP kodu ya da eksi hata
 static volatile bool tileJob = false, tileDone = false;
 static int  tileZ = 0, tileX = 0, tileY = 0;
-static bool fsTried = false, fsReady = false;
+static bool fsTried = false, fsReady = false, fsBroken = false;
+
+// Dosya bölümünü bağlar. Bağlanamazsa yalnızca bölüm hiç kullanılmamışsa (baştaki 16 KB tamamen 0xFF, yani
+// yeni ya da silinmiş flaş) biçimlendirir. İçinde veri olabilecek bir bölüm kendiliğinden asla biçimlendirilmez
+// (defter, mesajlar, hava geçmişi, SSTV resimleri oradadır); o zaman fsBroken olur ve yalnızca FACTORY RESET siler.
+static bool fsMount() {
+  if (FFat.begin(false)) { fsBroken = false; return true; }
+  const esp_partition_t* part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_FAT, nullptr);
+  if (part == nullptr) { Serial.println("UYARI: FFat bolumu yok"); return false; }
+  static uint8_t buf[512];
+  for (uint32_t off = 0; off < 16384 && off < part->size; off += sizeof(buf)) {
+    if (esp_partition_read(part, off, buf, sizeof(buf)) != ESP_OK) { fsBroken = true; return false; }
+    for (size_t i = 0; i < sizeof(buf); i++) if (buf[i] != 0xFF) {
+      fsBroken = true;
+      Serial.println("UYARI: FFat baglanamadi ve bos degil: kayitlar korunsun diye bicimlendirilmedi (FACTORY RESET bicimlendirir)");
+      return false;
+    }
+  }
+  Serial.println("FFat bos (ilk kullanim): bicimlendiriliyor");
+  const bool ok = FFat.begin(true);
+  if (ok) fsBroken = false;
+  return ok;
+}
 
 // Harita belleği dolunca yer açar. Karoların tarihi tutulmadığı için "en eski" yerine "en az
 // gerekli" olanlar silinir: önce ne kendi konumumuzun ne de o an çizilen haritanın çevresinde
@@ -2258,9 +2280,9 @@ static void tileRun() {
   snprintf(path, sizeof(path), "/t/%d/%d/%d.png", tileZ, tileX, tileY);
 
   if (tileOp == TILE_CACHE) {                           // dosyadan oku; yoksa -110
-    if (!fsTried) {                                     // ilk kullanım: gerekirse bölüm biçimlendirilir
+    if (!fsTried) {                                     // ilk kullanım: bölüm boşsa biçimlendirilir (fsMount)
       fsTried = true;
-      fsReady = FFat.begin(true);
+      fsReady = fsMount();
       if (!fsReady) Serial.println("UYARI: FFat baglanamadi; harita karolari saklanmayacak.");
     }
     tileLen = 0;
@@ -4998,7 +5020,7 @@ static void drawListPage() {
 // ============================================================================
 // [6] DOKUNMATİK ARAYÜZ: menü, WiFi kurulumu, ekran klavyesi  (480x480 ekran)
 // ============================================================================
-#define FW_VERSION "5.19"
+#define FW_VERSION "5.19.1"
 
 // ---------- Çalışma modu ve harita ayarları ----------
 // Cihaz üç moddan birinde çalışır: uçak radarı, APRS haritası ya da DMR izleme.
@@ -5594,6 +5616,7 @@ static void drawSettingRow(int row) {
       case ASET_MAPCACHE:
         if (aprsConfirmMs[1] && millis() - aprsConfirmMs[1] < 5000) snprintf(v, sizeof(v), "TAP AGAIN TO ERASE");
         else if (fsReady && FFat.totalBytes() > 0)                  snprintf(v, sizeof(v), "%d %% full", (int)((uint64_t)FFat.usedBytes() * 100 / FFat.totalBytes()));
+        else if (fsBroken)                                          snprintf(v, sizeof(v), "STORAGE ERROR");
         else                                                        snprintf(v, sizeof(v), "not used yet");
         drawValueRow(row, "CLEAR MAP CACHE", v);
         break;
@@ -7872,21 +7895,18 @@ static void aprsClearMessages() {
 }
 
 // Yalnızca harita karolarını siler. Defter, mesajlar, hava geçmişi, SSTV resmi ve röle listesi aynı bölümdedir
-// ve korunur. Bölüm hiç bağlanamıyorsa (bozuk) okunacak bir şey olmadığından o zaman biçimlendirilir.
+// ve korunur. Bölüm bağlanamıyorsa hiçbir şey silinmez (v5.19.1; önceden biçimlendiriliyordu); biçimlendirme
+// yalnızca FACTORY RESET'tedir.
 static void aprsClearMapCache() {
-  showMessage("CLEARING MAP TILES", "please wait, up to 1 min");
-  if (!fsTried) { fsTried = true; fsReady = FFat.begin(false); }
+  if (!fsTried) { fsTried = true; fsReady = fsMount(); }
   if (fsReady) {
+    showMessage("CLEARING MAP TILES", "please wait, up to 1 min");
     tileDeleteAll();
     return;
   }
-  Serial.println("FFat baglanamiyor: bolum bicimlendiriliyor");
-  FFat.end();
-  FFat.format();
-  fsReady = FFat.begin(false);
-  meshStoreDirty = true;
-  rptLoaded = false;
-  rptFetchedUnix = 0;
+  Serial.println("FFat baglanamiyor: hicbir sey silinmedi");
+  showMessage("STORAGE CANNOT BE OPENED", "nothing erased - FACTORY RESET formats it");
+  delay(2500);
 }
 
 static bool msgNeedsSave() { return msgLoaded && msgHash() != msgSavedHash; }
@@ -15495,7 +15515,7 @@ static void rptLoadFile() {
   rptLoaded = true;
   if (!fsTried) {
     fsTried = true;
-    fsReady = FFat.begin(true);
+    fsReady = fsMount();
   }
   Preferences prefs;
   prefs.begin("airradar", true);

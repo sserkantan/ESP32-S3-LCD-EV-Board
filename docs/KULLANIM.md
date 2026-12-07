@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v5.19 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v5.19.1 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -255,7 +255,7 @@ MENU > APRS SETTINGS.
 | CALLSIGN LABELS | İstasyonların yanında çağrı işareti |
 | KEEP STATIONS | Duyulmayan istasyonun haritada kalma süresi |
 | CLEAR MESSAGES | Saklanan mesajları siler; ikinci dokunuş onaylar |
-| CLEAR MAP CACHE | Yalnızca saklanan harita karolarını siler; defter, mesajlar, hava geçmişi ve SSTV resmi korunur (5.18.1). Doluluk oranını gösterir; ikinci dokunuş onaylar |
+| CLEAR MAP CACHE | Yalnızca saklanan harita karolarını siler; defter, mesajlar, hava geçmişi ve SSTV resmi korunur (5.18.1). Dosya bölümü açılamıyorsa "STORAGE ERROR" yazar ve hiçbir şey silinmez (5.19.1); bölümü yalnızca FACTORY RESET biçimlendirir. Doluluk oranını gösterir; ikinci dokunuş onaylar |
 | STAY CONNECTED | APRS bağlantısını başka modlarda da açık tutar (OFF / IN ALL MODES); ayrıntısı [MESH bölümünde](#8b-mesh-meshtastic) |
 
 ### Konum bildirme (BEACON)

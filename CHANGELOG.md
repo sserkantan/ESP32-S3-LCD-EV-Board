@@ -2,6 +2,9 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 5.19.1
+- Kalan veri kaybı riski kapatıldı: dosya bölümü bağlanamadığında kod onu kendiliğinden biçimlendirebiliyordu (CLEAR MAP CACHE'te ve harita karosu ile röle listesi ilk açılırken "formatOnFail"). Artık yalnızca bölüm hiç kullanılmamışsa (baştaki 16 KB tamamen boş flaş) ilk açılışta biçimlendirilir. İçinde veri olabilecek bir bölüm asla kendiliğinden biçimlendirilmez: CLEAR MAP CACHE hiçbir şey silmez, satırda "STORAGE ERROR" görünür; biçimlendirme yalnızca FACTORY RESET'tedir.
+
 ## 5.19
 - SSTV gönderme: HAM TOOLS > SSTV > SEND. Robot 36, Martin M1/M2, Scottie S1/S2, PD 120/180; VOX için başta kısa tonlar, VIS, resim. Çıkış SPEAKER ya da CABLE (çok düşük düzey), LEVEL 1-5, ID ON/OFF (çağrı işareti ve lokatör resmin altına), CQ CARD / TEST BARS / galeriden resim; 3 s geri sayım, STOP. Gönderilen sesin kendi alıcımızla çözümü simülatörde her modda denendi.
 - SSTV galerisi: RECEIVE / GALLERY / SEND sekmeleri. Alınan resimler /sstv altında saklanır (12 alınan + 12 gönderilecek), küçük resimli ızgara, büyük görünüm, sil, gönderilme sayısı.

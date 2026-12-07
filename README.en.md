@@ -252,7 +252,7 @@ This project uses data from the services below. Each has its own terms; followin
 - **Message text** is limited to 64 characters, ASCII only.
 - **DMR mode downloads continuously** (roughly 25 MB per hour).
 - **The board cannot press PTT when sending SSTV:** the radio's VOX or a manual PTT is needed. The CABLE output is very low; depending on the radio an attenuator may still be needed.
-- **Map storage, the logbook, messages, weather history and SSTV pictures share one partition.** Since 5.18.1 CLEAR MAP CACHE deletes only the map tiles; FACTORY RESET deletes everything. Back up important records from the web panel.
+- **Map storage, the logbook, messages, weather history and SSTV pictures share one partition.** Since 5.18.1 CLEAR MAP CACHE deletes only the map tiles; if the storage cannot be opened nothing is erased (5.19.1). Only FACTORY RESET formats it. Back up important records from the web panel.
 
 ## How it was tested
 

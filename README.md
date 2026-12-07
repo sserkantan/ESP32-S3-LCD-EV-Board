@@ -108,10 +108,11 @@ APRS haritası dışındaki görüntüler bilgisayardaki simülasyondan alındı
 **HAM RADIO**
 - İstasyon saati: UTC ve yerel saat, locator, gün doğumu ve batımı, gece-gündüz dünya haritası.
 - NCDXF/IARU işaret istasyonları: o an hangisinin hangi bantta yayında olduğu, uzaklık ve yön.
-- Türkiye VHF ve UHF bant planı: bölümler, röle ve simplex kanalları, çağrı frekansları.
-- Türkiye röleleri: konuma en yakından başlayan liste, bant ve mod süzgeçleri, il haritası, frekans / kayma / ton ayrıntısı. Liste bu depodaki `Code/repeaters.csv` dosyasından indirilir; kendi rölenizi cihazda elle de ekleyebilirsiniz.
+- Bant planı: 2200 m – 10 m ve 6 m için IARU Bölge 1 planı (QRP, FT8, acil durum merkezleri); Türkiye VHF ve UHF planı bölümler, röle ve simplex kanalları, çağrı frekanslarıyla.
+- Türkiye röleleri: konuma en yakından başlayan liste, bant ve mod süzgeçleri, il haritası, frekans / kayma / ton ayrıntısı, röleye görüş hattı (arazi profili, Fresnel bölgesi). Liste bu depodaki `Code/repeaters.csv` dosyasından indirilir; kendi rölenizi cihazda elle de ekleyebilirsiniz.
 - Yayılım göstergeleri: güneş akısı, Kp, güneş rüzgârı (NOAA SWPC); VHF/UHF açılışları ve sesli uyarı (APRS-Agent, TA3HX).
 - Araçlar: lokatora mesafe ve yön, anten ve RF hesaplayıcı, fonetik alfabe, Q kodları, RST, önekten ülke bulma; Mors çalıştırıcı, kodlayıcı (hoparlör) ve çözücü (kart üzerindeki mikrofon); DTMF tuş takımı ve çözücü.
+- DX CLUSTER: telnet DX kümesinden canlı spotlar, isteğe bağlı RBN skimmer spotları; bant ve mod süzgeci, ülke, bant planı bölümü, tek dokunuşla deftere yazma.
 - POTA spotları: şu anda parklardan yayında olanlar; süzgeç, uzaklık ve tek dokunuşla deftere yazma.
 - Görüşme defteri (LOGBOOK): en çok 500 QSO; web panelinden ADIF dosyası olarak indirilir.
 - Acil durum frekansları (EMERGENCY): Sağlık Bakanlığı tablosundaki afet ve sağlık haberleşme frekansları (yalnızca dinleme için başvuru).
@@ -123,7 +124,7 @@ APRS haritası dışındaki görüntüler bilgisayardaki simülasyondan alındı
 - Web paneli: uzun metinleri telefondan ya da bilgisayardan yazmak, ayarları yedeklemek ve defteri indirmek için; ekrandaki PIN ile girilir, şifreleri göstermez.
 - Ekranın kendiliğinden kapanması, kart üzerindeki RGB LED ile durum ve mesaj bildirimi.
 - Ses ayarları: ses düzeyi, APRS ve MESH için ayrı mesaj tonu, uydu ve acil durum alarmı, dokunma sesi, sessiz saatler.
-- GPS: karta bağlanan bir GPS modülünden konum, lokatör ve saat (J5 bağlantısı, IO19).
+- GPS: karta bağlanan bir GPS modülünden konum, lokatör ve saat (J5 bağlantısı, IO19). Konum ayarı GPS'i kendiliğinden izleyebilir, WiFi yokken saat GPS'ten kurulur, gökyüzü haritası (uydular ve sinyal güçleri), deftere görüşme anındaki konum.
 - Ayarlar cihazın belleğinde saklanır; HOME > SETTINGS > FACTORY RESET hepsini siler.
 
 ## Donanım
@@ -210,6 +211,9 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 | BrandMeister | DMR etkinliği ve ses (Open Terminal) | Belgelenmemiş bir arayüz; değişirse bu mod çalışmaz |
 | [CelesTrak](https://celestrak.org) | Uydu yörünge verisi | Aynı veri sık sık istenmemeli; cihaz 12 saatte bir ister, hata alırsa 6 saat bekler |
 | [TA3UFS bant planı](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) | Türkiye VHF/UHF bant planı | v2024.02.28, GPLv3; yalnızca frekans bilgisi koda yazıldı. Bağlayıcı olan yürürlükteki mevzuattır |
+| [IARU Bölge 1](https://www.iaru-r1.org) | HF (2020) ve 50 MHz (VHF Handbook v10.03) bant planı | Yalnızca frekans bilgisi koda yazıldı. Tavsiyedir; BTK tahsisleri bağlayıcıdır |
+| [Open-Meteo](https://open-meteo.com) | Röleye görüş hattı için arazi yüksekliği (Copernicus DEM GLO-90) | Ticari olmayan kullanım ücretsiz, CC BY 4.0; profil başına tek istek |
+| [DXMAPS DX cluster](https://dxmaps.com/dxcluster.html) | DX CLUSTER spotları, RBN skimmer spotları | Telnet, kayıtsız okuma; cihaz spot göndermez. Başka bir küme seçilebilir |
 | [Natural Earth](https://www.naturalearthdata.com) | Dünya haritasının kara sınırları, Türkiye il sınırları | Kamu malı |
 | [NOAA SWPC](https://www.swpc.noaa.gov) | Güneş akısı, Kp, güneş rüzgârı | Kamuya açık veri; dosya biçimi Mart 2026'da değişti, cihaz iki biçimi de okur |
 | Röle listesi (`Code/repeaters.csv`) | Türkiye röleleri | Telsizcilik.com, TA73, Amatör Telsizcilik, AKRAD ve TRAC sayfalarından derlendi; gönüllülerin tuttuğu bilgidir, sahada doğrulanmadı |
@@ -250,7 +254,7 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
 - Uydu geçiş hesabının hızlandırılması.
 
 **Ek donanım**
-- **GPS (NEO-6M / NEO-7M / NEO-M8N):** temel destek 5.7'de geldi (konum, lokator, hız, saat; USE AS MY LOCATION). Kalanlar: konumun kendiliğinden izlenmesi, hareket halinde APRS ve MESH konumu, saatin GPS'ten alınması, pusula.
+- **GPS (NEO-6M / NEO-7M / NEO-M8N):** konum, lokatör, hız, saat, konumun kendiliğinden izlenmesi, saatin GPS'ten kurulması, gökyüzü haritası (5.7, 5.16). Kalanlar: hareket halinde APRS ve MESH konumu, yakındaki röle uyarısı, yol kaydı.
 - **433 MHz LoRa (Ra-01):** internet olmadan LoRa-APRS (433.775 MHz) ve Meshtastic 433 MHz.
 - **Heltec V3 (868 MHz):** Meshtastic 868 MHz ağına köprü; 433 ve 868'in birlikte çalıştığı bir yapı.
 - **Sensörler (BMP280, DHT22):** sıcaklık, basınç ve nem; APRS hava durumu olarak yayın.

@@ -310,9 +310,15 @@ struct PbField { uint32_t num; uint8_t wire; uint64_t val; const uint8_t* data; 
 
 // HAM RADIO sayfalarının veri yapıları (işlev imzalarında geçtikleri için burada)
 struct NcdxfBeacon { const char* call; const char* place; float lat, lon; };
-enum { BK_SAT = 0, BK_WEAK, BK_BEACON, BK_ALL, BK_DIGI, BK_RPT_IN, BK_SPACE, BK_SIMPLEX, BK_RPT_OUT, BK_CLOSED };
+enum { BK_SAT = 0, BK_WEAK, BK_BEACON, BK_ALL, BK_DIGI, BK_RPT_IN, BK_SPACE, BK_SIMPLEX, BK_RPT_OUT, BK_CW, BK_PHONE, BK_CLOSED };
 struct BandSeg  { uint32_t lo, hi; uint8_t kind; const char* name; const char* modes; const char* bw; };   // lo, hi: Hz
 struct BandSpot { uint32_t hz; const char* text; };
+// Bant planı sayfasındaki bir bant. tr: 0 IARU R1 bandı, 1 Türkiye VHF, 2 Türkiye UHF (kanal adları ve kayma bunlarda)
+struct GpsSat   { uint16_t az; uint8_t prn, el, snr, sys; };   // GSV'den bir uydu (sys: 0 GP, 1 GL, 2 GA, 3 GB/BD, 4 öteki)
+struct DxSpot   { uint32_t hz; char call[13]; char spotter[13]; char comment[34]; char hhmm[5]; uint8_t rbn, seen; };   // DX CLUSTER
+static volatile bool dxcJob = false, losJob = false;    // DX CLUSTER bağlantısı, görüş hattı indirmesi (görevde)
+static int dxcPage = 0;
+struct BandDef  { const char* tab; const char* title; uint32_t lo, hi; const BandSeg* segs; uint8_t nSegs; const BandSpot* spots; uint8_t nSpots; uint8_t tr; };
 
 const double SAT_PI = 3.14159265358979323846, SAT_TWOPI = 2.0 * SAT_PI, SAT_DEG = SAT_PI / 180.0;
 // WGS-72 sabitleri (SGP4 öğeleri bunlarla üretilir)
@@ -3614,6 +3620,14 @@ static void fetchTask(void*) {
       openJob = false;
       openRun();
     }
+    if (losJob && !rptReady) {
+      losJob = false;
+      losRun();
+    }
+    if (dxcJob) {
+      dxcJob = false;
+      dxcConnect();
+    }
     if (meshJob) {
       meshJob = false;
       meshConnect();
@@ -3927,7 +3941,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_MODE, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -4841,7 +4855,7 @@ static void drawListPage() {
 // ============================================================================
 // [6] DOKUNMATİK ARAYÜZ: menü, WiFi kurulumu, ekran klavyesi  (480x480 ekran)
 // ============================================================================
-#define FW_VERSION "5.13.3"
+#define FW_VERSION "5.16.1"
 
 // ---------- Çalışma modu ve harita ayarları ----------
 // Cihaz üç moddan birinde çalışır: uçak radarı, APRS haritası ya da DMR izleme.
@@ -6095,7 +6109,7 @@ static void drawWifiList() {
 // 27 DEL, 28 harf/rakam geçişi, 29 boşluk, 30 CANCEL, 31 OK
 const int KB_KEYS = 32;
 enum { KEY_NONE = 0, KEY_SHIFT = -1, KEY_DEL = -2, KEY_MODE = -3, KEY_CANCEL = -4, KEY_OK = -5 };
-enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR, KB_LOG_CALL, KB_LOG_FREQ, KB_LOG_RSTS, KB_LOG_RSTR, KB_LOG_NOTE, KB_PREFIX, KB_MORSE_TEXT, KB_METAR };   // klavyenin ne için açıldığı
+enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR, KB_LOG_CALL, KB_LOG_FREQ, KB_LOG_RSTS, KB_LOG_RSTR, KB_LOG_NOTE, KB_PREFIX, KB_MORSE_TEXT, KB_METAR, KB_DXC_HOST };   // klavyenin ne için açıldığı
 
 // ---------- WIFI sayfası: kayıtlı ağlar ----------
 const int WN_ROW_Y0 = 128, WN_ROW_H = 64;
@@ -10306,7 +10320,7 @@ static void satTap(int x, int y) {
 // SCR_HAM          menü
 // SCR_HAM_CLOCK    UTC / yerel saat, locator, gün doğumu-batımı, gece-gündüz haritası
 // SCR_HAM_BEACONS  NCDXF/IARU işaret istasyonları: şu an hangisi hangi bantta
-// SCR_HAM_BAND     Türkiye VHF / UHF bant planı; SCR_HAM_SEG bir bölümün ayrıntısı
+// SCR_HAM_BAND     bant planı: IARU R1 HF + 6 m, Türkiye 2 m / 70 cm; SCR_HAM_SEG bir bölümün ayrıntısı
 
 // Dünya kara sınırları (Natural Earth 1:110m, kamu malı), 440x220 eş-dikdörtgen haritaya göre sadeleştirilmiş.
 // Her nokta üç bayt: x (düşük, yüksek), y. 255,255,255 bir halkanın sonu.
@@ -10513,7 +10527,7 @@ static void greatCircle(double lat1, double lon1, double lat2, double lon2, doub
 }
 
 // ----- Menü -----
-const int HAM_ITEMS = 8, HAM_TILES = 9;   // (saat HOME ekranındadır; bir kutu boş)
+const int HAM_ITEMS = 9, HAM_TILES = 9;   // (saat HOME ekranındadır)
 const int HAM_COLS = 3, HAM_X0 = 13, HAM_W = 146, HAM_DX = 154, HAM_Y0 = 50, HAM_H = 108, HAM_DY = 114;
 const int TOOL_ITEMS = 8;                 // HAM TOOLS da HAM RADIO gibi 3x3 kutu (bir kutu boş)
 static int hamTileX(int i) { return HAM_X0 + (i % HAM_COLS) * HAM_DX; }
@@ -10535,6 +10549,13 @@ static void drawHamIcon(int item, int cx, int cy, uint16_t c) {
       lcd.drawLine(cx, cy, cx, cy - 12, c);
       lcd.drawLine(cx, cy, cx + 9, cy + 5, c);
       lcd.fillCircle(cx, cy, 2, c);
+      break;
+    case 9:                                             // DX kümesi: küre ve üstünde konuşma balonu
+      lcd.drawCircle(cx - 4, cy + 4, 14, c);
+      lcd.drawEllipse(cx - 4, cy + 4, 6, 14, c);
+      lcd.drawFastHLine(cx - 18, cy + 4, 28, c);
+      lcd.fillRoundRect(cx + 4, cy - 20, 18, 12, 3, c);
+      lcd.fillTriangle(cx + 7, cy - 9, cx + 13, cy - 9, cx + 6, cy - 4, c);
       break;
     case 1:                                             // işaret vericisi: nokta ve yayılan halkalar
       lcd.fillCircle(cx, cy, 4, c);
@@ -10591,8 +10612,8 @@ static void drawHamIcon(int item, int cx, int cy, uint16_t c) {
 
 static bool openRecentNear();             // aşağıda tanımlı (yayılım açılışları)
 static void drawHam() {
-  static const char* const NAMES[HAM_ITEMS] = {"BEACONS", "BAND PLAN", "REPEATERS", "PROPAGATION", "TOOLS", "LOGBOOK", "POTA", "EMERGENCY"};
-  static const char* const HINT[HAM_ITEMS] = {"NCDXF / IARU beacons", "Turkey 2 m and 70 cm", "Turkey: list and map", "solar flux, K index", "calculators, Morse", "your contacts, ADIF", "parks on the air now", "disaster, health radio"};
+  static const char* const NAMES[HAM_ITEMS] = {"BEACONS", "BAND PLAN", "REPEATERS", "PROPAGATION", "TOOLS", "LOGBOOK", "POTA", "EMERGENCY", "DX CLUSTER"};
+  static const char* const HINT[HAM_ITEMS] = {"NCDXF / IARU beacons", "HF, 6 m, TR 2 m / 70 cm", "Turkey: list and map", "solar flux, K index", "calculators, Morse", "your contacts, ADIF", "parks on the air now", "disaster, health radio", "live DX spots, RBN"};
   uiTitle("HAM RADIO");
   for (int i = 0; i < HAM_TILES; i++) {
     const int x = hamTileX(i), y = hamTileY(i);
@@ -11099,7 +11120,7 @@ static void drawHamBeacons() {
   uiButton(SET_BACK_X, 412, SET_BACK_W, 54, "BACK", false);
 }
 
-// ----- Bant planı (Türkiye, VHF 144-146 ve UHF 430-440 MHz) -----
+// ----- Bant planı: Türkiye VHF 144-146 ve UHF 430-440 MHz (kanallarıyla) -----
 // Kaynak: TA3UFS Fırat Soygül, "Türkiye Amatör Radyo Bandı Planı" v2024.02.28 (GNU GPLv3),
 // github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani. O planın dayanakları: BTK MFP (01.02.2019),
 // FTM Yönetmeliği ve Teknik Ölçütler Kararı, IARU R1 VHF Handbook v9.01. Burada yalnızca frekans
@@ -11157,16 +11178,182 @@ static const BandSpot UHF_SPOTS[] = {
   {432500000, "APRS"}, {432600000, "RTTY"}, {432700000, "fax"},
   {433450000, "digital voice calling"}, {433500000, "FM calling"},
 };
-const int VHF_SEG_N = (int)(sizeof(VHF_SEGS) / sizeof(VHF_SEGS[0])), UHF_SEG_N = (int)(sizeof(UHF_SEGS) / sizeof(UHF_SEGS[0]));
-const int VHF_SPOT_N = (int)(sizeof(VHF_SPOTS) / sizeof(VHF_SPOTS[0])), UHF_SPOT_N = (int)(sizeof(UHF_SPOTS) / sizeof(UHF_SPOTS[0]));
+// ----- Bant planı: IARU Bölge 1, HF (2200 m - 10 m) ve 6 m -----
+// Kaynak: IARU Region 1 HF Band Plan (16 Ekim 2020'de kabul edildi) ve IARU R1 VHF Managers Handbook v10.03
+// (50 MHz). Bunlar tavsiyedir; bağlayıcı olan BTK'nın frekans tahsisleri ve lisans sınıfıdır.
+static const BandSeg B2200_SEGS[] = {
+  {135700, 137800, BK_CW,    "CW / NARROW DIGITAL",       "CW, narrow digital",      "200 Hz"},
+};
+static const BandSpot B2200_SPOTS[] = { {136000, "WSPR / narrow digital"}, {137500, "QRSS (very slow CW)"} };
+static const BandSeg B630_SEGS[] = {
+  {472000, 475000, BK_CW,    "CW ONLY",                   "CW",                      "200 Hz"},
+  {475000, 479000, BK_DIGI,  "CW / DIGITAL MODES",        "CW, digital",             "500 Hz"},
+};
+static const BandSpot B630_SPOTS[] = { {474200, "FT8 / WSPR"} };
+static const BandSeg B160_SEGS[] = {
+  {1810000, 1838000, BK_CW,    "CW",                        "CW",                      "200 Hz"},
+  {1838000, 1840000, BK_DIGI,  "NARROW DIGITAL MODES",      "narrow digital",          "500 Hz"},
+  {1840000, 1843000, BK_ALL,   "ALL MODES / DIGITAL",       "all modes, digital",      "2.7 kHz"},
+  {1843000, 2000000, BK_PHONE, "ALL MODES (SSB)",           "SSB, all modes",          "2.7 kHz"},
+};
+static const BandSpot B160_SPOTS[] = { {1836000, "QRP CW centre"}, {1840000, "FT8"} };
+static const BandSeg B80_SEGS[] = {
+  {3500000, 3510000, BK_CW,    "CW - DX PRIORITY",          "CW",                      "200 Hz"},
+  {3510000, 3560000, BK_CW,    "CW - CONTEST PREFERRED",    "CW",                      "200 Hz"},
+  {3560000, 3570000, BK_CW,    "CW",                        "CW",                      "200 Hz"},
+  {3570000, 3600000, BK_DIGI,  "NARROW DIGITAL MODES",      "narrow digital",          "500 Hz"},
+  {3600000, 3620000, BK_ALL,   "ALL MODES / DIGITAL",       "all modes, digital",      "2.7 kHz"},
+  {3620000, 3650000, BK_PHONE, "SSB - CONTEST PREFERRED",   "SSB, all modes",          "2.7 kHz"},
+  {3650000, 3700000, BK_PHONE, "ALL MODES (SSB)",           "SSB, all modes",          "2.7 kHz"},
+  {3700000, 3775000, BK_PHONE, "SSB - CONTEST PREFERRED",   "SSB, all modes",          "2.7 kHz"},
+  {3775000, 3800000, BK_PHONE, "SSB - DX PRIORITY",         "SSB, all modes",          "2.7 kHz"},
+};
+static const BandSpot B80_SPOTS[] = {
+  {3555000, "slow CW (QRS) centre"}, {3560000, "QRP CW centre"}, {3573000, "FT8"}, {3590000, "unattended data, from"},
+  {3630000, "digital voice centre"}, {3690000, "QRP SSB centre"}, {3735000, "image (SSTV) centre"}, {3760000, "Region 1 emergency centre"},
+};
+static const BandSeg B60_SEGS[] = {
+  {5351500, 5354000, BK_CW,    "CW / NARROW DIGITAL",       "CW, narrow digital",      "200 Hz"},
+  {5354000, 5366000, BK_PHONE, "ALL MODES (USB)",           "USB, all modes",          "2.7 kHz"},
+  {5366000, 5366500, BK_WEAK,  "WEAK SIGNAL NARROW",        "weak signal",             "20 Hz"},
+};
+static const BandSpot B60_SPOTS[] = { {5357000, "FT8"} };
+static const BandSeg B40_SEGS[] = {
+  {7000000, 7040000, BK_CW,    "CW",                        "CW",                      "200 Hz"},
+  {7040000, 7050000, BK_DIGI,  "NARROW DIGITAL MODES",      "narrow digital",          "500 Hz"},
+  {7050000, 7060000, BK_ALL,   "ALL MODES / DIGITAL",       "all modes, digital",      "2.7 kHz"},
+  {7060000, 7100000, BK_PHONE, "SSB - CONTEST PREFERRED",   "SSB, all modes",          "2.7 kHz"},
+  {7100000, 7130000, BK_PHONE, "ALL MODES (SSB)",           "SSB, all modes",          "2.7 kHz"},
+  {7130000, 7175000, BK_PHONE, "SSB - CONTEST PREFERRED",   "SSB, all modes",          "2.7 kHz"},
+  {7175000, 7200000, BK_PHONE, "SSB - DX PRIORITY",         "SSB, all modes",          "2.7 kHz"},
+};
+static const BandSpot B40_SPOTS[] = {
+  {7030000, "QRP CW centre"}, {7047000, "unattended data, from"}, {7070000, "digital voice centre"}, {7074000, "FT8"},
+  {7090000, "QRP SSB centre"}, {7110000, "Region 1 emergency centre"}, {7165000, "image (SSTV) centre"},
+};
+static const BandSeg B30_SEGS[] = {
+  {10100000, 10130000, BK_CW,   "CW",                        "CW",                      "200 Hz"},
+  {10130000, 10150000, BK_DIGI, "NARROW DIGITAL MODES",      "narrow digital",          "500 Hz"},
+};
+static const BandSpot B30_SPOTS[] = { {10116000, "QRP CW centre"}, {10136000, "FT8"} };
+static const BandSeg B20_SEGS[] = {
+  {14000000, 14060000, BK_CW,     "CW - CONTEST PREFERRED",    "CW",                      "200 Hz"},
+  {14060000, 14070000, BK_CW,     "CW",                        "CW",                      "200 Hz"},
+  {14070000, 14099000, BK_DIGI,   "NARROW DIGITAL MODES",      "narrow digital",          "500 Hz"},
+  {14099000, 14101000, BK_BEACON, "IBP BEACONS ONLY",          "beacons",                 "-"},
+  {14101000, 14125000, BK_ALL,    "ALL MODES / DIGITAL",       "all modes, digital",      "2.7 kHz"},
+  {14125000, 14300000, BK_PHONE,  "SSB - CONTEST PREFERRED",   "SSB, all modes",          "2.7 kHz"},
+  {14300000, 14350000, BK_PHONE,  "ALL MODES (SSB)",           "SSB, all modes",          "2.7 kHz"},
+};
+static const BandSpot B20_SPOTS[] = {
+  {14055000, "slow CW (QRS) centre"}, {14060000, "QRP CW centre"}, {14074000, "FT8"}, {14089000, "unattended data, from"},
+  {14100000, "NCDXF / IARU beacons"}, {14130000, "digital voice centre"}, {14195000, "DXpedition priority"},
+  {14230000, "image (SSTV) centre"}, {14285000, "QRP SSB centre"}, {14300000, "global emergency centre"},
+};
+static const BandSeg B17_SEGS[] = {
+  {18068000, 18095000, BK_CW,     "CW",                        "CW",                      "200 Hz"},
+  {18095000, 18109000, BK_DIGI,   "NARROW DIGITAL MODES",      "narrow digital",          "500 Hz"},
+  {18109000, 18111000, BK_BEACON, "IBP BEACONS ONLY",          "beacons",                 "-"},
+  {18111000, 18120000, BK_ALL,    "ALL MODES / DIGITAL",       "all modes, digital",      "2.7 kHz"},
+  {18120000, 18168000, BK_PHONE,  "ALL MODES (SSB)",           "SSB, all modes",          "2.7 kHz"},
+};
+static const BandSpot B17_SPOTS[] = {
+  {18086000, "QRP CW centre"}, {18100000, "FT8"}, {18110000, "NCDXF / IARU beacons"}, {18130000, "QRP SSB centre"},
+  {18150000, "digital voice centre"}, {18160000, "global emergency centre"},
+};
+static const BandSeg B15_SEGS[] = {
+  {21000000, 21070000, BK_CW,     "CW",                        "CW",                      "200 Hz"},
+  {21070000, 21110000, BK_DIGI,   "NARROW DIGITAL MODES",      "narrow digital",          "500 Hz"},
+  {21110000, 21120000, BK_ALL,    "DIGITAL (NO SSB)",          "digital, unattended",     "2.7 kHz"},
+  {21120000, 21149000, BK_DIGI,   "NARROW BAND MODES",         "CW, narrow digital",      "500 Hz"},
+  {21149000, 21151000, BK_BEACON, "IBP BEACONS ONLY",          "beacons",                 "-"},
+  {21151000, 21450000, BK_PHONE,  "ALL MODES (SSB)",           "SSB, all modes",          "2.7 kHz"},
+};
+static const BandSpot B15_SPOTS[] = {
+  {21055000, "slow CW (QRS) centre"}, {21060000, "QRP CW centre"}, {21074000, "FT8"}, {21090000, "unattended data, from"},
+  {21150000, "NCDXF / IARU beacons"}, {21180000, "digital voice centre"}, {21285000, "QRP SSB centre"},
+  {21340000, "image (SSTV) centre"}, {21360000, "global emergency centre"},
+};
+static const BandSeg B12_SEGS[] = {
+  {24890000, 24915000, BK_CW,     "CW",                        "CW",                      "200 Hz"},
+  {24915000, 24929000, BK_DIGI,   "NARROW DIGITAL MODES",      "narrow digital",          "500 Hz"},
+  {24929000, 24931000, BK_BEACON, "IBP BEACONS ONLY",          "beacons",                 "-"},
+  {24931000, 24940000, BK_ALL,    "ALL MODES / DIGITAL",       "all modes, digital",      "2.7 kHz"},
+  {24940000, 24990000, BK_PHONE,  "ALL MODES (SSB)",           "SSB, all modes",          "2.7 kHz"},
+};
+static const BandSpot B12_SPOTS[] = {
+  {24906000, "QRP CW centre"}, {24915000, "FT8"}, {24930000, "NCDXF / IARU beacons"}, {24950000, "QRP SSB centre"}, {24960000, "digital voice centre"},
+};
+static const BandSeg B10_SEGS[] = {
+  {28000000, 28070000, BK_CW,     "CW",                        "CW",                      "200 Hz"},
+  {28070000, 28150000, BK_DIGI,   "NARROW DIGITAL MODES",      "narrow digital",          "500 Hz"},
+  {28150000, 28190000, BK_DIGI,   "NARROW BAND MODES",         "CW, narrow digital",      "500 Hz"},
+  {28190000, 28225000, BK_BEACON, "BEACONS",                   "beacons",                 "-"},
+  {28225000, 28300000, BK_ALL,    "ALL MODES / BEACONS",       "all modes",               "2.7 kHz"},
+  {28300000, 28320000, BK_ALL,    "ALL MODES / DIGITAL",       "all modes, digital",      "2.7 kHz"},
+  {28320000, 29100000, BK_PHONE,  "ALL MODES (SSB)",           "SSB, all modes",          "2.7 kHz"},
+  {29100000, 29200000, BK_SIMPLEX,"FM SIMPLEX (10 kHz steps)", "FM",                      "6 kHz"},
+  {29200000, 29300000, BK_ALL,    "ALL MODES / DIGITAL",       "all modes, digital",      "6 kHz"},
+  {29300000, 29510000, BK_SAT,    "SATELLITE DOWNLINK",        "satellite",               "-"},
+  {29510000, 29520000, BK_CLOSED, "GUARD CHANNEL",             "-",                       "-"},
+  {29520000, 29590000, BK_RPT_IN, "FM REPEATER INPUT",         "FM",                      "6 kHz"},
+  {29590000, 29610000, BK_SIMPLEX,"FM CALLING / SIMPLEX",      "FM",                      "6 kHz"},
+  {29610000, 29700000, BK_RPT_OUT,"FM REPEATER OUTPUT",        "FM",                      "6 kHz"},
+};
+static const BandSpot B10_SPOTS[] = {
+  {28055000, "slow CW (QRS) centre"}, {28060000, "QRP CW centre"}, {28074000, "FT8"}, {28120000, "unattended data, from"},
+  {28200000, "NCDXF / IARU beacons"}, {28330000, "digital voice centre"}, {28360000, "QRP SSB centre"},
+  {28680000, "image (SSTV) centre"}, {29600000, "FM calling"},
+};
+static const BandSeg B6_SEGS[] = {
+  {50000000, 50100000, BK_CW,     "CW ONLY",                   "CW",                      "500 Hz"},
+  {50100000, 50300000, BK_PHONE,  "SSB / CW",                  "SSB, CW",                 "2.7 kHz"},
+  {50300000, 50400000, BK_DIGI,   "NARROW DIGITAL / CW",       "MGM, CW",                 "2.7 kHz"},
+  {50400000, 50500000, BK_BEACON, "BEACONS ONLY",              "beacons",                 "1 kHz"},
+  {50500000, 51210000, BK_ALL,    "ALL MODES",                 "all modes",               "12 kHz"},
+  {51210000, 51390000, BK_RPT_IN, "FM REPEATER INPUT",         "FM",                      "12 kHz"},
+  {51390000, 51810000, BK_SIMPLEX,"FM SIMPLEX / ALL MODES",    "FM, all modes",           "12 kHz"},
+  {51810000, 51990000, BK_RPT_OUT,"FM REPEATER OUTPUT",        "FM",                      "12 kHz"},
+  {51990000, 52000000, BK_ALL,    "ALL MODES",                 "all modes",               "12 kHz"},
+};
+static const BandSpot B6_SPOTS[] = {
+  {50090000, "CW calling (DX)"}, {50110000, "intercontinental calling"}, {50150000, "SSB centre"},
+  {50313000, "FT8"}, {50510000, "SSTV"}, {50600000, "RTTY"}, {51510000, "FM calling"},
+};
+
+#define BP_N(a) (uint8_t)(sizeof(a) / sizeof(a[0]))
+static const BandDef BANDS[] = {
+  {"2m",    "2 m TURKEY 144-146",     144000000, 146000000, VHF_SEGS,   BP_N(VHF_SEGS),   VHF_SPOTS,   BP_N(VHF_SPOTS),   1},
+  {"70cm",  "70 cm TURKEY 430-440",   430000000, 440000000, UHF_SEGS,   BP_N(UHF_SEGS),   UHF_SPOTS,   BP_N(UHF_SPOTS),   2},
+  {"2200m", "2200 m 135.7-137.8 kHz",    135700,    137800, B2200_SEGS, BP_N(B2200_SEGS), B2200_SPOTS, BP_N(B2200_SPOTS), 0},
+  {"630m",  "630 m 472-479 kHz",         472000,    479000, B630_SEGS,  BP_N(B630_SEGS),  B630_SPOTS,  BP_N(B630_SPOTS),  0},
+  {"160m",  "160 m 1.810-2.000",        1810000,   2000000, B160_SEGS,  BP_N(B160_SEGS),  B160_SPOTS,  BP_N(B160_SPOTS),  0},
+  {"80m",   "80 m 3.500-3.800",         3500000,   3800000, B80_SEGS,   BP_N(B80_SEGS),   B80_SPOTS,   BP_N(B80_SPOTS),   0},
+  {"60m",   "60 m 5.3515-5.3665",       5351500,   5366500, B60_SEGS,   BP_N(B60_SEGS),   B60_SPOTS,   BP_N(B60_SPOTS),   0},
+  {"40m",   "40 m 7.000-7.200",         7000000,   7200000, B40_SEGS,   BP_N(B40_SEGS),   B40_SPOTS,   BP_N(B40_SPOTS),   0},
+  {"30m",   "30 m 10.100-10.150",      10100000,  10150000, B30_SEGS,   BP_N(B30_SEGS),   B30_SPOTS,   BP_N(B30_SPOTS),   0},
+  {"20m",   "20 m 14.000-14.350",      14000000,  14350000, B20_SEGS,   BP_N(B20_SEGS),   B20_SPOTS,   BP_N(B20_SPOTS),   0},
+  {"17m",   "17 m 18.068-18.168",      18068000,  18168000, B17_SEGS,   BP_N(B17_SEGS),   B17_SPOTS,   BP_N(B17_SPOTS),   0},
+  {"15m",   "15 m 21.000-21.450",      21000000,  21450000, B15_SEGS,   BP_N(B15_SEGS),   B15_SPOTS,   BP_N(B15_SPOTS),   0},
+  {"12m",   "12 m 24.890-24.990",      24890000,  24990000, B12_SEGS,   BP_N(B12_SEGS),   B12_SPOTS,   BP_N(B12_SPOTS),   0},
+  {"10m",   "10 m 28.000-29.700",      28000000,  29700000, B10_SEGS,   BP_N(B10_SEGS),   B10_SPOTS,   BP_N(B10_SPOTS),   0},
+  {"6m",    "6 m 50-52",               50000000,  52000000, B6_SEGS,    BP_N(B6_SEGS),    B6_SPOTS,    BP_N(B6_SPOTS),    0},
+};
+const int BP_BANDS = (int)(sizeof(BANDS) / sizeof(BANDS[0]));
+static const uint8_t BP_ORDER[] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 0, 1};   // seçicide frekans sırası
 
 const int BP_TAB_Y = 50, BP_TAB_H = 40, BP_BAR_Y = 100, BP_BAR_H = 26, BP_ROWS = 9, BP_Y0 = 152, BP_H = 27;
+const int BP_ARR_W = 60, BP_MID_X = 88, BP_MID_W = 304, BP_NEXT_X = 400;          // < bant adı >
+const int BP_PICK_Y = 104, BP_PICK_H = 62, BP_PICK_DY = 72, BP_PICK_W = 82, BP_PICK_DX = 88;   // bant seçici: 5 x 3
 const int BS_ROWS = 9, BS_Y0 = 176, BS_H = 24;
-static int  bpBand = 0, bpPage = 0;            // 0: VHF, 1: UHF
+static int  bpBand = 0, bpPage = 0;            // BANDS[] sırası: 0 Türkiye 2 m, 1 Türkiye 70 cm, 2.. IARU R1
 static int  bpSeg = 0, bpSegPage = 0;
+static bool bpPick = false;                    // bant seçici açık
 
-static const BandSeg& bpSegAt(int i) { return bpBand == 0 ? VHF_SEGS[i] : UHF_SEGS[i]; }
-static int bpSegCount() { return bpBand == 0 ? VHF_SEG_N : UHF_SEG_N; }
+static const BandSeg& bpSegAt(int i) { return BANDS[bpBand].segs[i]; }
+static int bpSegCount() { return BANDS[bpBand].nSegs; }
+static int bpOrderPos() { for (int i = 0; i < BP_BANDS; i++) if (BP_ORDER[i] == bpBand) return i; return 0; }
+static void bpSetBand(int b) { bpBand = b; bpPage = 0; bpPick = false; }
 
 static uint16_t bpColor(uint8_t kind) {
   switch (kind) {
@@ -11179,6 +11366,8 @@ static uint16_t bpColor(uint8_t kind) {
     case BK_RPT_OUT: return lcd.color565(90, 160, 255);
     case BK_SPACE:   return lcd.color565(200, 200, 200);
     case BK_SIMPLEX: return lcd.color565(0, 200, 90);
+    case BK_CW:      return lcd.color565(230, 80, 140);
+    case BK_PHONE:   return lcd.color565(150, 230, 90);
     default:         return lcd.color565(110, 30, 30);
   }
 }
@@ -11189,13 +11378,33 @@ static void bpFmt(char* buf, size_t n, uint32_t hz) {           // "145.2125" / 
   else            snprintf(buf, n, "%lu.%03lu", (unsigned long)(khz10 / 10000), (unsigned long)((khz10 / 10) % 1000));
 }
 
+static void drawBandPick() {                    // 15 bant düğmesi, frekans sırasıyla
+  lcd.fillRect(15, BP_BAR_Y - 4, 450, 300, TFT_BLACK);
+  for (int i = 0; i < BP_BANDS; i++) {
+    const int b = BP_ORDER[i];
+    uiButton(20 + (i % 5) * BP_PICK_DX, BP_PICK_Y + (i / 5) * BP_PICK_DY, BP_PICK_W, BP_PICK_H, BANDS[b].tab, b == bpBand);
+  }
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("2200m - 6m: IARU Region 1 plan     2m, 70cm: Turkey plan with channels", 240, BP_PICK_Y + 3 * BP_PICK_DY + 4);
+}
+
 static void drawBandPlan() {
   char buf[96], f1[12];
-  uiTitle("BAND PLAN - TURKEY");
-  uiButton(20, BP_TAB_Y, 215, BP_TAB_H, "VHF 144-146", bpBand == 0);
-  uiButton(245, BP_TAB_Y, 215, BP_TAB_H, "UHF 430-440", bpBand == 1);
+  const BandDef& bd = BANDS[bpBand];
+  uiTitle(bd.tr ? "BAND PLAN - TURKEY" : "BAND PLAN - IARU REGION 1");
+  uiButton(20, BP_TAB_Y, BP_ARR_W, BP_TAB_H, "<", false);
+  uiButton(BP_MID_X, BP_TAB_Y, BP_MID_W, BP_TAB_H, bd.title, true);
+  uiButton(BP_NEXT_X, BP_TAB_Y, BP_ARR_W, BP_TAB_H, ">", false);
+  uiButton(SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H, "<", false);
+  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false);
+  uiButton(SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H, ">", false);
+  lcd.fillRect(15, 394, 450, 12, TFT_BLACK);
+  if (bpPick) { drawBandPick(); return; }
   // Renkli bant çubuğu
-  const uint32_t lo = bpBand == 0 ? 144000000UL : 430000000UL, hi = bpBand == 0 ? 146000000UL : 440000000UL;
+  const uint32_t lo = bd.lo, hi = bd.hi;
+  lcd.fillRect(15, BP_BAR_Y - 4, 450, 300, TFT_BLACK);
   lcd.drawRect(19, BP_BAR_Y - 1, 442, BP_BAR_H + 2, greenDim);
   for (int i = 0; i < bpSegCount(); i++) {
     const BandSeg& s = bpSegAt(i);
@@ -11205,11 +11414,11 @@ static void drawBandPlan() {
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
   lcd.setTextDatum(top_left);
-  lcd.drawString(bpBand == 0 ? "144" : "430", 20, BP_BAR_Y + BP_BAR_H + 4);
+  bpFmt(f1, sizeof(f1), lo);  lcd.drawString(f1, 20, BP_BAR_Y + BP_BAR_H + 4);
   lcd.setTextDatum(top_center);
-  lcd.drawString(bpBand == 0 ? "145" : "435", 240, BP_BAR_Y + BP_BAR_H + 4);
+  bpFmt(f1, sizeof(f1), lo + (hi - lo) / 2);  lcd.drawString(f1, 240, BP_BAR_Y + BP_BAR_H + 4);
   lcd.setTextDatum(top_right);
-  lcd.drawString(bpBand == 0 ? "146" : "440", 460, BP_BAR_Y + BP_BAR_H + 4);
+  bpFmt(f1, sizeof(f1), hi);  lcd.drawString(f1, 460, BP_BAR_Y + BP_BAR_H + 4);
   // Bölüm listesi
   const int pages = (bpSegCount() + BP_ROWS - 1) / BP_ROWS;
   if (bpPage >= pages) bpPage = pages - 1;
@@ -11223,53 +11432,53 @@ static void drawBandPlan() {
     lcd.fillRect(18, y + 4, 8, 16, bpColor(s.kind));
     lcd.setTextDatum(top_left);
     lcd.setTextColor(s.kind == BK_CLOSED ? greenDim : (uint16_t)TFT_WHITE, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%.8s %.27s", f1, s.name);
+    snprintf(buf, sizeof(buf), "%-8.8s %.27s", f1, s.name);
     lcd.drawString(buf, 32, y + 4);
     lcd.drawFastHLine(18, y + BP_H - 2, 444, greenDark);
   }
-  uiButton(SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H, "<", false);
-  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false);
-  uiButton(SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H, ">", false);
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "page %d/%d - %s, repeater shift %s MHz - tap a row for details", bpPage + 1, pages, bpBand == 0 ? "primary" : "secondary", bpBand == 0 ? "-0.6" : "-7.6");
+  if (bd.tr) snprintf(buf, sizeof(buf), "page %d/%d - %s, repeater shift %s MHz - tap a row for details", bpPage + 1, pages, bd.tr == 1 ? "primary" : "secondary", bd.tr == 1 ? "-0.6" : "-7.6");
+  else       snprintf(buf, sizeof(buf), "page %d/%d - MHz - tap the band name to pick a band, a row for details", bpPage + 1, pages);
   lcd.drawString(buf, 240, 396);
 }
 
-// Bir bölümün satırları: röle ve simplex bölümlerinde kanallar, öbürlerinde o aralıktaki bilinen frekanslar
+// Bir bölümün satırları: Türkiye 2 m / 70 cm röle ve simplex bölümlerinde kanallar, öbürlerinde o aralıktaki bilinen frekanslar
 static int bpSegLineCount() {
+  const BandDef& bd = BANDS[bpBand];
   const BandSeg& s = bpSegAt(bpSeg);
   if (s.kind == BK_CLOSED) return 0;
-  if (s.modes[0] == '-') return 0;
-  if (s.kind == BK_RPT_IN || s.kind == BK_RPT_OUT) return bpBand == 0 ? 16 : 23;       // RV48-RV63 / RU732-RU754
-  if (s.kind == BK_SIMPLEX)                        return bpBand == 0 ? 29 : 15;       // V17-V45 / U272-U286
+  if (bd.tr && s.modes[0] == '-') return 0;
+  if (bd.tr && (s.kind == BK_RPT_IN || s.kind == BK_RPT_OUT)) return bd.tr == 1 ? 16 : 23;       // RV48-RV63 / RU732-RU754
+  if (bd.tr && s.kind == BK_SIMPLEX)                          return bd.tr == 1 ? 29 : 15;       // V17-V45 / U272-U286
   int n = 0;
-  const BandSpot* sp = bpBand == 0 ? VHF_SPOTS : UHF_SPOTS;
-  for (int i = 0; i < (bpBand == 0 ? VHF_SPOT_N : UHF_SPOT_N); i++) if (sp[i].hz >= s.lo && sp[i].hz <= s.hi) n++;
+  for (int i = 0; i < bd.nSpots; i++) if (bd.spots[i].hz >= s.lo && bd.spots[i].hz <= s.hi) n++;
   return n;
 }
 
 static void bpSegLine(int k, char* buf, size_t n) {
   char f1[12], f2[12];
+  const BandDef& bd = BANDS[bpBand];
   const BandSeg& s = bpSegAt(bpSeg);
-  const BandSpot* sp = bpBand == 0 ? VHF_SPOTS : UHF_SPOTS;
-  const int spN = bpBand == 0 ? VHF_SPOT_N : UHF_SPOT_N;
-  const uint32_t shift = bpBand == 0 ? 600000UL : 7600000UL;
-  if (s.kind == BK_RPT_OUT || s.kind == BK_RPT_IN) {
+  const BandSpot* sp = bd.spots;
+  const int spN = bd.nSpots;
+  const bool vhf = bd.tr == 1;
+  const uint32_t shift = vhf ? 600000UL : 7600000UL;
+  if (bd.tr && (s.kind == BK_RPT_OUT || s.kind == BK_RPT_IN)) {
     // Kanal adları çıkış frekansına göredir: VHF'te RV48 = 145.600, UHF'te RU732 = 439.150
-    const uint32_t first = bpBand == 0 ? 145600000UL : 439150000UL;
+    const uint32_t first = vhf ? 145600000UL : 439150000UL;
     const uint32_t out = first + (uint32_t)k * 12500UL;
     bpFmt(f1, sizeof(f1), out);
     bpFmt(f2, sizeof(f2), out - shift);
-    snprintf(buf, n, "%s%-3d listen %s send %s", bpBand == 0 ? "RV" : "RU", (bpBand == 0 ? 48 : 732) + (int)((out - first) / 12500), f1, f2);
-  } else if (s.kind == BK_SIMPLEX) {
-    const uint32_t first = bpBand == 0 ? 145212500UL : 433400000UL;
+    snprintf(buf, n, "%s%-3d listen %s send %s", vhf ? "RV" : "RU", (vhf ? 48 : 732) + (int)((out - first) / 12500), f1, f2);
+  } else if (bd.tr && s.kind == BK_SIMPLEX) {
+    const uint32_t first = vhf ? 145212500UL : 433400000UL;
     const uint32_t hz = first + (uint32_t)k * 12500UL;
     const char* what = "";
     for (int i = 0; i < spN; i++) if (sp[i].hz == hz) what = sp[i].text;
     bpFmt(f1, sizeof(f1), hz);
-    snprintf(buf, n, "%s%-3d %-8s %.22s", bpBand == 0 ? "V" : "U", (bpBand == 0 ? 17 : 272) + k, f1, what);
+    snprintf(buf, n, "%s%-3d %-8s %.22s", vhf ? "V" : "U", (vhf ? 17 : 272) + k, f1, what);
   } else {
     for (int i = 0; i < spN; i++) {
       if (sp[i].hz < s.lo || sp[i].hz > s.hi) continue;
@@ -11281,6 +11490,7 @@ static void bpSegLine(int k, char* buf, size_t n) {
 
 static void drawBandSegLines() {
   char buf[96];
+  const BandDef& bd = BANDS[bpBand];
   const int total = bpSegLineCount(), pages = total > 0 ? (total + BS_ROWS - 1) / BS_ROWS : 1;
   if (bpSegPage >= pages) bpSegPage = pages - 1;
   if (bpSegPage < 0) bpSegPage = 0;
@@ -11289,7 +11499,8 @@ static void drawBandSegLines() {
   lcd.setTextDatum(top_left);
   lcd.setTextColor(greenDim, TFT_BLACK);
   const BandSeg& s = bpSegAt(bpSeg);
-  if (total > 0) snprintf(buf, sizeof(buf), "%s  %d-%d OF %d", (s.kind == BK_RPT_IN || s.kind == BK_RPT_OUT || s.kind == BK_SIMPLEX) ? "CHANNELS (12.5 kHz steps)" : "FREQUENCIES IN THE PLAN",
+  const bool chans = bd.tr && (s.kind == BK_RPT_IN || s.kind == BK_RPT_OUT || s.kind == BK_SIMPLEX);
+  if (total > 0) snprintf(buf, sizeof(buf), "%s  %d-%d OF %d", chans ? "CHANNELS (12.5 kHz steps)" : "FREQUENCIES IN THE PLAN (MHz)",
                           bpSegPage * BS_ROWS + 1, (bpSegPage + 1) * BS_ROWS < total ? (bpSegPage + 1) * BS_ROWS : total, total);
   else           snprintf(buf, sizeof(buf), "no individual frequencies listed in the plan");
   lcd.drawString(buf, 18, BS_Y0 - 12);
@@ -11305,6 +11516,7 @@ static void drawBandSegLines() {
 
 static void drawBandSeg() {
   char buf[80], f1[12], f2[12];
+  const BandDef& bd = BANDS[bpBand];
   const BandSeg& s = bpSegAt(bpSeg);
   bpFmt(f1, sizeof(f1), s.lo);
   bpFmt(f2, sizeof(f2), s.hi);
@@ -11318,25 +11530,35 @@ static void drawBandSeg() {
   lcd.drawString(buf, 240, 66);
   lcd.setTextColor(greenBright, TFT_BLACK);
   if (s.kind == BK_CLOSED) {
-    lcd.drawString("not open to amateur use", 240, 92);
+    lcd.drawString(bd.tr ? "not open to amateur use" : "keep clear", 240, 92);
   } else if (s.modes[0] != '-') {
     snprintf(buf, sizeof(buf), "%.24s, max %s", s.modes, s.bw);
     lcd.drawString(buf, 240, 92);
   }
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  if (s.kind != BK_CLOSED) {
+  if (bd.tr && s.kind != BK_CLOSED) {
     if (s.kind == BK_RPT_IN || s.kind == BK_RPT_OUT) lcd.drawString("repeaters 25 W - listen on the output, send on the input", 240, 116);
     else                                             lcd.drawString("class A and B: mobile 5 W, fixed 75 W - class C: 5 W", 240, 116);
     if (s.kind == BK_WEAK || s.kind == BK_SAT || s.kind == BK_BEACON) lcd.drawString("no voice contacts on meteor scatter, EME and satellite frequencies", 240, 130);
     else                                                             lcd.drawString("FM in Turkey is 12 kHz wide: set the radio to NARROW", 240, 130);
-    lcd.drawString(bpBand == 0 ? "amateur service: primary" : "amateur service: secondary", 240, 144);
+    lcd.drawString(bd.tr == 1 ? "amateur service: primary" : "amateur service: secondary", 240, 144);
+  } else if (!bd.tr) {
+    lcd.drawString("IARU Region 1 band plan: a recommendation, not a licence", 240, 116);
+    if (s.kind == BK_CW)            lcd.drawString("telegraphy (CW) segment - no phone here", 240, 130);
+    else if (s.kind == BK_DIGI)     lcd.drawString("narrow modes only - no phone here", 240, 130);
+    else if (s.kind == BK_BEACON)   lcd.drawString("beacons only - do not transmit here", 240, 130);
+    else if (bd.hi < 10000000UL)    lcd.drawString("SSB below 10 MHz: LSB (60 m: USB)", 240, 130);
+    else                            lcd.drawString("SSB from 10 MHz up: USB", 240, 130);
+    lcd.drawString("BTK allocations and your licence class decide what you may use", 240, 144);
   }
   drawBandSegLines();
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("source: TA3UFS band plan v2024.02.28 - check the current regulations", 240, 394);
+  lcd.drawString(bd.tr ? "source: TA3UFS band plan v2024.02.28 - check the current regulations"
+                       : (bd.lo >= 50000000UL ? "source: IARU Region 1 VHF Handbook v10.03 - check BTK limits"
+                                              : "source: IARU Region 1 HF band plan (2020) - check BTK limits"), 240, 394);
   uiButton(SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H, "<", false);
   uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false);
   uiButton(SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H, ">", false);
@@ -12148,7 +12370,10 @@ const int LOG_BTN_Y = 404, LOG_BTN_H = 60, LOG_PREV_X = 20, LOG_NEXT_X = 390, LO
 const int LQ_DEL_X = 20, LQ_BACK_X = 260, LQ_BTN_W = 200;
 const uint32_t QSO_MAGIC = 0x314F5351UL;                // "QSO1"
 enum { LQ_CALL = 0, LQ_TIME, LQ_FREQ, LQ_MODE, LQ_RSTS, LQ_RSTR, LQ_NOTE, LQ_ROWS };
-struct Qso { uint32_t utc; uint32_t freqHz; char call[12]; char rstS[4]; char rstR[4]; char note[25]; uint8_t mode; uint8_t pad[2]; };
+// v5.16: kendi konumumuz eklendi (myLat/myLon 1e-5 derece, myGrid 6 haneli lokatör, mySrc 0 yok / 1 konum ayarı / 2 GPS)
+struct Qso { uint32_t utc; uint32_t freqHz; char call[12]; char rstS[4]; char rstR[4]; char note[25]; uint8_t mode; uint8_t pad[2];
+             int32_t myLat, myLon; char myGrid[7]; uint8_t mySrc; };
+const uint16_t QSO_V1_SIZE = 56;                       // v5.15'e kadarki kayıt (myLat'tan öncesi)
 struct QsoHead { uint32_t magic; uint16_t recSize; uint16_t count; };
 static const char* const QSO_MODE[QSO_MODES] = {"FM", "SSB", "CW", "AM", "DMR", "C4FM", "DSTAR", "FT8", "FT4", "RTTY"};
 static Qso*     qsoLog = nullptr;                       // PSRAM
@@ -12165,13 +12390,25 @@ static void qsoLoad() {
   File f = FFat.open("/qso.dat", "r");
   if (!f) return;
   QsoHead h;
-  if (f.read((uint8_t*)&h, sizeof(h)) == sizeof(h) && h.magic == QSO_MAGIC && h.recSize == sizeof(Qso) && h.count <= QSO_MAX &&
-      f.read((uint8_t*)qsoLog, sizeof(Qso) * h.count) == sizeof(Qso) * h.count) qsoCount = h.count;
+  if (f.read((uint8_t*)&h, sizeof(h)) == sizeof(h) && h.magic == QSO_MAGIC && h.count <= QSO_MAX) {
+    if (h.recSize == sizeof(Qso)) {
+      if (f.read((uint8_t*)qsoLog, sizeof(Qso) * h.count) == sizeof(Qso) * h.count) qsoCount = h.count;
+    } else if (h.recSize == QSO_V1_SIZE) {              // eski kayıtlar: kendi konumumuz bilinmiyor (mySrc 0)
+      bool ok = true;
+      for (int i = 0; i < h.count && ok; i++) {
+        memset(&qsoLog[i], 0, sizeof(Qso));
+        ok = f.read((uint8_t*)&qsoLog[i], QSO_V1_SIZE) == QSO_V1_SIZE;
+      }
+      if (ok) { qsoCount = h.count; qsoDirty = qsoCount > 0; Serial.printf("Defter: %d eski kayit yeni bicime cevrildi\n", qsoCount); }
+    }
+  }
   f.close();
   for (int i = 0; i < qsoCount; i++) {
     Qso& q = qsoLog[i];
     q.call[sizeof(q.call) - 1] = q.rstS[sizeof(q.rstS) - 1] = q.rstR[sizeof(q.rstR) - 1] = q.note[sizeof(q.note) - 1] = 0;
     if (q.mode >= QSO_MODES) q.mode = 0;
+    q.myGrid[sizeof(q.myGrid) - 1] = 0;
+    if (q.mySrc > 2) q.mySrc = 0;
   }
   Serial.printf("Defter: %d kayit yuklendi\n", qsoCount);
 }
@@ -12218,6 +12455,30 @@ static bool qsoRstOk(const char* text) {
 }
 
 // Yeni kayıt ekler; sırasını döner (yer yoksa ya da bilgi hatalıysa -1, nedeni err'de)
+// Kendi konumumuz: GPS konumu varsa o, yoksa konum ayarı
+static void gpsMyPos(double& lat, double& lon, uint8_t& src);
+static void qsoSetMyPos(int i) {                         // (Arduino: işlev imzasında yapı türü olmaz)
+  Qso& q = qsoLog[i];
+  double lat, lon;
+  uint8_t src;
+  gpsMyPos(lat, lon, src);
+  q.myLat = (int32_t)lround(lat * 1e5);
+  q.myLon = (int32_t)lround(lon * 1e5);
+  maidenhead(lat, lon, q.myGrid);
+  q.myGrid[6] = 0;
+  q.mySrc = src;
+}
+
+// ADIF konum biçimi: "N040 39.084" (yön, 3 haneli derece, dakika)
+static void adifLoc(char* out, size_t n, int32_t e5, bool lat) {
+  const char hemi = lat ? (e5 < 0 ? 'S' : 'N') : (e5 < 0 ? 'W' : 'E');
+  const double v = fabs(e5 / 1e5);
+  int deg = (int)v;
+  double mn = (v - deg) * 60.0;
+  if (mn >= 59.9995) { mn = 0; deg++; }
+  snprintf(out, n, "%c%03d %06.3f", hemi, deg, mn);
+}
+
 static int qsoAdd(const char* call, double mhz, int mode, const char* sent, const char* rcvd, const char* note, char* err, size_t en) {
   qsoLoad();
   char c[12];
@@ -12239,6 +12500,7 @@ static int qsoAdd(const char* call, double mhz, int mode, const char* sent, cons
   snprintf(q.rstS, sizeof(q.rstS), "%s", sent);
   snprintf(q.rstR, sizeof(q.rstR), "%s", rcvd);
   snprintf(q.note, sizeof(q.note), "%s", note);
+  qsoSetMyPos(qsoCount);
   qsoDirty = true;
   return qsoCount++;
 }
@@ -12312,8 +12574,16 @@ static size_t qsoAdif(int i, char* out, size_t cap) {
     if (dash) *dash = 0;
     n += adifField(out + n, cap - n, "STATION_CALLSIGN", v);
   }
-  maidenhead(homeLat, homeLon, v);
-  n += adifField(out + n, cap - n, "MY_GRIDSQUARE", v);
+  if (q.mySrc != 0 && q.myGrid[0]) {                     // görüşme anındaki konumumuz
+    n += adifField(out + n, cap - n, "MY_GRIDSQUARE", q.myGrid);
+    adifLoc(v, sizeof(v), q.myLat, true);
+    n += adifField(out + n, cap - n, "MY_LAT", v);
+    adifLoc(v, sizeof(v), q.myLon, false);
+    n += adifField(out + n, cap - n, "MY_LON", v);
+  } else {                                                // (v5.16'dan önceki kayıtlar: bugünkü konum ayarı)
+    maidenhead(homeLat, homeLon, v);
+    n += adifField(out + n, cap - n, "MY_GRIDSQUARE", v);
+  }
   n += (size_t)snprintf(out + n, cap - n, "<EOR>\r\n");
   return n;
 }
@@ -12373,13 +12643,16 @@ static void drawLogQsoRow(int row) {
 
 // Çağrı işaretinin ülkesi (PREFIX LOOKUP tablosundan), satırların altında küçük yazıyla
 static void drawLogQsoCountry() {
-  char buf[72], block[12];
+  char buf[112], block[12];
   const char* name = pfxLookup(qsoLog[qsoSel].call, block, sizeof(block));
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   lcd.setTextPadding(440);
   lcd.setTextColor(green, TFT_BLACK);
-  if (name) snprintf(buf, sizeof(buf), "%s: %s", qsoLog[qsoSel].call, name); else buf[0] = 0;
+  const Qso& q = qsoLog[qsoSel];
+  char my[48] = "";
+  if (q.mySrc && q.myGrid[0]) snprintf(my, sizeof(my), "%sfrom %s (%s)", name ? " - " : "", q.myGrid, q.mySrc == 2 ? "GPS" : "location setting");
+  if (name) snprintf(buf, sizeof(buf), "%s: %.30s%s", q.call, name, my); else snprintf(buf, sizeof(buf), "%s", my[0] == ' ' ? my + 3 : my);
   lcd.drawString(buf, 240, 393);
   lcd.setTextPadding(0);
 }
@@ -12499,6 +12772,7 @@ static void logTap(int x, int y) {
 // sırayla ötekiler). Alıcı ayarı kapalıyken uca dokunulmaz. GPS sayfası açıkken gelen cümleler seri porta yazılır.
 const int PIN_GPS_RX = 19;
 enum { GSET_RX = 0, GSET_STATUS, GSET_POS, GSET_GRID, GSET_MOVE, GSET_TIME, GSET_USE, GSET_ROWS };
+const int GSKY_BTN_X = 20, GSKY_BTN_W = 120;            // GPS sayfasında SKY düğmesi (BACK'in solu)
 static bool     gpsOn = false, gpsStarted = false;       // NVS: gps
 static char     gpsLine[100];
 static int      gpsLen = 0;
@@ -12513,6 +12787,38 @@ static const uint32_t GPS_BAUD[GPS_BAUDS] = {9600, 38400, 115200, 4800, 19200, 5
 static uint8_t  gpsBaudIdx = 0;                          // NVS: gpsbd (son çalışan hız)
 static bool     gpsLocked = false;                       // bu hızda geçerli cümle geldi
 static uint32_t gpsScanMs = 0, gpsScanBytes = 0, gpsGoodMs = 0;
+static bool     gpsAuto = false;                         // NVS "gpsauto": konum ayarını GPS'ten kendiliğinden güncelle
+static uint32_t gpsAutoMs = 0;
+static bool     gpsClockSet = false;                     // sistem saati en son GPS'ten kuruldu
+static uint32_t gpsClockMs = 0;
+const float     GPS_AUTO_KM = 0.5f;                      // bu kadar uzaklaşınca konum ayarı yenilenir
+const int       GPS_SKY_MAX = 40;
+static GpsSat   gpsSky[GPS_SKY_MAX], gpsSkyPend[GPS_SKY_MAX];
+static int      gpsSkyN = 0, gpsSkyPendN = 0, gpsSkyPendSys = -1;
+static uint32_t gpsSkySysMs[5] = {0, 0, 0, 0, 0};
+static uint8_t  gpsUsed[32];                             // GSA: konumda kullanılan uydular
+static int      gpsUsedN = 0, gpsFixType = 0;            // 1 yok, 2 2D, 3 3D
+static uint32_t gpsGsaMs = 0, gpsSkyDrawMs = 0;
+static bool     gpsSkyDirty = false;
+static uint8_t  gpsSample[32];                           // hız ararken gelen ilk baytlar (tanı için seri porta)
+static int      gpsSampleN = 0;
+
+// Hız ararken o hızda gelen ilk baytları yazar: "$GP..." görünmüyorsa kablo, toprak ya da hız sorunudur
+// Ayrıntılı GPS günlüğü (cümleler, ham baytlar, hız denemeleri) seri porta yazılsın mı. Kapalıyken yalnızca
+// alıcının açılması, hızın bulunması, saatin ve konumun kurulması yazılır.
+const bool GPS_SERIAL_LOG = false;
+
+static void gpsDumpSample(uint32_t n) {
+  if (!GPS_SERIAL_LOG) return;
+  char hex[32 * 3 + 1], asc[33];
+  for (int i = 0; i < gpsSampleN; i++) {
+    snprintf(hex + i * 3, 4, "%02X ", gpsSample[i]);
+    asc[i] = gpsSample[i] >= 32 && gpsSample[i] < 127 ? (char)gpsSample[i] : '.';
+  }
+  hex[gpsSampleN * 3] = 0;
+  asc[gpsSampleN] = 0;
+  Serial.printf("GPS: %lu baud, 2.5 s'de %lu bayt: %s| %s\n", (unsigned long)GPS_BAUD[gpsBaudIdx], (unsigned long)n, hex, asc);
+}
 
 static void gpsOpen() {
   if (gpsStarted) Serial1.end();
@@ -12522,6 +12828,7 @@ static void gpsOpen() {
   gpsLen = 0;
   gpsScanMs = millis();
   gpsScanBytes = gpsBytes;
+  gpsSampleN = 0;
 }
 
 static void gpsBegin() {
@@ -12546,12 +12853,109 @@ static void gpsLoad() {
   prefs.begin("airradar", true);
   gpsOn = prefs.getUChar("gps", 0) != 0;
   gpsBaudIdx = prefs.getUChar("gpsbd", 0) % GPS_BAUDS;
+  gpsAuto = prefs.getUChar("gpsauto", 0) != 0;
   prefs.end();
   if (gpsOn) gpsBegin();
 }
 
 // Konum şu an güvenilir mi? (son 5 saniyede geçerli bir konum cümlesi geldi)
 static bool gpsHasFix() { return gpsStarted && gpsValid && millis() - gpsFixMs < 5000; }
+
+static void gpsMyPos(double& lat, double& lon, uint8_t& src) {
+  if (gpsHasFix()) { lat = gpsLat; lon = gpsLon; src = 2; }
+  else             { lat = homeLat; lon = homeLon; src = 1; }
+}
+
+// 1970'ten beri gün (proleptik Gregoryen; timegm yerine)
+static int64_t gpsDaysFromCivil(int y, unsigned m, unsigned d) {
+  y -= m <= 2;
+  const int era = (y >= 0 ? y : y - 399) / 400;
+  const unsigned yoe = (unsigned)(y - era * 400);
+  const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return (int64_t)era * 146097 + (int64_t)doe - 719468;
+}
+
+// Geçerli RMC'nin saatiyle sistem saatini kurar: saat hiç kurulmamışsa ya da 2 saniyeden çok kaymışsa
+// (WiFi yokken internet saati gelmez). En çok dakikada bir.
+static void gpsSetClock(const char* hhmmss, const char* ddmmyy) {
+  auto d2 = [](const char* p) { return (p[0] - '0') * 10 + (p[1] - '0'); };
+  for (int i = 0; i < 6; i++) if (!isdigit((unsigned char)hhmmss[i]) || !isdigit((unsigned char)ddmmyy[i])) return;
+  const int hh = d2(hhmmss), mi = d2(hhmmss + 2), ss = d2(hhmmss + 4), dd = d2(ddmmyy), mo = d2(ddmmyy + 2), yy = d2(ddmmyy + 4);
+  if (yy < 24 || mo < 1 || mo > 12 || dd < 1 || dd > 31 || hh > 23 || mi > 59 || ss > 60) return;
+  const int64_t epoch = gpsDaysFromCivil(2000 + yy, (unsigned)mo, (unsigned)dd) * 86400 + hh * 3600 + mi * 60 + ss;
+  const time_t cur = time(nullptr);
+  const bool unset = cur < 1700000000;
+  const int64_t diff = (int64_t)cur - epoch;
+  if (!unset && diff > -2 && diff < 2) return;
+  if (!unset && gpsClockMs != 0 && millis() - gpsClockMs < 60000) return;
+  struct timeval tv;
+  tv.tv_sec = (time_t)epoch;
+  tv.tv_usec = 0;
+  settimeofday(&tv, nullptr);
+  gpsClockSet = true;
+  gpsClockMs = millis();
+  Serial.printf("Saat GPS'ten kuruldu: 20%02d-%02d-%02d %02d:%02d:%02d UTC (fark %lld s)\n", yy, mo, dd, hh, mi, ss, unset ? 0LL : (long long)diff);
+}
+
+static int gpsSysOf(const char* talker) {
+  if (!strncmp(talker, "GP", 2)) return 0;
+  if (!strncmp(talker, "GL", 2)) return 1;
+  if (!strncmp(talker, "GA", 2)) return 2;
+  if (!strncmp(talker, "GB", 2) || !strncmp(talker, "BD", 2)) return 3;
+  return 4;
+}
+
+// GSV: her sistemin mesaj dizisi tamamlanınca o sistemin uyduları gökyüzü tablosunda yenilenir
+static void gpsParseGsv(char** f, int n, int sys) {
+  const int total = atoi(f[1]), num = atoi(f[2]);
+  if (total < 1 || num < 1 || num > total) return;
+  if (num == 1 || gpsSkyPendSys != sys) { gpsSkyPendN = 0; gpsSkyPendSys = sys; }
+  const int cnt = (n - 4) / 4 < 4 ? (n - 4) / 4 : 4;      // (NMEA 4.1: sonda sinyal numarası alanı)
+  for (int j = 0; j < cnt; j++) {
+    const int k = 4 + 4 * j;
+    if (!f[k][0] || gpsSkyPendN >= GPS_SKY_MAX) continue;
+    GpsSat& g = gpsSkyPend[gpsSkyPendN];
+    g.prn = (uint8_t)constrain(atoi(f[k]), 0, 255);
+    g.el = (k + 1 < n && f[k + 1][0]) ? (uint8_t)constrain(atoi(f[k + 1]), 0, 90) : 255;      // 255: bilinmiyor
+    g.az = (k + 2 < n && f[k + 2][0]) ? (uint16_t)(atoi(f[k + 2]) % 360) : 0xFFFF;
+    g.snr = (k + 3 < n && f[k + 3][0]) ? (uint8_t)constrain(atoi(f[k + 3]), 0, 99) : 0;
+    g.sys = (uint8_t)sys;
+    gpsSkyPendN++;
+  }
+  if (num != total) return;
+  int w = 0;                                             // bu sistemin eski uydularını at, yenilerini ekle
+  for (int i = 0; i < gpsSkyN; i++) if (gpsSky[i].sys != sys) gpsSky[w++] = gpsSky[i];
+  for (int i = 0; i < gpsSkyPendN && w < GPS_SKY_MAX; i++) gpsSky[w++] = gpsSkyPend[i];
+  gpsSkyN = w;
+  gpsSkySysMs[sys] = millis();
+  gpsSkyPendN = 0;
+  gpsSkyDirty = true;
+}
+
+static void gpsParseGsa(char** f, int n) {
+  if (millis() - gpsGsaMs > 300) gpsUsedN = 0;         // GN alıcılar her sistem için ayrı GSA yollar: aynı saniyede birleşir
+  gpsGsaMs = millis();
+  gpsFixType = atoi(f[2]);
+  for (int k = 3; k <= 14 && k < n; k++)
+    if (f[k][0] && gpsUsedN < (int)sizeof(gpsUsed)) gpsUsed[gpsUsedN++] = (uint8_t)constrain(atoi(f[k]), 0, 255);
+}
+
+static bool gpsSatUsed(uint8_t prn) {
+  for (int i = 0; i < gpsUsedN; i++) if (gpsUsed[i] == prn) return true;
+  return false;
+}
+
+// Konum ayarı otomatikse: GPS konumu ayardaki yerden 500 m'den çok uzaksa ayarı yeniler (yalnızca bellekte;
+// flaş yazımı ekranı titrettiği için kalıcı kaydı açıp kaparken ve elle yapılır, açılışta GPS yine bulur)
+static void gpsAutoService(uint32_t now) {
+  if (!gpsAuto || !gpsHasFix() || (gpsAutoMs != 0 && now - gpsAutoMs < 30000)) return;
+  if (distanceKm(homeLat, homeLon, gpsLat, gpsLon) < GPS_AUTO_KM) return;
+  gpsAutoMs = now;
+  snprintf(homeName, sizeof(homeName), "GPS");
+  applyLocation(round(gpsLat * 1e5) / 1e5, round(gpsLon * 1e5) / 1e5);
+  Serial.printf("GPS: konum ayari kendiliginden yenilendi %.5f / %.5f\n", gpsLat, gpsLon);
+}
 
 // "ddmm.mmmm" / "dddmm.mmmm" -> derece
 static double gpsDeg(const char* f, char hemi) {
@@ -12564,7 +12968,7 @@ static double gpsDeg(const char* f, char hemi) {
 // Tam bir NMEA cümlesi ("$" ile başlar, satır sonu yok). Sağlama toplamı tutmayan atılır.
 static void gpsSentence(char* s) {
   char* star = strchr(s, '*');
-  const bool show = screen == SCR_GPS;                   // sayfa açıkken cümleler seri porta da yazılır
+  const bool show = GPS_SERIAL_LOG && screen == SCR_GPS;   // (GPS_SERIAL_LOG açıksa) sayfa açıkken cümleler seri porta da yazılır
   if (s[0] != '$' || star == nullptr || strlen(star) < 3) { gpsBad++; if (show && gpsLocked) Serial.printf("NMEA ?? %.80s\n", s); return; }
   uint8_t sum = 0;
   for (const char* c = s + 1; c < star; c++) sum ^= (uint8_t)*c;
@@ -12582,10 +12986,10 @@ static void gpsSentence(char* s) {
     prefs.end();
     if (saved != gpsBaudIdx) { prefs.begin("airradar", false); prefs.putUChar("gpsbd", gpsBaudIdx); prefs.end(); }
   }
-  char* f[20];
+  char* f[24];
   int n = 0;
   f[n++] = s;
-  for (char* c = s; *c && n < 20; c++) if (*c == ',') { *c = 0; f[n++] = c + 1; }
+  for (char* c = s; *c && n < 24; c++) if (*c == ',') { *c = 0; f[n++] = c + 1; }
   if (strlen(f[0]) < 6) return;
   const char* type = f[0] + 3;                           // "$GPRMC", "$GNRMC" ... : konuşan sistem önemsiz
   if (!strcmp(type, "RMC") && n >= 10) {
@@ -12597,12 +13001,17 @@ static void gpsSentence(char* s) {
       gpsCourse = f[8][0] ? (float)atof(f[8]) : NAN;
       gpsFixMs = millis();
     }
+    if (gpsValid && strlen(f[1]) >= 6 && strlen(f[9]) == 6) gpsSetClock(f[1], f[9]);
     if (strlen(f[1]) >= 6 && strlen(f[9]) == 6)
       snprintf(gpsUtc, sizeof(gpsUtc), "20%.2s-%.2s-%.2s %.2s:%.2s:%.2s", f[9] + 4, f[9] + 2, f[9], f[1], f[1] + 2, f[1] + 4);
   } else if (!strcmp(type, "GGA") && n >= 10) {
     gpsSats = f[7][0] ? atoi(f[7]) : -1;
     gpsHdop = f[8][0] ? (float)atof(f[8]) : NAN;
     gpsAltM = (f[6][0] > '0' && f[9][0]) ? (float)atof(f[9]) : NAN;
+  } else if (!strcmp(type, "GSV") && n >= 4) {
+    gpsParseGsv(f, n, gpsSysOf(f[0] + 1));
+  } else if (!strcmp(type, "GSA") && n >= 15) {
+    gpsParseGsa(f, n);
   }
 }
 
@@ -12641,11 +13050,15 @@ static void drawGpsRow(int row) {
       else snprintf(v, sizeof(v), "-");
       drawValueRow(row, "SPEED, COURSE", v);
       break;
-    case GSET_TIME:
-      drawValueRow(row, "GPS TIME (UTC)", gpsOn && gpsUtc[0] ? gpsUtc : "-");
+    case GSET_TIME:                                     // sonda: sistem saatini kim kurdu
+      if (gpsOn && gpsUtc[0]) snprintf(v, sizeof(v), "%s %s", gpsUtc, gpsClockSet ? "GPS" : time(nullptr) > 1700000000 ? "NTP" : "");
+      else snprintf(v, sizeof(v), "-");
+      drawValueRow(row, "UTC TIME", v);
       break;
     default:
-      drawValueRow(row, "USE AS MY LOCATION", gpsNote[0] ? gpsNote : ">");
+      if (gpsNote[0]) snprintf(v, sizeof(v), "%s", gpsNote);
+      else snprintf(v, sizeof(v), "%s", gpsAuto ? "AUTO" : "OFF");
+      drawValueRow(row, "MY LOCATION FROM GPS", v);
       break;
   }
 }
@@ -12654,7 +13067,97 @@ static void drawGps() {
   uiTitle("GPS");
   gpsDrawMs = millis();
   for (int i = 0; i < GSET_ROWS; i++) drawGpsRow(i);
+  uiButton(GSKY_BTN_X, SET_BACK_Y, GSKY_BTN_W, SET_BACK_H, "SKY", false);
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.fillRect(SET_X, SET_Y0 + GSET_ROWS * SET_DY - 4, SET_W, 10, TFT_BLACK);
+  lcd.drawString(gpsAuto ? "AUTO: my location follows the GPS when it moves more than 500 m" : "OFF: my location stays as set; tap to follow the GPS", 240, SET_Y0 + GSET_ROWS * SET_DY - 4);
+}
+
+// ---------- GPS gökyüzü (HOME > GPS > SKY) ----------
+const int GSKY_CX = 160, GSKY_CY = 232, GSKY_R = 140, GSKY_LX = 318, GSKY_LY = 100, GSKY_LH = 19, GSKY_ROWS = 14;
+static const char* const GPS_SYS_TAG[5] = {"G", "R", "E", "C", "?"};
+
+static uint16_t gpsSatColor(const GpsSat& g) {
+  if (gpsSatUsed(g.prn)) return greenBright;
+  if (g.snr > 0) return (uint16_t)TFT_YELLOW;
+  return greenDim;
+}
+
+static void drawGpsSky() {
+  char buf[72];
+  const uint32_t now = millis();
+  gpsSkyDrawMs = now;
+  gpsSkyDirty = false;
+  uiTitle("GPS SKY");
+  lcd.fillRect(15, 44, 450, 356, TFT_BLACK);
+  int inView = 0, heard = 0;
+  for (int i = 0; i < gpsSkyN; i++) if (now - gpsSkySysMs[gpsSky[i].sys] < 10000) { inView++; if (gpsSky[i].snr > 0) heard++; }
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  lcd.setTextColor(green, TFT_BLACK);
+  if (!gpsOn) snprintf(buf, sizeof(buf), "receiver is OFF - turn it on on the GPS page");
+  else if (inView == 0) snprintf(buf, sizeof(buf), "no satellite list yet (GSV sentences)");
+  else snprintf(buf, sizeof(buf), "in view %d, heard %d, used %d - fix %s%s%.1f", inView, heard, gpsUsedN,
+                gpsFixType >= 3 ? "3D" : gpsFixType == 2 ? "2D" : "none", isnan(gpsHdop) ? "" : " - HDOP ", isnan(gpsHdop) ? 0.0f : gpsHdop);
+  if (inView && isnan(gpsHdop)) snprintf(buf + strlen(buf) - 3, 4, "   ");
+  lcd.drawString(buf, 240, 48);
+  // Gök kubbe: dış çember ufuk, içtekiler 30 ve 60 derece yükseklik; kuzey yukarıda
+  lcd.drawCircle(GSKY_CX, GSKY_CY, GSKY_R, greenDim);
+  lcd.drawCircle(GSKY_CX, GSKY_CY, GSKY_R * 2 / 3, greenDark);
+  lcd.drawCircle(GSKY_CX, GSKY_CY, GSKY_R / 3, greenDark);
+  lcd.drawFastHLine(GSKY_CX - GSKY_R, GSKY_CY, 2 * GSKY_R, greenDark);
+  lcd.drawFastVLine(GSKY_CX, GSKY_CY - GSKY_R, 2 * GSKY_R, greenDark);
+  lcd.setTextColor(greenBright, TFT_BLACK);
+  lcd.setTextDatum(bottom_center); lcd.drawString("N", GSKY_CX, GSKY_CY - GSKY_R - 2);
+  lcd.setTextDatum(top_center);    lcd.drawString("S", GSKY_CX, GSKY_CY + GSKY_R + 3);
+  lcd.setTextDatum(middle_left);   lcd.drawString("E", GSKY_CX + GSKY_R + 4, GSKY_CY);
+  lcd.setTextDatum(middle_right);  lcd.drawString("W", GSKY_CX - GSKY_R - 4, GSKY_CY);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.setTextDatum(top_left);
+  lcd.drawString("30", GSKY_CX + 3, GSKY_CY - GSKY_R * 2 / 3 + 2);
+  lcd.drawString("60", GSKY_CX + 3, GSKY_CY - GSKY_R / 3 + 2);
+  for (int i = 0; i < gpsSkyN; i++) {
+    const GpsSat& g = gpsSky[i];
+    if (now - gpsSkySysMs[g.sys] >= 10000 || g.el > 90 || g.az >= 360) continue;
+    const float r = GSKY_R * (90.0f - g.el) / 90.0f, a = g.az * (float)M_PI / 180.0f;
+    const int x = GSKY_CX + (int)lroundf(r * sinf(a)), y = GSKY_CY - (int)lroundf(r * cosf(a));
+    const uint16_t c = gpsSatColor(g);
+    if (g.snr > 0) lcd.fillCircle(x, y, 7, c); else lcd.drawCircle(x, y, 7, c);
+    lcd.setTextColor(c, TFT_BLACK);
+    lcd.setTextDatum(middle_left);
+    snprintf(buf, sizeof(buf), "%s%d", g.sys ? GPS_SYS_TAG[g.sys] : "", g.prn);
+    lcd.drawString(buf, x + 10, y);
+  }
+  // Sağda: sinyal gücü (SNR, dB-Hz), güçlüden zayıfa
+  int ord[GPS_SKY_MAX], m = 0;
+  for (int i = 0; i < gpsSkyN; i++) if (now - gpsSkySysMs[gpsSky[i].sys] < 10000) ord[m++] = i;
+  for (int a = 1; a < m; a++) for (int b = a; b > 0 && gpsSky[ord[b]].snr > gpsSky[ord[b - 1]].snr; b--) { const int t = ord[b]; ord[b] = ord[b - 1]; ord[b - 1] = t; }
+  lcd.setTextDatum(top_left);
+  lcd.setTextColor(green, TFT_BLACK);
+  lcd.drawString("SAT  EL  SNR", GSKY_LX, GSKY_LY - 18);
+  for (int k = 0; k < m && k < GSKY_ROWS; k++) {
+    const GpsSat& g = gpsSky[ord[k]];
+    const int y = GSKY_LY + k * GSKY_LH;
+    const uint16_t c = gpsSatColor(g);
+    lcd.setTextColor(c, TFT_BLACK);
+    snprintf(buf, sizeof(buf), "%s%-3d %2s", g.sys ? GPS_SYS_TAG[g.sys] : " ", g.prn, "");
+    lcd.drawString(buf, GSKY_LX, y + 4);
+    if (g.el <= 90) { snprintf(buf, sizeof(buf), "%2d", g.el); lcd.drawString(buf, GSKY_LX + 30, y + 4); }
+    const int w = g.snr * 80 / 50;
+    lcd.fillRect(GSKY_LX + 50, y + 2, w > 80 ? 80 : w, GSKY_LH - 6, c);
+    if (g.snr > 0) { snprintf(buf, sizeof(buf), "%d", g.snr); lcd.setTextColor(TFT_WHITE, TFT_BLACK); lcd.drawString(buf, GSKY_LX + 50 + (w > 80 ? 80 : w) + 3, y + 4); }
+  }
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.setTextDatum(top_center);
+  lcd.drawString("green: used for the fix   yellow: heard   ring: not heard   SNR dB-Hz", 240, 384);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+}
+
+static void gpsSkyTap(int x, int y) {
+  if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) showScreen(SCR_GPS);
 }
 
 // Ana döngüden: gelen baytları okur; GPS sayfası açıkken satırları saniyede bir yeniler
@@ -12665,6 +13168,7 @@ static void gpsService(uint32_t now) {
       if (ch < 0) break;
       gpsBytes++;
       gpsLastByteMs = now;
+      if (!gpsLocked && gpsSampleN < (int)sizeof(gpsSample)) gpsSample[gpsSampleN++] = (uint8_t)ch;
       if (ch == '$') gpsLen = 0;                         // yeni cümle
       if (ch == '\r' || ch == '\n') {
         if (gpsLen > 0) { gpsLine[gpsLen] = 0; gpsSentence(gpsLine); }
@@ -12681,26 +13185,32 @@ static void gpsService(uint32_t now) {
     // Hız arama: veri geliyor ama 2,5 saniyedir anlaşılır cümle yoksa sıradaki hız denenir.
     // Kilitliyken 6 saniye boyunca yalnızca bozuk veri gelirse arama yeniden başlar.
     if (!gpsLocked && now - gpsScanMs >= 2500 && gpsBytes - gpsScanBytes >= 20) {
+      gpsDumpSample(gpsBytes - gpsScanBytes);
       gpsBaudIdx = (uint8_t)((gpsBaudIdx + 1) % GPS_BAUDS);
-      Serial.printf("GPS: okunamayan veri, %lu baud deneniyor\n", (unsigned long)GPS_BAUD[gpsBaudIdx]);
+      if (GPS_SERIAL_LOG) Serial.printf("GPS: okunamayan veri, %lu baud deneniyor\n", (unsigned long)GPS_BAUD[gpsBaudIdx]);
       gpsOpen();
     } else if (!gpsLocked && now - gpsScanMs >= 2500) {
-      gpsScanMs = now;                                   // (hiç veri yok: aynı hızda beklenir)
+      if (gpsBytes != gpsScanBytes) gpsDumpSample(gpsBytes - gpsScanBytes);
+      gpsScanMs = now;                                   // (hiç ya da çok az veri: aynı hızda beklenir)
       gpsScanBytes = gpsBytes;
-    } else if (gpsLocked && now - gpsGoodMs >= 6000 && now - gpsLastByteMs < 1000) {
+      gpsSampleN = 0;
+    } else if (gpsLocked && (int32_t)(now - gpsGoodMs) >= 6000 && (int32_t)(now - gpsLastByteMs) < 1000) {   // (now döngünün başında alındı: gpsGoodMs ondan büyük olabilir)
       gpsLocked = false;
       gpsScanMs = now;
       gpsScanBytes = gpsBytes;
     }
   }
+  gpsAutoService(now);
   if (screen == SCR_GPS && now - gpsDrawMs >= 1000) {
     gpsDrawMs = now;
     for (int i = GSET_RX; i <= GSET_TIME; i++) drawGpsRow(i);
   }
+  if (screen == SCR_GPS_SKY && (gpsSkyDirty || now - gpsSkyDrawMs >= 5000) && now - gpsSkyDrawMs >= 1000) drawGpsSky();
 }
 
 static void gpsTap(int x, int y) {
   if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { gpsNote[0] = 0; showScreen(SCR_HOME); return; }
+  if (inRect(x, y, GSKY_BTN_X, SET_BACK_Y, GSKY_BTN_W, SET_BACK_H)) { gpsNote[0] = 0; showScreen(SCR_GPS_SKY); return; }
   if (inRect(x, y, SET_X, SET_Y0 + GSET_RX * SET_DY, SET_W, SET_H)) {
     gpsOn = !gpsOn;
     if (gpsOn) gpsBegin(); else gpsEnd();
@@ -12712,15 +13222,27 @@ static void gpsTap(int x, int y) {
     drawGps();
     return;
   }
-  if (inRect(x, y, SET_X, SET_Y0 + GSET_USE * SET_DY, SET_W, SET_H)) {
-    if (!gpsHasFix()) { snprintf(gpsNote, sizeof(gpsNote), "NO FIX YET"); drawGpsRow(GSET_USE); return; }
-    const double lat = round(gpsLat * 1e5) / 1e5, lon = round(gpsLon * 1e5) / 1e5;
-    snprintf(homeName, sizeof(homeName), "GPS");
-    applyLocation(lat, lon);
+  if (inRect(x, y, SET_X, SET_Y0 + GSET_USE * SET_DY, SET_W, SET_H)) {     // OFF <-> AUTO; AUTO'ya geçerken konum hemen alınır ve saklanır
+    gpsAuto = !gpsAuto;
+    gpsNote[0] = 0;
     lcd.fillScreen(TFT_BLACK);                          // (kayıt sırasında ekran titrer)
-    saveSettings();
-    snprintf(gpsNote, sizeof(gpsNote), "SET");
-    Serial.printf("GPS: konum ayarlandi %.5f / %.5f\n", lat, lon);
+    Preferences prefs;
+    prefs.begin("airradar", false);
+    prefs.putUChar("gpsauto", gpsAuto ? 1 : 0);
+    prefs.end();
+    if (gpsAuto) {
+      if (gpsHasFix()) {
+        const double lat = round(gpsLat * 1e5) / 1e5, lon = round(gpsLon * 1e5) / 1e5;
+        snprintf(homeName, sizeof(homeName), "GPS");
+        applyLocation(lat, lon);
+        saveSettings();
+        gpsAutoMs = millis();
+        snprintf(gpsNote, sizeof(gpsNote), "AUTO, SET");
+        Serial.printf("GPS: konum ayarlandi %.5f / %.5f\n", lat, lon);
+      } else {
+        snprintf(gpsNote, sizeof(gpsNote), "AUTO, NO FIX");
+      }
+    }
     drawGps();
   }
 }
@@ -12983,7 +13505,8 @@ static void hamTap(int x, int y) {
         if (i == 5) { qsoPage = 0; showScreen(SCR_LOG); break; }
         if (i == 6) { potaPage = 0; showScreen(SCR_SPOTS); break; }
         if (i == 7) { showScreen(SCR_HAM_EMG); break; }
-        if (i == 1) { bpPage = 0; }
+        if (i == 8) { dxcPage = 0; showScreen(SCR_DXC); break; }
+        if (i == 1) { bpPage = 0; bpPick = false; }
         showScreen(i == 0 ? SCR_HAM_BEACONS : SCR_HAM_BAND);
         break;
       }
@@ -13023,15 +13546,20 @@ static void hamTap(int x, int y) {
       break;
     case SCR_HAM_BAND:
       if (inRect(x, y, SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H)) showScreen(SCR_HAM);
-      else if (inRect(x, y, 20, BP_TAB_Y, 215, BP_TAB_H))  { if (bpBand != 0) { bpBand = 0; bpPage = 0; drawBandPlan(); } }
-      else if (inRect(x, y, 245, BP_TAB_Y, 215, BP_TAB_H)) { if (bpBand != 1) { bpBand = 1; bpPage = 0; drawBandPlan(); } }
+      else if (inRect(x, y, 20, BP_TAB_Y, BP_ARR_W, BP_TAB_H))        { bpSetBand(BP_ORDER[(bpOrderPos() + BP_BANDS - 1) % BP_BANDS]); drawBandPlan(); }
+      else if (inRect(x, y, BP_NEXT_X, BP_TAB_Y, BP_ARR_W, BP_TAB_H)) { bpSetBand(BP_ORDER[(bpOrderPos() + 1) % BP_BANDS]); drawBandPlan(); }
+      else if (inRect(x, y, BP_MID_X, BP_TAB_Y, BP_MID_W, BP_TAB_H))  { bpPick = !bpPick; drawBandPlan(); }
+      else if (bpPick) {                                      // bant seçici açıkken yalnızca düğmeler
+        for (int i = 0; i < BP_BANDS; i++)
+          if (inRect(x, y, 20 + (i % 5) * BP_PICK_DX, BP_PICK_Y + (i / 5) * BP_PICK_DY, BP_PICK_W, BP_PICK_H)) { bpSetBand(BP_ORDER[i]); drawBandPlan(); break; }
+      }
       else if (inRect(x, y, SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H)) { if (bpPage > 0) { bpPage--; drawBandPlan(); } }
       else if (inRect(x, y, SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H)) { if ((bpPage + 1) * BP_ROWS < bpSegCount()) { bpPage++; drawBandPlan(); } }
       else if (y >= BP_Y0 && y < BP_Y0 + BP_ROWS * BP_H) {
         const int i = bpPage * BP_ROWS + (y - BP_Y0) / BP_H;
         if (i < bpSegCount()) { bpSeg = i; bpSegPage = 0; showScreen(SCR_HAM_SEG); }
       } else if (y >= BP_BAR_Y - 6 && y < BP_BAR_Y + BP_BAR_H + 6 && x >= 20 && x < 460) {            // çubuğa dokunmak: o frekanstaki bölüm
-        const uint32_t lo = bpBand == 0 ? 144000000UL : 430000000UL, span = bpBand == 0 ? 2000000UL : 10000000UL;
+        const uint32_t lo = BANDS[bpBand].lo, span = BANDS[bpBand].hi - BANDS[bpBand].lo;
         const uint32_t hz = lo + (uint32_t)((uint64_t)(x - 20) * span / 440);
         for (int i = 0; i < bpSegCount(); i++) if (hz >= bpSegAt(i).lo && hz < bpSegAt(i).hi) { bpSeg = i; bpSegPage = 0; showScreen(SCR_HAM_SEG); break; }
       }
@@ -13042,6 +13570,486 @@ static void hamTap(int x, int y) {
       else if (inRect(x, y, SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H)) { if ((bpSegPage + 1) * BS_ROWS < bpSegLineCount()) { bpSegPage++; drawBandSegLines(); } }
       break;
   }
+}
+
+// ----- DX CLUSTER: telnet DX kümesinden canlı spotlar (RBN skimmer spotları isteğe bağlı) -----
+// Varsayılan küme dxmaps.com:7300 (CC Cluster). Kayıtsız kullanıcılar yalnızca okuyabilir; bu sayfa da spot
+// göndermez. RBN spotları için doğrudan telnet.reversebeacon.net'e bağlanılmaz: RBN o sunucuların kümelere
+// yayın için olduğunu, son kullanıcının kümeye bağlanmasını ister. Küme "set/skimmer" ile RBN spotlarını da yollar.
+// Bağlantı yalnızca bu sayfalar açıkken durur; giriş çağrı işaretiyle (SETTINGS > CALLSIGN) yapılır.
+#define DXC_DEFAULT_HOST "dxmaps.com:7300"
+const int DXC_MAX = 120;
+enum { DXC_OFF = 0, DXC_CONNECTING, DXC_LOGIN, DXC_ONLINE, DXC_FAILED };
+enum { DXM_ALL = 0, DXM_CW, DXM_PHONE, DXM_DIGI, DXM_N };
+static WiFiClient dxcClient;
+static DxSpot*  dxcSpots = nullptr;                     // [DXC_MAX], PSRAM; 0 en yeni
+static int      dxcCount = 0, dxcSel = 0;
+static int      dxcBandF = -1, dxcModeF = DXM_ALL;      // dxcBandF: BANDS[] sırası, -1 hepsi
+static bool     dxcRbn = false;                         // NVS "dxcr"
+static char     dxcHost[40] = DXC_DEFAULT_HOST;         // NVS "dxch": host:port
+static volatile int  dxcState = DXC_OFF;
+static uint32_t dxcStateMs = 0, dxcRetryMs = 0, dxcDrawMs = 0;
+static bool     dxcSetupSent = false, dxcDirty = false;
+static char     dxcLine[160];
+static int      dxcLineLen = 0, dxcIac = 0;
+static int      dxcShown[DXC_MAX];                      // süzgeçten geçenlerin sırası
+static int      dxcShownN = 0;
+
+static void dxcHostPort(char* host, size_t hn, uint16_t& port) {
+  snprintf(host, hn, "%s", dxcHost);
+  port = 7300;
+  char* c = strrchr(host, ':');
+  if (c) { *c = 0; const long p = atol(c + 1); if (p > 0 && p < 65536) port = (uint16_t)p; }
+}
+
+// Görevde: TCP bağlantısı (şifresiz telnet)
+static void dxcConnect() {
+  char host[40];
+  uint16_t port;
+  dxcHostPort(host, sizeof(host), port);
+  dxcClient.stop();
+  const bool ok = WiFi.status() == WL_CONNECTED && dxcClient.connect(host, port, 6000);
+  Serial.printf("DX cluster %s:%u: %s\n", host, (unsigned)port, ok ? "baglandi" : "baglanamadi");
+  dxcLineLen = 0;
+  dxcIac = 0;
+  dxcSetupSent = false;
+  dxcStateMs = millis();
+  dxcState = ok ? DXC_LOGIN : DXC_FAILED;
+}
+
+static int dxcBandOf(uint32_t hz) {
+  for (int b = 0; b < BP_BANDS; b++) if (hz >= BANDS[b].lo && hz <= BANDS[b].hi) return b;
+  return -1;
+}
+
+static const BandSeg* dxcSegOf(uint32_t hz) {
+  const int b = dxcBandOf(hz);
+  if (b < 0) return nullptr;
+  for (int i = 0; i < BANDS[b].nSegs; i++) if (hz >= BANDS[b].segs[i].lo && hz < BANDS[b].segs[i].hi) return &BANDS[b].segs[i];
+  return nullptr;
+}
+
+// Spotun modu: önce yorumdaki sözcük, yoksa bant planındaki bölüm
+static int dxcModeOf(const DxSpot& s) {
+  char up[34];
+  size_t k = 0;
+  for (const char* p = s.comment; *p && k < sizeof(up) - 1; p++) up[k++] = (char)toupper((unsigned char)*p);
+  up[k] = 0;
+  if (strstr(up, "FT8") || strstr(up, "FT4") || strstr(up, "RTTY") || strstr(up, "PSK") || strstr(up, "JS8") || strstr(up, "MSK") || strstr(up, "WSPR")) return DXM_DIGI;
+  if (strstr(up, "WPM") || strstr(up, "CW")) return DXM_CW;
+  if (strstr(up, "SSB") || strstr(up, "USB") || strstr(up, "LSB") || strstr(up, " FM") || !strncmp(up, "FM", 2)) return DXM_PHONE;
+  const BandSeg* g = dxcSegOf(s.hz);
+  if (g == nullptr) return DXM_ALL;
+  if (g->kind == BK_CW) return DXM_CW;
+  if (g->kind == BK_DIGI || g->kind == BK_WEAK) return DXM_DIGI;
+  if (g->kind == BK_PHONE || g->kind == BK_SIMPLEX || g->kind == BK_RPT_OUT || g->kind == BK_RPT_IN) return DXM_PHONE;
+  return DXM_ALL;
+}
+
+static void dxcFilter() {
+  dxcShownN = 0;
+  for (int i = 0; i < dxcCount; i++) {
+    const DxSpot& s = dxcSpots[i];
+    if (dxcBandF >= 0 && dxcBandOf(s.hz) != dxcBandF) continue;
+    if (dxcModeF != DXM_ALL && dxcModeOf(s) != dxcModeF) continue;
+    dxcShown[dxcShownN++] = i;
+  }
+}
+
+// Spot ekler. Canlı spot en üste; aynı istasyon aynı frekansta (1 kHz) yeniden gelirse eskisi güncellenip üste alınır.
+// history: "sh/dx" cevabı en yeniden eskiye gelir, listenin sonuna eklenir.
+static void dxcAdd(const DxSpot& n, bool history) {
+  if (dxcSpots == nullptr) return;
+  for (int i = 0; i < dxcCount; i++) {
+    DxSpot& o = dxcSpots[i];
+    if (strcmp(o.call, n.call) != 0) continue;
+    const long d = (long)o.hz - (long)n.hz;
+    if (d > 1000 || d < -1000) continue;
+    if (history) return;                                  // (zaten var)
+    DxSpot u = n;
+    u.seen = o.seen < 255 ? o.seen + 1 : 255;
+    memmove(&dxcSpots[1], &dxcSpots[0], sizeof(DxSpot) * (size_t)i);
+    dxcSpots[0] = u;
+    dxcDirty = true;
+    return;
+  }
+  if (history) {
+    if (dxcCount < DXC_MAX) { dxcSpots[dxcCount++] = n; dxcDirty = true; }
+    return;
+  }
+  const int keep = dxcCount < DXC_MAX ? dxcCount : DXC_MAX - 1;
+  memmove(&dxcSpots[1], &dxcSpots[0], sizeof(DxSpot) * (size_t)keep);
+  dxcSpots[0] = n;
+  dxcCount = keep + 1;
+  dxcDirty = true;
+}
+
+static void dxcCopyTok(const char*& p, char* out, size_t cap) {
+  while (*p == ' ') p++;
+  size_t k = 0;
+  while (*p && *p != ' ' && k < cap - 1) out[k++] = (char)toupper((unsigned char)*p++);
+  out[k] = 0;
+  while (*p && *p != ' ') p++;
+}
+
+static bool dxcCallOk(const char* c) {
+  const size_t n = strlen(c);
+  if (n < 3) return false;
+  bool digit = false, alpha = false;
+  for (const char* p = c; *p; p++) {
+    if (isdigit((unsigned char)*p)) digit = true;
+    else if (isalpha((unsigned char)*p)) alpha = true;
+    else if (*p != '/' && *p != '-' && *p != '#') return false;
+  }
+  return digit && alpha;
+}
+
+// Bir satırı çözer: "DX de SP5ABC-#:  14025.0  JA1XYZ  CW 25 dB 28 WPM CQ  1923Z"
+// ya da "sh/dx" cevabı: "  14074.0  JA1XYZ   6-Dec-2026 1922Z  FT8 -12 dB   <SP5ABC>"
+static bool dxcParse(const char* line, DxSpot& s, bool& history) {
+  memset(&s, 0, sizeof(s));
+  s.seen = 1;
+  const char* p = line;
+  history = false;
+  if (!strncmp(p, "DX de ", 6)) {
+    p += 6;
+    const char* colon = strchr(p, ':');
+    if (colon == nullptr) return false;
+    size_t k = 0;
+    while (p < colon && k < sizeof(s.spotter) - 1) { if (*p != ' ') s.spotter[k++] = (char)toupper((unsigned char)*p); p++; }
+    s.spotter[k] = 0;
+    p = colon + 1;
+  } else {
+    while (*p == ' ') p++;
+    if (!isdigit((unsigned char)*p)) return false;
+    history = true;
+  }
+  char* end = nullptr;
+  const double khz = strtod(p, &end);
+  if (end == p || khz < 100.0 || khz > 450000.0) return false;
+  s.hz = (uint32_t)llround(khz * 1000.0);
+  p = end;
+  dxcCopyTok(p, s.call, sizeof(s.call));
+  if (!dxcCallOk(s.call)) return false;
+  while (*p == ' ') p++;
+  // Geri kalan: yorum ve saat ("1923Z"); sh/dx'te önce tarih, sonda <spotter>
+  char rest[120];
+  snprintf(rest, sizeof(rest), "%s", p);
+  if (history) {
+    char* lt = strrchr(rest, '<');
+    char* gt = lt ? strchr(lt, '>') : nullptr;
+    if (lt && gt) { *gt = 0; snprintf(s.spotter, sizeof(s.spotter), "%.12s", lt + 1); *lt = 0; }
+  }
+  // saat: "dddd" + 'Z' olan son sözcük
+  char* tz = nullptr;
+  for (char* q = rest; *q; q++)
+    if (isdigit((unsigned char)q[0]) && isdigit((unsigned char)q[1]) && isdigit((unsigned char)q[2]) && isdigit((unsigned char)q[3]) && q[4] == 'Z' &&
+        (q == rest || q[-1] == ' ') && (q[5] == 0 || q[5] == ' ' || q[5] == '\r')) tz = q;
+  if (tz) {
+    memcpy(s.hhmm, tz, 4);
+    s.hhmm[4] = 0;
+    if (history) memmove(rest, tz + 5, strlen(tz + 5) + 1);     // sh/dx: yorum saatten sonra
+    else         *tz = 0;                                       // DX de: yorum saatten önce
+  }
+  char* c = rest;
+  while (*c == ' ') c++;
+  size_t n = strlen(c);
+  while (n && (c[n - 1] == ' ' || c[n - 1] == '\r')) c[--n] = 0;
+  char tmp[34];
+  size_t k = 0;
+  bool sp = false;
+  for (const char* q = c; *q && k < sizeof(tmp) - 1; q++) {     // fazla boşlukları sıkıştır
+    if (*q == ' ') { if (!sp && k) tmp[k++] = ' '; sp = true; }
+    else if ((unsigned char)*q >= 32 && (unsigned char)*q < 127) { tmp[k++] = *q; sp = false; }
+  }
+  while (k && tmp[k - 1] == ' ') k--;
+  tmp[k] = 0;
+  snprintf(s.comment, sizeof(s.comment), "%s", tmp);
+  const size_t sl = strlen(s.spotter);
+  s.rbn = sl >= 2 && s.spotter[sl - 1] == '#' && s.spotter[sl - 2] == '-';
+  return true;
+}
+
+static void dxcSendSetup() {
+  dxcClient.print(dxcRbn ? "set/skimmer\r\n" : "unset/skimmer\r\n");
+  dxcClient.print("sh/dx 30\r\n");
+  dxcSetupSent = true;
+}
+
+static void dxcSendLogin() {
+  char b[20];
+  snprintf(b, sizeof(b), "%s\r\n", cfgCall);
+  dxcClient.print(b);
+  dxcState = DXC_ONLINE;
+  dxcStateMs = millis();
+}
+
+static void dxcHandleLine() {
+  dxcLine[dxcLineLen] = 0;
+  DxSpot s;
+  bool hist = false;
+  if (dxcParse(dxcLine, s, hist)) dxcAdd(s, hist);
+  dxcLineLen = 0;
+}
+
+static bool dxcScreen() { return screen == SCR_DXC || screen == SCR_DXC_SPOT; }
+static void drawDxcList();
+static void drawDxcStatus();
+
+// Ana döngüden: sayfa açıkken bağlan, oku, çöz; sayfadan çıkınca kapat
+static void dxcService(uint32_t now) {
+  if (!dxcScreen()) {
+    if (dxcState != DXC_OFF && dxcState != DXC_CONNECTING) { dxcClient.stop(); dxcState = DXC_OFF; }
+    return;
+  }
+  if (dxcSpots == nullptr) dxcSpots = (DxSpot*)ps_malloc(sizeof(DxSpot) * DXC_MAX);
+  if (dxcSpots == nullptr) return;
+  if (dxcState == DXC_OFF || dxcState == DXC_FAILED) {
+    if (!cfgCall[0] || WiFi.status() != WL_CONNECTED || fetchTaskHandle == nullptr || wifiSetupActive) return;
+    if (dxcState == DXC_FAILED && (int32_t)(now - dxcRetryMs) < 0) return;
+    dxcState = DXC_CONNECTING;
+    dxcRetryMs = now + 30000;
+    dxcJob = true;
+    xTaskNotifyGive(fetchTaskHandle);
+    if (screen == SCR_DXC) drawDxcStatus();
+    return;
+  }
+  if (dxcState == DXC_CONNECTING) return;
+  if (!dxcClient.connected() && dxcClient.available() <= 0) {
+    dxcClient.stop();
+    dxcState = DXC_FAILED;
+    dxcRetryMs = now + 30000;
+    if (screen == SCR_DXC) drawDxcStatus();
+    return;
+  }
+  int budget = 1500;
+  while (budget-- > 0 && dxcClient.available() > 0) {
+    const int c = dxcClient.read();
+    if (c < 0) break;
+    if (dxcIac > 0) { dxcIac--; continue; }               // telnet IAC komutu: 3 bayt
+    if (c == 255) { dxcIac = 2; continue; }
+    if (c == '\n' || c == '\r') { if (dxcLineLen) dxcHandleLine(); continue; }
+    if (c < 32 && c != 7) continue;
+    if (c == 7) continue;
+    if (dxcLineLen < (int)sizeof(dxcLine) - 1) dxcLine[dxcLineLen++] = (char)c;
+    if (dxcState == DXC_LOGIN && dxcLineLen >= 5) {        // giriş istemi satır sonu beklemeden gelir
+      dxcLine[dxcLineLen] = 0;
+      char low[160];
+      size_t k = 0;
+      for (const char* q = dxcLine; *q && k < sizeof(low) - 1; q++) low[k++] = (char)tolower((unsigned char)*q);
+      low[k] = 0;
+      if (strstr(low, "login:") || strstr(low, "call:") || strstr(low, "callsign:") || strstr(low, "enter your call")) { dxcLineLen = 0; dxcSendLogin(); }
+    }
+  }
+  if (dxcState == DXC_LOGIN && now - dxcStateMs > 8000) dxcSendLogin();       // istem tanınmadıysa yine de gönder
+  if (dxcState == DXC_ONLINE && !dxcSetupSent && now - dxcStateMs > 2500) { dxcSendSetup(); if (screen == SCR_DXC) drawDxcStatus(); }
+  if (dxcDirty && screen == SCR_DXC && now - dxcDrawMs > 1500) {   // en çok 1,5 saniyede bir yeniden çiz
+    dxcDirty = false;
+    dxcDrawMs = now;
+    if (dxcPage == 0) drawDxcList();
+    else drawDxcStatus();
+  }
+}
+
+const int DXC_BTN_Y = 50, DXC_BTN_H = 40, DXC_ROWS = 9, DXC_Y0 = 112, DXC_H = 30;
+const int DXC_BAND_X = 20, DXC_BAND_W = 110, DXC_MODE_X = 136, DXC_MODE_W = 110, DXC_RBN_X = 252, DXC_RBN_W = 100, DXC_HOST_X = 358, DXC_HOST_W = 102;
+static const char* const DXM_NAME[DXM_N] = {"ALL", "CW", "PHONE", "DIGI"};
+
+static void drawDxcStatus() {
+  char buf[96], host[40];
+  uint16_t port;
+  dxcHostPort(host, sizeof(host), port);
+  lcd.fillRect(15, 94, 450, 16, TFT_BLACK);
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  const char* st = !cfgCall[0] ? "set your CALLSIGN in SETTINGS first" : WiFi.status() != WL_CONNECTED ? "no WiFi" :
+                   dxcState == DXC_CONNECTING ? "connecting..." : dxcState == DXC_LOGIN ? "logging in..." :
+                   dxcState == DXC_ONLINE ? (dxcSetupSent ? "connected" : "logged in") : dxcState == DXC_FAILED ? "no connection - retry in 30 s" : "off";
+  lcd.setTextColor(dxcState == DXC_ONLINE ? green : (uint16_t)TFT_YELLOW, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "%.24s:%u  %s  -  %d spots%s", host, (unsigned)port, st, dxcCount, dxcShownN != dxcCount ? " (filtered)" : "");
+  lcd.drawString(buf, 240, 96);
+}
+
+static void drawDxcButtons() {
+  char b[16];
+  snprintf(b, sizeof(b), "%s", dxcBandF < 0 ? "BANDS" : BANDS[dxcBandF].tab);
+  uiButton(DXC_BAND_X, DXC_BTN_Y, DXC_BAND_W, DXC_BTN_H, b, dxcBandF >= 0);
+  uiButton(DXC_MODE_X, DXC_BTN_Y, DXC_MODE_W, DXC_BTN_H, dxcModeF == DXM_ALL ? "MODES" : DXM_NAME[dxcModeF], dxcModeF != DXM_ALL);
+  uiButton(DXC_RBN_X, DXC_BTN_Y, DXC_RBN_W, DXC_BTN_H, dxcRbn ? "RBN ON" : "RBN OFF", dxcRbn);
+  uiButton(DXC_HOST_X, DXC_BTN_Y, DXC_HOST_W, DXC_BTN_H, "HOST", false);
+}
+
+static void drawDxcList() {
+  char buf[96], f[12];
+  dxcFilter();
+  const int pages = dxcShownN > 0 ? (dxcShownN + DXC_ROWS - 1) / DXC_ROWS : 1;
+  if (dxcPage >= pages) dxcPage = pages - 1;
+  drawDxcStatus();
+  for (int r = 0; r < DXC_ROWS; r++) {
+    const int y = DXC_Y0 + r * DXC_H, k = dxcPage * DXC_ROWS + r;
+    lcd.fillRect(15, y, 450, DXC_H, TFT_BLACK);
+    if (k >= dxcShownN) {
+      if (r == 0 && dxcShownN == 0) uiCenterText(dxcCount ? "no spots match the filter" : "waiting for spots...", y + 40, greenDim);
+      continue;
+    }
+    const DxSpot& s = dxcSpots[dxcShown[k]];
+    const BandSeg* g = dxcSegOf(s.hz);
+    lcd.fillRect(18, y + 6, 6, 16, g ? bpColor(g->kind) : greenDark);
+    snprintf(f, sizeof(f), "%lu.%lu", (unsigned long)(s.hz / 1000), (unsigned long)((s.hz % 1000) / 100));
+    snprintf(buf, sizeof(buf), "%8s %-10.10s %4s", f, s.call, s.hhmm[0] ? s.hhmm : "");
+    lcd.setTextDatum(top_left);
+    lcd.setTextSize(2);
+    lcd.setTextColor(s.rbn ? green : (uint16_t)TFT_WHITE, TFT_BLACK);
+    lcd.drawString(buf, 30, y + 6);
+    lcd.setTextSize(1);
+    lcd.setTextColor(s.rbn ? greenDim : green, TFT_BLACK);
+    snprintf(buf, sizeof(buf), "%.21s", s.comment);
+    lcd.drawString(buf, 330, y + 4);
+    const char* cty = pfxLookup(s.call, nullptr, 0);
+    snprintf(buf, sizeof(buf), "%s%.*s", s.rbn ? "RBN " : "", s.rbn ? 17 : 21, cty ? cty : "");
+    lcd.drawString(buf, 330, y + 16);
+    lcd.drawFastHLine(18, y + DXC_H - 1, 444, greenDark);
+  }
+  lcd.fillRect(15, 392, 450, 12, TFT_BLACK);
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "page %d/%d - kHz, UTC - newest on top - read only, nothing is sent", dxcPage + 1, pages);
+  lcd.drawString(buf, 240, 394);
+}
+
+static void drawDxc() {
+  uiTitle("DX CLUSTER");
+  drawDxcButtons();
+  drawDxcList();
+  uiButton(SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H, "<", false);
+  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false);
+  uiButton(SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H, ">", false);
+}
+
+static void drawDxcSpot() {
+  char buf[96], f[16];
+  if (dxcSpots == nullptr || dxcSel < 0 || dxcSel >= dxcCount) { uiTitle("DX SPOT"); uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false); return; }
+  const DxSpot& s = dxcSpots[dxcSel];
+  uiTitle(s.call);
+  const char* cty = pfxLookup(s.call, nullptr, 0);
+  lcd.setTextDatum(top_center);
+  lcd.setTextSize(cty && strlen(cty) > 24 ? 2 : 3);
+  lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+  lcd.drawString(cty ? cty : "country not in the table", 240, 60);
+  bpFmt(f, sizeof(f), s.hz);
+  const int b = dxcBandOf(s.hz);
+  lcd.setTextSize(3);
+  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "%s MHz", f);
+  lcd.drawString(buf, 240, 100);
+  lcd.setTextSize(2);
+  lcd.setTextColor(greenBright, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "%s  -  %s", b >= 0 ? BANDS[b].tab : "outside the amateur bands", DXM_NAME[dxcModeOf(s)]);
+  if (dxcModeOf(s) == DXM_ALL) snprintf(buf, sizeof(buf), "%s", b >= 0 ? BANDS[b].tab : "outside the amateur bands");
+  lcd.drawString(buf, 240, 136);
+  const BandSeg* g = dxcSegOf(s.hz);
+  if (g) {
+    lcd.fillRect(60, 166, 360, 5, bpColor(g->kind));
+    snprintf(buf, sizeof(buf), "band plan: %.27s", g->name);
+    lcd.drawString(buf, 240, 178);
+  }
+  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "%.33s", s.comment[0] ? s.comment : "(no comment)");
+  lcd.drawString(buf, 240, 214);
+  const char* sc = pfxLookup(s.spotter, nullptr, 0);
+  lcd.setTextColor(greenBright, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "by %s%s%.16s%s", s.spotter[0] ? s.spotter : "?", sc ? " (" : "", sc ? sc : "", sc ? ")" : "");
+  lcd.drawString(buf, 240, 250);
+  snprintf(buf, sizeof(buf), "at %s UTC%s", s.hhmm[0] ? s.hhmm : "--", s.seen > 1 ? "" : "");
+  if (s.seen > 1) snprintf(buf, sizeof(buf), "at %s UTC - spotted %d times", s.hhmm[0] ? s.hhmm : "--", (int)s.seen);
+  lcd.drawString(buf, 240, 276);
+  lcd.setTextSize(1);
+  lcd.setTextColor(green, TFT_BLACK);
+  lcd.drawString(s.rbn ? "Reverse Beacon Network: heard by a skimmer (CW, RTTY, FT8 decoder)"
+                       : "spotted by an operator on the DX cluster", 240, 310);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("check the band plan and your licence before you call", 240, 326);
+  uiButton(SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H, "LOG QSO", false);
+  uiButton(SATP_ALARM_X, SATB_Y, SATP_BTN_W, SATB_H, "BACK", false);
+}
+
+static void dxcSaveSettings() {
+  lcd.fillScreen(TFT_BLACK);                            // (kayıt sırasında ekran titrer)
+  Preferences prefs;
+  prefs.begin("airradar", false);
+  prefs.putString("dxch", dxcHost);
+  prefs.putUChar("dxcr", dxcRbn ? 1 : 0);
+  prefs.end();
+}
+
+static void dxcTap(int x, int y) {
+  if (screen == SCR_DXC_SPOT) {
+    if (inRect(x, y, SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H) && dxcSpots && dxcSel >= 0 && dxcSel < dxcCount) {   // deftere yaz
+      const DxSpot& s = dxcSpots[dxcSel];
+      const int m = dxcModeOf(s);
+      char up[34], err[64] = "";
+      size_t k = 0;
+      for (const char* p = s.comment; *p && k < sizeof(up) - 1; p++) up[k++] = (char)toupper((unsigned char)*p);
+      up[k] = 0;
+      const int mode = strstr(up, "FT8") ? 7 : strstr(up, "FT4") ? 8 : strstr(up, "RTTY") ? 9 : m == DXM_CW ? 2 : (m == DXM_PHONE && s.hz > 100000000UL) ? 0 : 1;
+      const int i = qsoAdd(s.call, s.hz / 1e6, mode, qsoRstFor(mode), qsoRstFor(mode), "DX cluster", err, sizeof(err));
+      if (i < 0) { uiCenterText(qsoCount >= QSO_MAX ? "LOGBOOK FULL" : "COULD NOT ADD TO LOGBOOK", 360, lcd.color565(255, 90, 90)); return; }
+      qsoSel = i;
+      qsoPage = 0;
+      qsoDelMs = 0;
+      showScreen(SCR_LOG_QSO);
+    } else if (y >= SATB_Y - 4) {
+      showScreen(SCR_DXC);
+    }
+    return;
+  }
+  if (inRect(x, y, SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H)) { showScreen(SCR_HAM); return; }
+  if (inRect(x, y, SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H)) { if (dxcPage > 0) { dxcPage--; drawDxcList(); } return; }
+  if (inRect(x, y, SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H)) { if ((dxcPage + 1) * DXC_ROWS < dxcShownN) { dxcPage++; drawDxcList(); } return; }
+  if (inRect(x, y, DXC_BAND_X, DXC_BTN_Y, DXC_BAND_W, DXC_BTN_H)) {     // hepsi > 2200m ... 6m > 2m > 70cm > hepsi
+    int pos = -1;
+    for (int i = 0; i < BP_BANDS; i++) if (BP_ORDER[i] == dxcBandF) pos = i;
+    dxcBandF = pos + 1 < BP_BANDS ? BP_ORDER[pos + 1] : -1;
+    dxcPage = 0;
+    drawDxcButtons();
+    drawDxcList();
+    return;
+  }
+  if (inRect(x, y, DXC_MODE_X, DXC_BTN_Y, DXC_MODE_W, DXC_BTN_H)) { dxcModeF = (dxcModeF + 1) % DXM_N; dxcPage = 0; drawDxcButtons(); drawDxcList(); return; }
+  if (inRect(x, y, DXC_RBN_X, DXC_BTN_Y, DXC_RBN_W, DXC_BTN_H)) {
+    dxcRbn = !dxcRbn;
+    dxcSaveSettings();
+    if (dxcState == DXC_ONLINE && dxcSetupSent) dxcClient.print(dxcRbn ? "set/skimmer\r\n" : "unset/skimmer\r\n");
+    showScreen(SCR_DXC);
+    return;
+  }
+  if (inRect(x, y, DXC_HOST_X, DXC_BTN_Y, DXC_HOST_W, DXC_BTN_H)) { openKeyboard(KB_DXC_HOST, "CLUSTER host:port", "e.g. " DXC_DEFAULT_HOST "; empty = default", dxcHost, 39, 0); return; }
+  if (y >= DXC_Y0 && y < DXC_Y0 + DXC_ROWS * DXC_H) {
+    const int k = dxcPage * DXC_ROWS + (y - DXC_Y0) / DXC_H;
+    if (k < dxcShownN) { dxcSel = dxcShown[k]; showScreen(SCR_DXC_SPOT); }
+  }
+}
+
+static void dxcKeyboardDone(bool ok) {
+  if (ok) {
+    char h[40];
+    size_t k = 0;
+    for (const char* p = kbText; *p && k < sizeof(h) - 1; p++) if (*p != ' ') h[k++] = (char)tolower((unsigned char)*p);
+    h[k] = 0;
+    if (!h[0]) snprintf(h, sizeof(h), "%s", DXC_DEFAULT_HOST);
+    const char* c = strrchr(h, ':');
+    const long port = c ? atol(c + 1) : 0;
+    if (c == nullptr || c == h || port <= 0 || port > 65535 || !strchr(h, '.')) { kbShowError("host:port, e.g. dxmaps.com:7300"); return; }
+    if (strcmp(h, dxcHost) != 0) {
+      snprintf(dxcHost, sizeof(dxcHost), "%s", h);
+      dxcSaveSettings();
+      if (dxcState != DXC_CONNECTING) { dxcClient.stop(); dxcState = DXC_OFF; }
+      dxcCount = 0;
+      dxcPage = 0;
+    }
+  }
+  showScreen(SCR_DXC);
 }
 
 // ----- Röleler: ekranlar -----
@@ -13519,6 +14527,8 @@ static void rptKeyboardDone(bool ok) {
 }
 
 // ----- Ayrıntı -----
+const int RI_B1_X = 20, RI_B2_X = 170, RI_B3_X = 320, RI_BW = 140;   // ayrıntının alt düğmeleri
+static void losOpen();
 static void drawRptInfo() {
   char buf[96], f1[12], f2[12], loc[8];
   if (rptSel < 0 || rptSel >= rptCount) { uiTitle("REPEATER"); return; }
@@ -13582,13 +14592,15 @@ static void drawRptInfo() {
   }
   lcd.setTextColor(greenDim, TFT_BLACK);
   if (r.user) {
-    uiButton(SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H, "DELETE", false);
-    uiButton(SATP_ALARM_X, SATB_Y, SATP_BTN_W, SATB_H, "BACK", false);
+    uiButton(RI_B1_X, SATB_Y, RI_BW, SATB_H, "DELETE", false);
+    uiButton(RI_B2_X, SATB_Y, RI_BW, SATB_H, "PATH", false);
+    uiButton(RI_B3_X, SATB_Y, RI_BW, SATB_H, "BACK", false);
   } else {
     lcd.drawString("from a volunteer-compiled list: check on the air before relying on it", 240, 388);
-    if (r.loc) {                                        // yeri biliniyorsa APRS haritasında gösterilebilir
-      uiButton(SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H, "ON MAP", false);
-      uiButton(SATP_ALARM_X, SATB_Y, SATP_BTN_W, SATB_H, "BACK", false);
+    if (r.loc) {                                        // yeri biliniyorsa APRS haritasında gösterilebilir, görüş hattı çizilebilir
+      uiButton(RI_B1_X, SATB_Y, RI_BW, SATB_H, "ON MAP", false);
+      uiButton(RI_B2_X, SATB_Y, RI_BW, SATB_H, "PATH", false);
+      uiButton(RI_B3_X, SATB_Y, RI_BW, SATB_H, "BACK", false);
     } else {
       uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false);
     }
@@ -13635,11 +14647,13 @@ static void rptTap(int x, int y) {
       }
       break;
     default:                                            // SCR_HAM_RPTINFO
-      if (rptSel >= 0 && rptSel < rptCount && rpts[rptSel].user && inRect(x, y, SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H)) {
+      if (rptSel >= 0 && rptSel < rptCount && (rpts[rptSel].user || rpts[rptSel].loc) && inRect(x, y, RI_B2_X, SATB_Y, RI_BW, SATB_H)) {
+        losOpen();                                      // PATH: görüş hattı
+      } else if (rptSel >= 0 && rptSel < rptCount && rpts[rptSel].user && inRect(x, y, RI_B1_X, SATB_Y, RI_BW, SATB_H)) {
         rptUserDelete(rpts[rptSel].user - 1);           // elle eklenen: DELETE
         rptSel = 0;
         showScreen(SCR_HAM_RPT);
-      } else if (rptSel >= 0 && rptSel < rptCount && !rpts[rptSel].user && rpts[rptSel].loc && inRect(x, y, SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H)) {
+      } else if (rptSel >= 0 && rptSel < rptCount && !rpts[rptSel].user && rpts[rptSel].loc && inRect(x, y, RI_B1_X, SATB_Y, RI_BW, SATB_H)) {
         const Rpt& r = rpts[rptSel];                    // ON MAP: APRS haritası bu röleyi ortalayarak açılır
         mapPeekLat = r.lat;
         mapPeekLon = r.lon;
@@ -13651,6 +14665,241 @@ static void rptTap(int x, int y) {
       }
       break;
   }
+}
+
+// ----- Röleye görüş hattı (arazi profili) -----
+// Konumunuzla röle arasındaki 100 noktanın yüksekliği Open-Meteo'nun yükseklik servisinden alınır
+// (Copernicus DEM GLO-90, 90 m; ticari olmayan kullanım ücretsiz, CC BY 4.0; tek istekte 100 nokta).
+// Dünyanın eğriliği k = 4/3 (standart kırılma) ile eklenir; 1. Fresnel bölgesinin %60'ı açık mı diye bakılır.
+// Ağaçlar ve binalar modelde yoktur; rölenin anten yüksekliği listede olmadığı için seçilen değer varsayılır.
+#define LOS_URL_HEAD "https://api.open-meteo.com/v1/elevation?latitude="
+const int LOS_N = 100;
+const int LOS_MY_N = 5, LOS_RPT_N = 5;
+static const uint8_t LOS_MY_DM[LOS_MY_N]  = {15, 20, 50, 100, 200};     // dm
+static const uint8_t LOS_RPT_M[LOS_RPT_N] = {5, 10, 15, 30, 50};        // m
+static uint8_t  losMyIdx = 1, losRptIdx = 2;                           // NVS "losm", "losr"
+static float    losElev[LOS_N];
+static float    losPendElev[LOS_N];
+static double   losLat0 = 0, losLon0 = 0, losLat1 = 0, losLon1 = 0;    // istek: ev ve röle
+static double   losHaveLat0 = 999, losHaveLon0 = 0, losHaveLat1 = 999, losHaveLon1 = 0;
+static int      losHttp = 0, losPendHttp = 0;
+static bool     losHave = false;
+static volatile bool losBusy = false, losReady = false;
+static char*    losUrl = nullptr;                                      // PSRAM, ~1,8 KB
+
+// Görevde: 100 noktanın yüksekliği
+static void losRun() {
+  losPendHttp = 0;
+  if (WiFi.status() != WL_CONNECTED || tileBuf == nullptr) { losPendHttp = -1; losReady = true; return; }
+  if (losUrl == nullptr) losUrl = (char*)ps_malloc(2200);
+  if (losUrl == nullptr) { losPendHttp = -4; losReady = true; return; }
+  size_t n = snprintf(losUrl, 2200, "%s", LOS_URL_HEAD);
+  for (int i = 0; i < LOS_N; i++) n += snprintf(losUrl + n, 2200 - n, "%s%.4f", i ? "," : "", losLat0 + (losLat1 - losLat0) * i / (LOS_N - 1));
+  n += snprintf(losUrl + n, 2200 - n, "&longitude=");
+  for (int i = 0; i < LOS_N; i++) n += snprintf(losUrl + n, 2200 - n, "%s%.4f", i ? "," : "", losLon0 + (losLon1 - losLon0) * i / (LOS_N - 1));
+  size_t len = 0;
+  const int code = satDownload(losUrl, len);
+  if (code != HTTP_CODE_OK) { losPendHttp = code != 0 ? code : -1; losReady = true; return; }
+  JsonDocument doc(&psramAllocator);
+  if (deserializeJson(doc, (const char*)tileBuf, len)) { losPendHttp = -2; losReady = true; return; }
+  JsonArray a = doc["elevation"].as<JsonArray>();
+  if (a.isNull() || (int)a.size() != LOS_N) { losPendHttp = -2; losReady = true; return; }
+  int i = 0;
+  for (JsonVariant v : a) losPendElev[i++] = v.as<float>();
+  Serial.printf("Gorus hatti: %d nokta, %.0f m -> %.0f m\n", LOS_N, losPendElev[0], losPendElev[LOS_N - 1]);
+  losReady = true;
+}
+
+static bool losRptPos(double& lat, double& lon) {
+  if (rpts == nullptr || rptSel < 0 || rptSel >= rptCount) return false;
+  const Rpt& r = rpts[rptSel];
+  if (!r.loc && !r.user) return false;
+  if (r.lat == 0.0f && r.lon == 0.0f) return false;
+  lat = r.lat;
+  lon = r.lon;
+  return true;
+}
+
+static void losRequest() {
+  double la, lo;
+  if (losBusy || rptBusy || fetchTaskHandle == nullptr || WiFi.status() != WL_CONNECTED || wifiSetupActive || !losRptPos(la, lo)) return;
+  losLat0 = homeLat; losLon0 = homeLon; losLat1 = la; losLon1 = lo;
+  losBusy = true;
+  losJob = true;
+  xTaskNotifyGive(fetchTaskHandle);
+}
+
+static bool losCurrent() {                              // eldeki profil bu röle ve bu konum için mi
+  double la, lo;
+  if (!losHave || !losRptPos(la, lo)) return false;
+  return fabs(losHaveLat0 - homeLat) < 1e-4 && fabs(losHaveLon0 - homeLon) < 1e-4 && fabs(losHaveLat1 - la) < 1e-4 && fabs(losHaveLon1 - lo) < 1e-4;
+}
+
+static void drawHamLos();
+static void losService() {
+  if (losReady) {
+    losReady = false;
+    losBusy = false;
+    losHttp = losPendHttp;
+    if (losPendHttp == 0) {
+      memcpy(losElev, losPendElev, sizeof(losElev));
+      losHave = true;
+      losHaveLat0 = losLat0; losHaveLon0 = losLon0; losHaveLat1 = losLat1; losHaveLon1 = losLon1;
+    }
+    if (screen == SCR_HAM_LOS) drawHamLos();
+  }
+  if (screen == SCR_HAM_LOS && losJob && !rptReady && fetchTaskHandle != nullptr) xTaskNotifyGive(fetchTaskHandle);
+}
+
+// Hesap: her noktada görüş çizgisinin araziden (eğrilik eklenmiş) yüksekliği ve %60 Fresnel payı
+static void losCompute(float fMhz, float& km, float& minClear, float& minClearKm, float& fresMargin, float& fresKm) {
+  km = distanceKm(losHaveLat0, losHaveLon0, losHaveLat1, losHaveLon1);
+  const float h0 = losElev[0] + LOS_MY_DM[losMyIdx] / 10.0f, h1 = losElev[LOS_N - 1] + LOS_RPT_M[losRptIdx];
+  const float fGhz = fMhz > 1.0f ? fMhz / 1000.0f : 0.145f;
+  minClear = 1e9f; minClearKm = 0; fresMargin = 1e9f; fresKm = 0;
+  for (int i = 1; i < LOS_N - 1; i++) {
+    const float d1 = km * i / (LOS_N - 1), d2 = km - d1;
+    const float bulge = d1 * d2 / (12.742f * 4.0f / 3.0f);                    // m, k = 4/3
+    const float line = h0 + (h1 - h0) * i / (LOS_N - 1);
+    const float clear = line - (losElev[i] + bulge);
+    const float f60 = 0.6f * 17.32f * sqrtf(d1 * d2 / (fGhz * km));            // m
+    if (clear < minClear) { minClear = clear; minClearKm = d1; }
+    if (clear - f60 < fresMargin) { fresMargin = clear - f60; fresKm = d1; }
+  }
+}
+
+const int LOS_X = 20, LOS_W = 440, LOS_Y = 80, LOS_H = 170;
+const int LOS_BTN_Y = 344, LOS_BTN_H = 40;
+
+static void drawHamLos() {
+  char buf[100], f[12];
+  double la, lo;
+  const bool pos = losRptPos(la, lo);
+  const Rpt* r = (rpts && rptSel >= 0 && rptSel < rptCount) ? &rpts[rptSel] : nullptr;
+  snprintf(buf, sizeof(buf), "PATH TO %.20s", r ? (r->place[0] ? r->place : r->call[0] ? r->call : r->city) : "REPEATER");
+  uiTitle(buf);
+  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false);
+  snprintf(buf, sizeof(buf), "MY ANT %d.%d m", LOS_MY_DM[losMyIdx] / 10, LOS_MY_DM[losMyIdx] % 10);
+  uiButton(20, LOS_BTN_Y, 210, LOS_BTN_H, buf, false);
+  snprintf(buf, sizeof(buf), "RPT ANT %d m", (int)LOS_RPT_M[losRptIdx]);
+  uiButton(250, LOS_BTN_Y, 210, LOS_BTN_H, buf, false);
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("terrain: Copernicus GLO-90 / Open-Meteo (CC BY 4.0), no trees or buildings", 240, 391);
+  if (!pos || r == nullptr) { uiCenterText("this repeater has no position", 180, lcd.color565(255, 90, 90)); return; }
+  const float fMhz = r->rxHz / 1e6f;
+  if (!losCurrent()) {
+    uiCenterText(losBusy ? "DOWNLOADING TERRAIN..." : losHttp ? "TERRAIN DOWNLOAD FAILED" : WiFi.status() != WL_CONNECTED ? "NO WIFI" : "WAITING...", 170,
+                 losHttp && !losBusy ? lcd.color565(255, 90, 90) : greenBright);
+    if (losHttp && !losBusy) { snprintf(buf, sizeof(buf), "error %d - BACK and open again to retry", losHttp); uiCenterText(buf, 200, greenDim); }
+    return;
+  }
+  float km, minClear, minKm, fres, fresKm;
+  losCompute(fMhz, km, minClear, minKm, fres, fresKm);
+  const float h0 = losElev[0] + LOS_MY_DM[losMyIdx] / 10.0f, h1 = losElev[LOS_N - 1] + LOS_RPT_M[losRptIdx];
+  bpFmt(f, sizeof(f), r->rxHz);
+  double gk, brg;
+  greatCircle(losHaveLat0, losHaveLon0, losHaveLat1, losHaveLon1, gk, brg);
+  lcd.setTextSize(2);
+  lcd.setTextColor(greenBright, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "%.1f km  %s (%03d)  %s MHz", km, compass16((float)brg), (int)lround(brg), f);
+  lcd.drawString(buf, 240, 52);
+  // Ölçek: en alçak arazi .. en yüksek (arazi+eğrilik, görüş çizgisi)
+  float lo_ = 1e9f, hi_ = -1e9f;
+  float top[LOS_N];
+  for (int i = 0; i < LOS_N; i++) {
+    const float d1 = km * i / (LOS_N - 1), d2 = km - d1;
+    top[i] = losElev[i] + d1 * d2 / (12.742f * 4.0f / 3.0f);
+    if (losElev[i] < lo_) lo_ = losElev[i];
+    if (top[i] > hi_) hi_ = top[i];
+  }
+  if (h0 > hi_) hi_ = h0;
+  if (h1 > hi_) hi_ = h1;
+  lo_ -= 10.0f; hi_ += 20.0f;
+  if (hi_ - lo_ < 60.0f) hi_ = lo_ + 60.0f;
+  auto py = [&](float h) { return LOS_Y + LOS_H - (int)((h - lo_) * LOS_H / (hi_ - lo_)); };
+  lcd.drawRect(LOS_X - 1, LOS_Y - 1, LOS_W + 2, LOS_H + 2, greenDark);
+  const uint16_t earth = lcd.color565(120, 90, 50), earthTop = lcd.color565(170, 140, 80);
+  for (int x = 0; x < LOS_W; x++) {
+    const float t = (float)x * (LOS_N - 1) / (LOS_W - 1);
+    const int i = (int)t;
+    const float fr = t - i;
+    const float h = i >= LOS_N - 1 ? top[LOS_N - 1] : top[i] + (top[i + 1] - top[i]) * fr;
+    const int y = py(h);
+    if (y < LOS_Y + LOS_H) lcd.drawFastVLine(LOS_X + x, y, LOS_Y + LOS_H - y, earth);
+    lcd.drawPixel(LOS_X + x, y, earthTop);
+  }
+  // %60 Fresnel sınırı (kesik) ve görüş çizgisi
+  const float fGhz = fMhz > 1.0f ? fMhz / 1000.0f : 0.145f;
+  const uint16_t cyan = lcd.color565(60, 200, 220);
+  for (int x = 0; x < LOS_W; x += 4) {
+    const float d1 = km * x / (LOS_W - 1), d2 = km - d1;
+    const float line = h0 + (h1 - h0) * x / (LOS_W - 1);
+    const float f60 = (d1 > 0 && d2 > 0) ? 0.6f * 17.32f * sqrtf(d1 * d2 / (fGhz * km)) : 0.0f;
+    lcd.drawFastHLine(LOS_X + x, py(line - f60), 2, cyan);
+  }
+  const uint16_t lineC = minClear < 0 ? lcd.color565(255, 90, 90) : (uint16_t)TFT_YELLOW;
+  lcd.drawLine(LOS_X, py(h0), LOS_X + LOS_W - 1, py(h1), lineC);
+  lcd.fillCircle(LOS_X + 2, py(h0), 3, TFT_WHITE);
+  lcd.fillCircle(LOS_X + LOS_W - 3, py(h1), 3, TFT_WHITE);
+  if (minClear < 0) {
+    const int bx = LOS_X + (int)(minKm * (LOS_W - 1) / km);
+    lcd.drawFastVLine(bx, LOS_Y, LOS_H, lcd.color565(255, 90, 90));
+  }
+  lcd.setTextSize(1);
+  lcd.setTextColor(green, TFT_BLACK);
+  lcd.setTextDatum(top_left);
+  snprintf(buf, sizeof(buf), "%.0f m", hi_);   lcd.drawString(buf, LOS_X + 3, LOS_Y + 2);
+  snprintf(buf, sizeof(buf), "%.0f m", lo_);   lcd.drawString(buf, LOS_X + 3, LOS_Y + LOS_H - 10);
+  lcd.drawString("ME", LOS_X, LOS_Y + LOS_H + 4);
+  lcd.setTextDatum(top_right);
+  lcd.drawString("REPEATER", LOS_X + LOS_W, LOS_Y + LOS_H + 4);
+  lcd.setTextDatum(top_center);
+  lcd.drawString("yellow: line of sight   blue dashes: 60% of the 1st Fresnel zone   k = 4/3", 240, LOS_Y + LOS_H + 16);
+  // Sonuç
+  lcd.setTextSize(2);
+  if (minClear < 0) {
+    lcd.setTextColor(lcd.color565(255, 90, 90), TFT_BLACK);
+    lcd.drawString("BLOCKED BY TERRAIN", 240, 282);
+    snprintf(buf, sizeof(buf), "ground %.0f m above the line at %.1f km", -minClear, minKm);
+  } else if (fres < 0) {
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    lcd.drawString("LINE OF SIGHT, FRESNEL ZONE CUT", 240, 282);
+    snprintf(buf, sizeof(buf), "closest at %.1f km: %.0f m clear, weaker signal likely", fresKm, minClear);
+  } else {
+    lcd.setTextColor(greenBright, TFT_BLACK);
+    lcd.drawString("CLEAR LINE OF SIGHT", 240, 282);
+    snprintf(buf, sizeof(buf), "lowest clearance %.0f m at %.1f km", minClear, minKm);
+  }
+  lcd.setTextSize(1);
+  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+  lcd.drawString(buf, 240, 304);
+  lcd.setTextColor(green, TFT_BLACK);
+  snprintf(buf, sizeof(buf), "ground %.0f m / %.0f m - antennas at %.0f m / %.0f m above sea level", losElev[0], losElev[LOS_N - 1], h0, h1);
+  lcd.drawString(buf, 240, 318);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString(r->loc == 'C' ? "repeater position may be a town centre - the result is a rough guide" : "from your LOCATION setting; antenna heights above ground below", 240, 330);
+}
+
+static void losSaveSettings() {
+  lcd.fillScreen(TFT_BLACK);
+  Preferences prefs;
+  prefs.begin("airradar", false);
+  prefs.putUChar("losm", losMyIdx);
+  prefs.putUChar("losr", losRptIdx);
+  prefs.end();
+}
+
+static void losOpen() {
+  if (!losCurrent() && !losBusy) losRequest();
+  showScreen(SCR_HAM_LOS);
+}
+
+static void losTap(int x, int y) {
+  if (inRect(x, y, SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H)) { showScreen(SCR_HAM_RPTINFO); return; }
+  if (inRect(x, y, 20, LOS_BTN_Y, 210, LOS_BTN_H))  { losMyIdx = (uint8_t)((losMyIdx + 1) % LOS_MY_N); losSaveSettings(); showScreen(SCR_HAM_LOS); return; }
+  if (inRect(x, y, 250, LOS_BTN_Y, 210, LOS_BTN_H)) { losRptIdx = (uint8_t)((losRptIdx + 1) % LOS_RPT_N); losSaveSettings(); showScreen(SCR_HAM_LOS); return; }
 }
 
 // ----- Yayılım sayfası -----
@@ -15678,6 +16927,11 @@ static void meshLoadSettings() {
   { const uint8_t e = prefs.getUChar("emg", 1); emgAlarmOn = e != 0; emgInQuiet = e == 2; }
   openAlert = prefs.getUChar("opal", 1) % 4;
   if (prefs.isKey("metar")) prefs.getString("metar", metarIcao, sizeof(metarIcao));
+  if (prefs.isKey("dxch")) prefs.getString("dxch", dxcHost, sizeof(dxcHost));
+  if (!dxcHost[0]) snprintf(dxcHost, sizeof(dxcHost), "%s", DXC_DEFAULT_HOST);
+  dxcRbn = prefs.getUChar("dxcr", 0) != 0;
+  losMyIdx = prefs.getUChar("losm", 1) % LOS_MY_N;
+  losRptIdx = prefs.getUChar("losr", 2) % LOS_RPT_N;
   prefs.end();
   if (!meshChan[0]) snprintf(meshChan, sizeof(meshChan), MESH_DEFAULT_CHAN);
   if (!meshHost[0]) snprintf(meshHost, sizeof(meshHost), MESH_DEFAULT_HOST);
@@ -16083,6 +17337,7 @@ static size_t webConfigJson(bool pretty) {
       o["sent"] = q.rstS;
       o["rcvd"] = q.rstR;
       o["note"] = q.note;
+      if (q.mySrc && q.myGrid[0]) { o["myGrid"] = q.myGrid; o["mySrc"] = q.mySrc == 2 ? "GPS" : "setting"; }
     }
   }
   return pretty ? serializeJsonPretty(doc, webBuf, WEB_BUF) : serializeJson(doc, webBuf, WEB_BUF);
@@ -16463,11 +17718,15 @@ static void showScreen(int id) {
   else if (id == SCR_SPOTS)      drawSpots();
   else if (id == SCR_SPOT)       drawSpot();
   else if (id == SCR_GPS)        drawGps();
+  else if (id == SCR_GPS_SKY)    drawGpsSky();
   else if (id == SCR_HAM_EMG)    drawHamEmg();
   else if (id == SCR_HAM_OPEN)   drawHamOpen();
   else if (id == SCR_HAM_DTMF)   drawHamDtmf();
   else if (id == SCR_METAR)      drawMetar();
   else if (id == SCR_METAR_LIST) drawMetarList();
+  else if (id == SCR_HAM_LOS)    drawHamLos();
+  else if (id == SCR_DXC)        drawDxc();
+  else if (id == SCR_DXC_SPOT)   drawDxcSpot();
   else if (id == SCR_LOG_QSO)    drawLogQso();
   else if (id == SCR_WIFI)       drawWifiPage();
   else if (id == SCR_WIFI_NET)   drawWifiNet();
@@ -16547,7 +17806,8 @@ static void kbPress(int k) {
     if (kbPurpose >= KB_GRID && kbPurpose <= KB_CALC_SWR) { toolsKeyboardDone(ok); return; }      // HAM TOOLS girişleri
     if (kbPurpose >= KB_LOG_CALL && kbPurpose <= KB_LOG_NOTE) { logKeyboardDone(ok); return; }    // LOGBOOK girişleri
     if (kbPurpose == KB_PREFIX || kbPurpose == KB_MORSE_TEXT) { tools2KeyboardDone(ok); return; }  // PREFIX LOOKUP, MORSE TRAINER
-    if (kbPurpose == KB_METAR) { metarKeyboardDone(ok); return; }                                 // AIRPORT WEATHER
+    if (kbPurpose == KB_METAR) { metarKeyboardDone(ok); return; }
+    if (kbPurpose == KB_DXC_HOST) { dxcKeyboardDone(ok); return; }                               // DX CLUSTER                                 // AIRPORT WEATHER
     if (kbPurpose == KB_WIFI_SSID) {                    // gizli ağın adı: sonra şifresi sorulur
       if (ok && kbText[0]) {
         snprintf(selSsid, sizeof(selSsid), "%.32s", kbText);
@@ -16940,6 +18200,15 @@ static void handleTap(int x, int y) {
       metarListTap(x, y);
       break;
 
+    case SCR_HAM_LOS:
+      losTap(x, y);
+      break;
+
+    case SCR_DXC:
+    case SCR_DXC_SPOT:
+      dxcTap(x, y);
+      break;
+
     case SCR_COMMON:
       if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) {
         showScreen(SCR_HOME);
@@ -17027,6 +18296,10 @@ static void handleTap(int x, int y) {
 
     case SCR_GPS:
       gpsTap(x, y);
+      break;
+
+    case SCR_GPS_SKY:
+      gpsSkyTap(x, y);
       break;
 
     case SCR_STATION:
@@ -17477,6 +18750,8 @@ void loop() {
   openService();
   metarService();
   aptService();
+  losService();
+  dxcService(now);
   dtmfService(now);
   bgMemService(now);
   tlsService(now);

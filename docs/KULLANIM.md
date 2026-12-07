@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v5.13.3.2 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v5.16 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -398,7 +398,7 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. Sekiz kutu: dört sayfa, araçlar menüsü (TOOLS), görüşme defteri (LOGBOOK), POTA spotları ve acil durum frekansları (EMERGENCY); bir kutu boştur. İstasyon saatinin HOME ekranında kendi kutusu vardır.
+HOME > HAM RADIO. Dokuz kutu: dört sayfa, araçlar menüsü (TOOLS), görüşme defteri (LOGBOOK), POTA spotları, acil durum frekansları (EMERGENCY) ve DX CLUSTER. İstasyon saatinin HOME ekranında kendi kutusu vardır.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menüsü"><br>HAM RADIO</td>
@@ -421,15 +421,24 @@ UTC ve yerel saat, çağrı işareti, Maidenhead locator, gün doğumu ve batım
 
 ### BAND PLAN
 
-Türkiye VHF (144–146 MHz) ve UHF (430–440 MHz) bant planı. Kaynak: TA3UFS Fırat Soygül'ün [Türkiye Amatör Radyo Bandı Planı](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) (v2024.02.28). Bağlayıcı olan yürürlükteki mevzuattır.
+15 bandın planı:
 
-- Üstteki düğmeler bandı seçer.
+- **2200 m – 10 m ve 6 m:** IARU Bölge 1 planı. Kaynaklar: IARU R1 HF Band Plan (2020) ve IARU R1 VHF Handbook v10.03 (50 MHz). Bunlar tavsiyedir; ne kullanabileceğinizi BTK tahsisleri ve lisans sınıfınız belirler.
+- **2 m ve 70 cm:** Türkiye VHF (144–146 MHz) ve UHF (430–440 MHz) planı, kanallarıyla. Kaynak: TA3UFS Fırat Soygül'ün [Türkiye Amatör Radyo Bandı Planı](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) (v2024.02.28). Bağlayıcı olan yürürlükteki mevzuattır.
+
+Kullanım:
+
+- Üstteki < > bir önceki ya da sonraki banda geçer. Ortadaki bant adına dokununca 15 bandın düğmeleri açılır; birine dokunarak doğrudan o banda gidilir.
+- HF bölümlerinde CW, dar dijital modlar, SSB, işaret vericiler ayrı renklerle gösterilir. Ayrıntıda o aralıktaki bilinen frekanslar listelenir: QRP merkezleri, FT8, dijital ses, SSTV, acil durum merkezleri (örneğin 3.760 ve 7.110 MHz Bölge 1, 14.300 MHz küresel).
 - Renkli çubuğa ya da listedeki bir satıra dokununca o bölümün ayrıntısı açılır: kullanım, modlar, en çok bant genişliği, güç sınırları.
-- Röle bölümlerinde kanallar dinleme ve gönderme frekansıyla, simplex bölümlerinde kanallar ve çağrı frekansları listelenir.
+- 2 m ve 70 cm'de röle bölümlerinde kanallar dinleme ve gönderme frekansıyla, simplex bölümlerinde kanallar ve çağrı frekansları listelenir.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-band-plan.png" width="240" alt="Bant planı"><br>BAND PLAN</td>
 <td align="center"><img src="img/manual/ham-band-segment.png" width="240" alt="Bölüm ayrıntısı"><br>Röle çıkış kanalları</td>
+</tr><tr>
+<td align="center"><img src="img/manual/ham-band-pick.png" width="240" alt="Bant seçici"><br>Bant seçici</td>
+<td align="center"><img src="img/manual/ham-band-80m.png" width="240" alt="80 m"><br>80 m (IARU Bölge 1)</td>
 </tr></table>
 
 ### REPEATERS
@@ -452,6 +461,7 @@ Türkiye röle listesi, konumunuza en yakından başlayarak. Liste bu depodaki [
 
 - **Satıra dokunmak:** ayrıntı. Dinleme ve gönderme frekansı (el telsizine göre), kayma, ton ve ton yönü, mod, DMR renk kodu / zaman dilimi / numarası, durum, işleten, uzaklık ve yön.
 - **ON MAP** (ayrıntı sayfasında): APRS haritasını o röleyi ortalayarak açar.
+- **PATH** (ayrıntı sayfasında): bulunduğunuz yerle röle arasındaki arazi profili ve görüş hattı. Aşağıya bakın.
 - **`~` işaretli uzaklık:** listede o rölenin konumu yoktur; uzaklık il merkezine göredir.
 - **ADD:** ad, dinleme frekansı ve ton sorulur. Gönderme frekansı standart kaymadan hesaplanır (VHF −0,6 MHz, UHF −7,6 MHz). Eklediğiniz röle mavi görünür, liste güncellense de kalır; ayrıntı sayfasındaki DELETE ile silinir.
 
@@ -463,6 +473,19 @@ Türkiye röle listesi, konumunuza en yakından başlayarak. Liste bu depodaki [
 </tr></table>
 
 Röle bilgisi gönüllülerin tuttuğu listelerden derlenmiştir ve sahada doğrulanmamıştır; kullanmadan önce havada deneyin.
+
+**PATH (görüş hattı):** konum ayarınızdaki yerle röle arasındaki 100 noktanın yüksekliği indirilir ve profil çizilir.
+
+- Sarı çizgi iki anten arasındaki görüş hattıdır. Mavi kesikli çizgi 1. Fresnel bölgesinin %60'ının alt sınırıdır. Dünyanın eğriliği standart kırılmayla (k = 4/3) eklenir.
+- Sonuç üç türlüdür: **CLEAR LINE OF SIGHT** (açık), **LINE OF SIGHT, FRESNEL ZONE CUT** (görüş var ama sinyal zayıflayabilir), **BLOCKED BY TERRAIN** (arazi engelliyor; kırmızı çizgi en kötü noktayı gösterir).
+- **MY ANT** ve **RPT ANT** anten yüksekliğini (yerden) değiştirir: sizinki 1,5 / 2 / 5 / 10 / 20 m, rölenin 5 / 10 / 15 / 30 / 50 m. Rölenin direk yüksekliği listede olmadığı için seçtiğiniz değer varsayılır. Seçimler saklanır.
+- Arazi verisi: Copernicus DEM GLO-90 (90 m), [Open-Meteo](https://open-meteo.com) yükseklik servisi üzerinden (CC BY 4.0). Ağaçlar ve binalar modelde yoktur; sonuç kaba bir yol göstericidir. Konumu "town centre" olarak işaretli rölelerde daha da kabadır.
+- Profil bir kez indirilir; aynı röleye aynı konumdan yeniden bakınca yeniden indirilmez.
+
+<table><tr>
+<td align="center"><img src="img/manual/rpt-path.png" width="240" alt="Görüş hattı açık"><br>Açık görüş hattı</td>
+<td align="center"><img src="img/manual/rpt-path-blocked.png" width="240" alt="Arazi engelli"><br>Arazi engelli (simülasyon)</td>
+</tr></table>
 
 ### PROPAGATION
 
@@ -529,7 +552,7 @@ Görüşmeleriniz (QSO) için küçük bir defter: en çok 500 kayıt, cihazda s
 - Liste en yeni görüşmeyle başlar; **<** ve **>** sayfa çevirir, satıra dokunmak görüşmeyi açar.
 - **DELETE** 4 saniye içinde ikinci bir dokunuş ister.
 - Görüşmenin saati düzenlenemez. Cihaz henüz saati almadıysa (açıldığından beri internet yoksa) kayıt saatsiz saklanır.
-- **Defteri dışarı almak:** HOME > SETTINGS > WIFI > WEB, ardından tarayıcıda **DOWNLOAD ADIF**. Dosya, ADIF kabul eden log programlarına ve servislerine aktarılabilir. İçinde çağrı işareti, tarih, saat, bant, frekans, mod, raporlar, yorum olarak not, kendi çağrı işaretiniz ve lokatörünüz bulunur.
+- **Defteri dışarı almak:** HOME > SETTINGS > WIFI > WEB, ardından tarayıcıda **DOWNLOAD ADIF**. Dosya, ADIF kabul eden log programlarına ve servislerine aktarılabilir. İçinde çağrı işareti, tarih, saat, bant, frekans, mod, raporlar, yorum olarak not, kendi çağrı işaretiniz ve görüşme anındaki konumunuz bulunur (MY_GRIDSQUARE, MY_LAT, MY_LON). Konum GPS'te konum varsa ondan, yoksa konum ayarından alınır; görüşme sayfasında altta "from KN70vp (GPS)" gibi yazar. 5.16'dan önceki kayıtlarda konum saklanmadığı için yalnızca bugünkü lokatör yazılır.
 - Defter dolunca (500) yeni kayıt alınmaz; ADIF dosyasını indirip web sayfasındaki CLEAR LOGBOOK ile boşaltın.
 - ADIF dosyası cihaza geri yüklenemez; defter ayar yedeğine de girmez.
 
@@ -546,6 +569,23 @@ HOME > HAM RADIO > EMERGENCY. Başvuru için afet ve acil sağlık telsiz frekan
 - **Acil sağlık sistemi VHF:** 168,000 ile 168,850 MHz arasında beş kanal ve tonları.
 - Kaynak: T.C. Sağlık Bakanlığı (bakanlık sunumundaki tablo). Gönderme ve alma kurum telsizinin gözünden yazılmıştır; TON sütunu kaynaktaki gibidir.
 - Bunlar amatör frekansları değildir. Dinlemek için kullanın; bu frekanslarda yayın yapmak kurumun iznini gerektirir. Güvenmeden önce kaynaktaki değişiklikleri kontrol edin.
+
+### DX CLUSTER
+
+HOME > HAM RADIO > DX CLUSTER. Bir DX kümesinden canlı spotlar: kim, hangi frekansta, kimden duyulmuş. En yeni üstte.
+
+- Bağlanmak için SETTINGS'te çağrı işaretinizin girili olması gerekir; kümeye o çağrı işaretiyle girilir. Sayfa yalnızca okur, spot göndermez.
+- Varsayılan küme `dxmaps.com:7300`. Kayıtsız kullanıcılar okuyabilir. **HOST** ile başka bir küme yazılabilir (`host:port`); boş bırakılırsa varsayılana döner.
+- **RBN ON / OFF:** Reverse Beacon Network skimmer spotları (CW, RTTY, FT8 kod çözücülerin otomatik duydukları). Küme bunları `set/skimmer` komutuyla yollar; RBN sunucusuna doğrudan bağlanılmaz. RBN satırları daha soluk ve "RBN" işaretlidir. Aynı istasyon 1 kHz içinde yeniden duyulursa yeni satır açılmaz, eskisi güncellenir.
+- **BANDS:** bant süzgeci (2200 m … 6 m, 2 m, 70 cm). **MODES:** CW / PHONE / DIGI. Mod önce yorumdaki sözcükten (FT8, CW, SSB…), yoksa bant planındaki bölümden anlaşılır.
+- Satırın solundaki renk, frekansın bant planındaki bölümüdür (BAND PLAN ile aynı renkler). Frekanslar kHz, saatler UTC.
+- **Satıra dokunmak:** ayrıntı. Ülke (önek tablosundan), frekans, bant ve mod, bant planı bölümü, yorum, spotu gönderen ve ülkesi, kaç kez duyulduğu. **LOG QSO** çağrıyı, frekansı ve modu deftere yazar.
+- Bağlantı yalnızca bu sayfalar açıkken durur. Kopar ya da kurulamazsa 30 saniye sonra yeniden denenir.
+
+<table><tr>
+<td align="center"><img src="img/manual/dxc-list.png" width="240" alt="DX CLUSTER"><br>Spot listesi</td>
+<td align="center"><img src="img/manual/dxc-spot.png" width="240" alt="Spot ayrıntısı"><br>Ayrıntı</td>
+</tr></table>
 
 ## 9b. POTA
 
@@ -584,10 +624,19 @@ HOME > GPS. Karta doğrudan bir GPS modülü bağlanabilir ve konumu cihazın ko
 - IO19 kartın boşta kalan tek ucudur: ikinci USB girişinin (**USB** yazan) veri hattıdır. Kartı **UART** yazan girişten besleyin ve programlayın; alıcı açıkken USB girişine bir şey takmayın.
 - **RECEIVER** IO19'daki seri girişi açar ya da kapatır (başlangıçta kapalıdır; ayar saklanır).
 - **Hız:** kendiliğinden bulunur. Cihaz son çalışan hızla başlar; veri okunamıyorsa sırayla 9600, 38400, 115200, 4800, 19200 ve 57600 baud dener (FINDING THE SPEED). RECEIVER satırında kullanılan hız yazar.
-- **Modülü denetlemek:** GPS sayfası açıkken gelen her cümle seri monitöre (115200) `NMEA` ile başlayan satır olarak yazılır; okunamayanlar `NMEA ??` ile başlar.
+- **Modülü denetlemek:** seri monitöre (115200) yalnızca olaylar yazılır: alıcının açılması, hızın bulunması, saatin ve konumun kurulması. Kablo sorunu ararken koddaki `GPS_SERIAL_LOG` değerini `true` yapın: GPS sayfası açıkken gelen her cümle `NMEA` ile, okunamayanlar `NMEA ??` ile, hız ararken gelen ham baytlar da onaltılık olarak yazılır.
 - **STATUS:** NO DATA (veri gelmiyor: bağlantıyı kontrol edin, modülün TX ucu IO19'a gider), uydu sayısıyla SEARCHING ya da FIX. Açık havada ilk konum birkaç dakika sürebilir; kapalı yerde hiç konum alınamayabilir.
 - Konum alınınca sayfada konum, lokatör, yükseklik, hız, yön ve GPS saati görünür.
-- **USE AS MY LOCATION** o anki konumu cihazın konumu olarak kaydeder ("GPS" adıyla); radar, uzaklıklar, uydu geçişleri ve lokatör bunu kullanır. Tek seferlik bir kopyadır: konum sonradan GPS'i izlemez.
+- **MY LOCATION FROM GPS** (OFF / AUTO):
+  - **AUTO**'ya geçince o anki konum hemen cihazın konumu olur ("GPS" adıyla) ve saklanır. Radar, uzaklıklar, uydu geçişleri, röle görüş hattı ve lokatör bunu kullanır.
+  - AUTO açıkken GPS konumu ayardaki yerden 500 m'den çok uzaklaşırsa konum ayarı kendiliğinden yenilenir (en çok 30 saniyede bir). Bu yenilemeler flaşa yazılmaz, çünkü yazım ekranı titretir; açılışta GPS konumu yeniden bulur.
+  - **OFF**'ta konum elle girildiği gibi kalır. Tek seferlik kopya için AUTO'ya alıp yeniden OFF yapın.
+- **Saat:** WiFi yokken ya da internet saati alınamadığında cihaz saati GPS'ten kurulur: saat hiç kurulmamışsa ya da 2 saniyeden çok kaymışsa (en çok dakikada bir). UTC TIME satırının sonunda saati kimin kurduğu yazar: GPS ya da NTP (internet). İstasyon saati, defter ve uydu geçişleri bu saati kullanır.
+- **SKY:** gökyüzü haritası. Dış çember ufuk, içtekiler 30° ve 60° yükseklik, kuzey yukarıda. Yeşil uydular konumda kullanılanlar, sarılar duyulanlar, halkalar görünen ama duyulmayanlar. Sağda sinyal gücü (SNR, dB-Hz; 35 ve üstü iyi). Antenin yerini seçerken işe yarar. NEO-6M yalnızca GPS uydularını verir; GLONASS ya da Galileo veren modüllerde onlar da R, E harfleriyle görünür.
+
+<table><tr>
+<td align="center"><img src="img/manual/gps-sky.png" width="240" alt="GPS SKY"><br>SKY (simülasyon verisi)</td>
+</tr></table>
 
 ## 10. BOOT tuşu
 

@@ -108,10 +108,11 @@ Apart from the APRS map, these images come from the host simulation: the same dr
 **HAM RADIO**
 - Station clock: UTC and local time, locator, sunrise and sunset, day/night world map.
 - NCDXF/IARU beacons: which one is on the air on which band right now, with distance and bearing.
-- Turkey VHF and UHF band plan: segments, repeater and simplex channels, calling frequencies.
-- Repeaters in Turkey: nearest-first list, band and mode filters, province map, frequency / shift / tone details. The list is downloaded from `Code/repeaters.csv` in this repository; you can also add your own repeaters on the device.
+- Band plan: the IARU Region 1 plan for 2200 m – 10 m and 6 m (QRP, FT8, emergency centres); the Turkish VHF and UHF plan with segments, repeater and simplex channels and calling frequencies.
+- Repeaters in Turkey: nearest-first list, band and mode filters, province map, frequency / shift / tone details, line of sight to a repeater (terrain profile, Fresnel zone). The list is downloaded from `Code/repeaters.csv` in this repository; you can also add your own repeaters on the device.
 - Propagation indicators: solar flux, Kp, solar wind (NOAA SWPC); VHF/UHF openings with an alert (APRS-Agent by TA3HX).
 - Tools: distance and bearing to a locator, antenna and RF calculator, phonetic alphabet, Q codes, RST, prefix-to-country lookup; Morse trainer, encoder (speaker) and decoder (on-board microphone); DTMF keypad and decoder.
+- DX CLUSTER: live spots from a telnet DX cluster, optional RBN skimmer spots; band and mode filters, country, band plan segment, one tap to log the contact.
 - POTA spots: who is on the air from a park right now; filter, distance, and one tap to log the contact.
 - Logbook: up to 500 contacts (QSOs); downloaded as an ADIF file from the web panel.
 - Emergency frequencies (EMERGENCY): disaster and health radio frequencies from the Turkish Ministry of Health table (a listening reference).
@@ -210,6 +211,9 @@ This project uses data from the services below. Each has its own terms; followin
 | BrandMeister | DMR activity and voice (Open Terminal) | Undocumented interface; this mode stops working if it changes |
 | [CelesTrak](https://celestrak.org) | Satellite orbit data | The same data must not be requested often; the device asks every 12 hours and waits 6 hours after an error |
 | [TA3UFS band plan](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) | Turkey VHF/UHF band plan | v2024.02.28, GPLv3; only the frequency information is typed into the code. The regulations in force are what counts |
+| [IARU Region 1](https://www.iaru-r1.org) | HF (2020) and 50 MHz (VHF Handbook v10.03) band plans | Only the frequency information is typed into the code. Recommendations; BTK allocations are binding |
+| [Open-Meteo](https://open-meteo.com) | Terrain elevation for the repeater line of sight (Copernicus DEM GLO-90) | Free for non-commercial use, CC BY 4.0; one request per profile |
+| [DXMAPS DX cluster](https://dxmaps.com/dxcluster.html) | DX CLUSTER spots and RBN skimmer spots | Telnet, read-only without registration; the device sends no spots. Another cluster can be chosen |
 | [Natural Earth](https://www.naturalearthdata.com) | Land outlines of the world map, province borders of Turkey | Public domain |
 | [NOAA SWPC](https://www.swpc.noaa.gov) | Solar flux, Kp, solar wind | Public data; the file format changed in March 2026, the device reads both |
 | Repeater list (`Code/repeaters.csv`) | Repeaters in Turkey | Compiled from the Telsizcilik.com, TA73, Amatör Telsizcilik, AKRAD and TRAC pages; volunteer-maintained information, not verified on the air |
@@ -250,7 +254,7 @@ Software comes first; extra hardware is left for last. The order may change; thi
 - Faster satellite pass calculation.
 
 **Extra hardware**
-- **GPS (NEO-6M / NEO-7M / NEO-M8N):** basic support arrived in 5.7 (position, locator, speed, time; USE AS MY LOCATION). Still to come: following the position automatically, mobile APRS and MESH position, time from GPS, compass.
+- **GPS (NEO-6M / NEO-7M / NEO-M8N):** position, locator, speed, time, following the position automatically, clock from GPS, sky map (5.7, 5.16). Still to come: mobile APRS and MESH position, nearest repeater alert, track log.
 - **433 MHz LoRa (Ra-01):** LoRa-APRS (433.775 MHz) and Meshtastic 433 MHz without internet.
 - **Heltec V3 (868 MHz):** bridge to the Meshtastic 868 MHz network; a setup where 433 and 868 work together.
 - **Sensors (BMP280, DHT22):** temperature, pressure and humidity; sent as APRS weather.

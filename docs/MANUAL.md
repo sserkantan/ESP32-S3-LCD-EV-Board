@@ -1,6 +1,6 @@
 # User manual
 
-For EVBoard AirRadar v5.13.3. Button and row names are written as they appear on the screen.
+For EVBoard AirRadar v5.16. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -399,7 +399,7 @@ Shows the traffic that Meshtastic nodes forward to an MQTT server and sends mess
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. Eight tiles: four pages, a tools menu, the logbook, POTA spots and emergency frequencies; one tile is empty. The station clock has its own tile on the HOME screen.
+HOME > HAM RADIO. Nine tiles: four pages, a tools menu, the logbook, POTA spots, emergency frequencies and DX CLUSTER. The station clock has its own tile on the HOME screen.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menu"><br>HAM RADIO</td>
@@ -422,15 +422,24 @@ The 18 NCDXF/IARU beacons, each with its distance and bearing from you. Every be
 
 ### BAND PLAN
 
-The Turkish VHF (144–146 MHz) and UHF (430–440 MHz) band plan. Source: [Türkiye Amatör Radyo Bandı Planı](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) by TA3UFS Fırat Soygül (v2024.02.28). The regulations in force are what is binding.
+Plans for 15 bands:
 
-- The buttons at the top select the band.
+- **2200 m – 10 m and 6 m:** the IARU Region 1 plan. Sources: IARU R1 HF Band Plan (2020) and IARU R1 VHF Handbook v10.03 (50 MHz). These are recommendations; BTK allocations and your licence class decide what you may use.
+- **2 m and 70 cm:** the Turkish VHF (144–146 MHz) and UHF (430–440 MHz) plan, with channels. Source: [Türkiye Amatör Radyo Bandı Planı](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) by TA3UFS Fırat Soygül (v2024.02.28). The regulations in force are what is binding.
+
+Use:
+
+- < > at the top go to the previous or next band. Tapping the band name in the middle opens buttons for all 15 bands; tap one to go straight to it.
+- HF segments show CW, narrow digital modes, SSB and beacons in different colours. The details list the known frequencies in that range: QRP centres, FT8, digital voice, SSTV, emergency centres (for example 3.760 and 7.110 MHz Region 1, 14.300 MHz global).
 - Tapping the coloured bar or a row in the list opens that segment's details: usage, modes, maximum bandwidth, power limits.
-- Repeater segments list channels with listen and send frequencies; simplex segments list channels and calling frequencies.
+- On 2 m and 70 cm, repeater segments list channels with listen and send frequencies; simplex segments list channels and calling frequencies.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-band-plan.png" width="240" alt="Band plan"><br>BAND PLAN</td>
 <td align="center"><img src="img/manual/ham-band-segment.png" width="240" alt="Segment details"><br>Repeater output channels</td>
+</tr><tr>
+<td align="center"><img src="img/manual/ham-band-pick.png" width="240" alt="Band picker"><br>Band picker</td>
+<td align="center"><img src="img/manual/ham-band-80m.png" width="240" alt="80 m"><br>80 m (IARU Region 1)</td>
 </tr></table>
 
 ### REPEATERS
@@ -453,6 +462,7 @@ The list of repeaters in Turkey, nearest to your location first. The list is dow
 
 - **Tapping a row** opens the details: listen and send frequencies (as set on a handheld), shift, tone and tone direction, mode, DMR colour code / time slot / ID, status, operator, distance and bearing.
 - **ON MAP** (on the detail page) opens the APRS map centred on that repeater.
+- **PATH** (on the detail page): the terrain profile and line of sight between you and the repeater. See below.
 - **A distance marked `~`:** the list has no position for that repeater; the distance is to the provincial centre.
 - **ADD:** asks for a name, the listen frequency and the tone. The send frequency is calculated from the standard shift (VHF −0.6 MHz, UHF −7.6 MHz). A repeater you add is shown in blue and stays when the list is updated; DELETE on its detail page removes it.
 
@@ -464,6 +474,19 @@ The list of repeaters in Turkey, nearest to your location first. The list is dow
 </tr></table>
 
 The repeater data is compiled from volunteer-maintained lists and has not been verified in the field; try it on the air before relying on it.
+
+**PATH (line of sight):** the elevation of 100 points between the place in your location setting and the repeater is downloaded and drawn as a profile.
+
+- The yellow line is the line of sight between the two antennas. The blue dashes are the lower edge of 60% of the first Fresnel zone. Earth curvature is added with standard refraction (k = 4/3).
+- There are three results: **CLEAR LINE OF SIGHT**, **LINE OF SIGHT, FRESNEL ZONE CUT** (in sight, but the signal may be weaker) and **BLOCKED BY TERRAIN** (a red line marks the worst point).
+- **MY ANT** and **RPT ANT** change the antenna heights above ground: yours 1.5 / 2 / 5 / 10 / 20 m, the repeater's 5 / 10 / 15 / 30 / 50 m. The list has no mast heights, so the repeater value is an assumption. The choices are stored.
+- Terrain data: Copernicus DEM GLO-90 (90 m) through the [Open-Meteo](https://open-meteo.com) elevation service (CC BY 4.0). Trees and buildings are not in the model; treat the result as a rough guide, even more so for repeaters whose position may be a town centre.
+- The profile is downloaded once; looking at the same repeater from the same place again does not download it again.
+
+<table><tr>
+<td align="center"><img src="img/manual/rpt-path.png" width="240" alt="Clear line of sight"><br>Clear line of sight</td>
+<td align="center"><img src="img/manual/rpt-path-blocked.png" width="240" alt="Blocked by terrain"><br>Blocked by terrain (simulation)</td>
+</tr></table>
 
 ### PROPAGATION
 
@@ -530,7 +553,7 @@ A small logbook for your contacts (QSOs): up to 500, stored on the device.
 - The list shows the newest contact first; **<** and **>** turn the pages, tapping a row opens the contact.
 - **DELETE** asks for a second tap within 4 seconds.
 - The time of a contact cannot be edited. If the device had no clock yet (no internet since power-on) the contact is stored without a time.
-- **Getting the log out:** HOME > SETTINGS > WIFI > WEB, then **DOWNLOAD ADIF** in the browser. The file can be imported into logging programs and services that accept ADIF. It contains callsign, date, time, band, frequency, mode, reports, the note as comment, your callsign and your locator.
+- **Getting the log out:** HOME > SETTINGS > WIFI > WEB, then **DOWNLOAD ADIF** in the browser. The file can be imported into logging programs and services that accept ADIF. It contains callsign, date, time, band, frequency, mode, reports, the note as comment, your callsign and your position at the time of the contact (MY_GRIDSQUARE, MY_LAT, MY_LON). The position comes from the GPS when it has a fix, otherwise from the location setting; the contact page shows it at the bottom, e.g. "from KN70vp (GPS)". Contacts logged before 5.16 did not store a position, so only today's locator is written for them.
 - When the logbook is full (500) new contacts are refused; download the ADIF file and use CLEAR LOGBOOK on the web page.
 - ADIF files cannot be imported into the device, and the logbook is not part of the settings backup.
 
@@ -547,6 +570,23 @@ HOME > HAM RADIO > EMERGENCY. Disaster and emergency health radio frequencies fo
 - **Emergency health system, VHF:** five channels between 168.000 and 168.850 MHz with their tones.
 - Source: Republic of Turkey Ministry of Health (table from a ministry presentation). TX and RX are as seen by the agency radio; the TONE column is as written in the source.
 - These are not amateur frequencies. Use them for listening; transmitting on them needs the agency's authorisation. Check the source for changes before relying on them.
+
+### DX CLUSTER
+
+HOME > HAM RADIO > DX CLUSTER. Live spots from a DX cluster: who, on which frequency, heard by whom. Newest on top.
+
+- Your callsign must be set in SETTINGS; the cluster login uses it. The page only reads; it never sends spots.
+- The default cluster is `dxmaps.com:7300`, readable without registration. **HOST** sets another cluster (`host:port`); empty returns to the default.
+- **RBN ON / OFF:** Reverse Beacon Network skimmer spots (heard automatically by CW, RTTY and FT8 decoders). The cluster sends them after `set/skimmer`; the device does not connect to the RBN servers directly. RBN rows are dimmer and marked "RBN". A station heard again within 1 kHz updates its row instead of adding a new one.
+- **BANDS:** band filter (2200 m … 6 m, 2 m, 70 cm). **MODES:** CW / PHONE / DIGI. The mode comes from a word in the comment (FT8, CW, SSB…), otherwise from the band plan segment.
+- The colour at the left of a row is the frequency's band plan segment (same colours as BAND PLAN). Frequencies in kHz, times in UTC.
+- **Tapping a row:** details. Country (from the prefix table), frequency, band and mode, band plan segment, comment, the spotter and their country, how many times it was heard. **LOG QSO** writes the call, frequency and mode to the logbook.
+- The connection is open only while these pages are shown. If it drops or fails, it is retried after 30 seconds.
+
+<table><tr>
+<td align="center"><img src="img/manual/dxc-list.png" width="240" alt="DX CLUSTER"><br>Spot list</td>
+<td align="center"><img src="img/manual/dxc-spot.png" width="240" alt="Spot details"><br>Details</td>
+</tr></table>
 
 ## 9b. POTA
 
@@ -585,10 +625,19 @@ HOME > GPS. A GPS module can be connected directly to the board and its position
 - IO19 is the only free pin of the board: it is the data line of the second USB socket (marked **USB**). Power and program the board through the socket marked **UART** and leave the USB socket empty while the receiver is on.
 - **RECEIVER** turns the serial input on IO19 on or off (off by default; the setting is stored).
 - **Speed:** found automatically. The device starts with the speed that worked last time and, if the data cannot be read, tries 9600, 38400, 115200, 4800, 19200 and 57600 baud in turn (FINDING THE SPEED). The RECEIVER row shows the speed in use.
-- **Checking the module:** while the GPS page is open every sentence that arrives is printed on the serial monitor (115200), starting with `NMEA`; unreadable ones start with `NMEA ??`.
+- **Checking the module:** only events are written to the serial monitor (115200): the receiver opening, the speed being found, the clock and the location being set. When looking for a wiring fault, set `GPS_SERIAL_LOG` to `true` in the code: with the GPS page open every sentence is then printed starting with `NMEA` (unreadable ones with `NMEA ??`), and the raw bytes seen while searching for the speed are printed in hex.
 - **STATUS:** NO DATA (nothing arrives: check the wiring, TX of the module goes to IO19), SEARCHING with the number of satellites, or FIX. A cold start outdoors can take a few minutes; indoors there may be no fix at all.
 - With a fix the page shows position, locator, altitude, speed, course and the GPS time.
-- **USE AS MY LOCATION** copies the current fix into the device location (named "GPS"); radar, distances, satellite passes and the locator then use it. It is a single copy: the location does not follow the GPS afterwards.
+- **MY LOCATION FROM GPS** (OFF / AUTO):
+  - Switching to **AUTO** copies the current fix into the device location at once (named "GPS") and stores it. Radar, distances, satellite passes, the repeater line of sight and the locator use it.
+  - While AUTO is on, the location setting follows the GPS when the fix is more than 500 m from it (at most every 30 seconds). These updates are not written to flash, because writing makes the screen flicker; after a restart the GPS finds the position again.
+  - With **OFF** the location stays as entered. For a single copy, switch to AUTO and back to OFF.
+- **Clock:** without WiFi, or when internet time cannot be had, the clock is set from the GPS: when it was never set or is more than 2 seconds off (at most once a minute). The end of the UTC TIME row says who set the clock: GPS or NTP (internet). The station clock, the logbook and satellite passes use it.
+- **SKY:** a sky map. The outer circle is the horizon, the inner ones 30° and 60° elevation, north is up. Green satellites are used for the fix, yellow ones are heard, rings are in view but not heard. On the right the signal strength (SNR, dB-Hz; 35 and above is good). Useful when choosing where to put the antenna. The NEO-6M reports GPS satellites only; modules that report GLONASS or Galileo show them too, marked R and E.
+
+<table><tr>
+<td align="center"><img src="img/manual/gps-sky.png" width="240" alt="GPS SKY"><br>SKY (simulated data)</td>
+</tr></table>
 
 ## 10. BOOT button
 

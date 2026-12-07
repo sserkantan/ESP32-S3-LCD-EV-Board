@@ -2,6 +2,29 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 5.16.1
+- GPS günlüğü seri portta kapatıldı: NMEA cümleleri, ham baytlar ve hız denemeleri yazılmaz. Yalnızca alıcının açılması, hızın bulunması, saatin ve konumun kurulması yazılır. Ayrıntılı günlük için koddaki GPS_SERIAL_LOG true yapılır.
+
+## 5.16
+- GPS: MY LOCATION FROM GPS (OFF / AUTO). AUTO'da konum ayarı GPS'i izler (500 m'den çok uzaklaşınca; flaşa yalnızca açıp kaparken yazılır). USE AS MY LOCATION bunun içine girdi.
+- GPS saati: saat hiç kurulmamışsa ya da 2 saniyeden çok kaymışsa sistem saati geçerli RMC'den kurulur. UTC TIME satırında saati kuranın adı (GPS / NTP).
+- GPS > SKY: gökyüzü haritası (GSV ve GSA): uyduların yeri, kullanılan / duyulan / duyulmayan, SNR çubukları, fix türü ve HDOP. GLONASS, Galileo, BeiDou yan yana tutulur.
+- Defter: her görüşmeye o anki konum (GPS ya da konum ayarı) yazılır; ADIF'te MY_GRIDSQUARE, MY_LAT, MY_LON. Eski defter dosyası kendiliğinden yeni biçime çevrilir.
+
+## 5.15.2
+- GPS: okunan her cümleden sonra hız kilidi bırakılıyor, "9600 baud ile okunuyor" sürekli yeniden yazılıyordu (döngünün zaman damgası cümlenin saatinden eski kalınca işaretsiz çıkarma taşıyordu). Düzeltildi.
+
+## 5.15.1
+- GPS tanı: alıcı hız ararken her denemede gelen ilk 32 bayt seri porta yazılır (onaltılık ve metin), kablo ve hız sorunları görülebilsin.
+
+## 5.15
+- HAM RADIO > DX CLUSTER (boş kutu): telnet DX kümesinden canlı spotlar (varsayılan dxmaps.com:7300, HOST ile değişir), çağrı işaretiyle giriş, yalnızca okuma. RBN skimmer spotları kümeden isteğe bağlı (RBN ON). Bant ve mod süzgeci, satırda bant planı rengi ve ülke; ayrıntıda bant planı bölümü, spotu gönderen, LOG QSO. Bağlantı yalnızca sayfa açıkken.
+- REPEATERS ayrıntısında PATH: röleye görüş hattı. 100 noktalık arazi profili (Open-Meteo, Copernicus DEM GLO-90), dünyanın eğriliği (k = 4/3), %60 Fresnel bölgesi; sonuç CLEAR / FRESNEL ZONE CUT / BLOCKED. Anten yükseklikleri seçilir ve saklanır.
+
+## 5.14
+- BAND PLAN'a IARU Bölge 1 bantları eklendi: 2200 m, 630 m, 160 m, 80 m, 60 m, 40 m, 30 m, 20 m, 17 m, 15 m, 12 m, 10 m (HF planı 2020) ve 6 m (VHF Handbook v10.03). CW, dar dijital, SSB ve işaret verici bölümleri ayrı renkte; ayrıntıda QRP merkezleri, FT8, dijital ses, SSTV ve acil durum merkezleri. Türkiye 2 m / 70 cm planı kanallarıyla aynen duruyor.
+- Bant seçimi: üstte < bant adı >; bant adına dokununca 15 bandın düğmeleri açılır.
+
 ## 5.13.3
 - Düzeltme: ekran dokunuşla uyanır uyanmaz yeniden kapanabiliyordu (uyandırmak için birkaç kez basmak gerekiyordu). Uyku sayacı, döngünün başında alınan zamandan sonra yazılan "son dokunuş" anında taşıyordu.
 

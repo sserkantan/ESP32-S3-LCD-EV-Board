@@ -2,6 +2,15 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
 
+## 5.18
+- HAM TOOLS > SSTV: mikrofondan SSTV alıcı. VIS koduyla Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180. 1700 Hz karıştırma + 750 Hz süzgeç + faz farkı ile frekans; her satırda eşzaman izlenir (eğiklik düzeltme). Resim satır satır çizilir, biten resim /sstv.bmp; web panelinde LAST SSTV PICTURE.
+- GPS saat günlüğü: saat hiç kurulmamışsa "saat kurulmamisti", kaymışsa "duzeltildi (fark N s)".
+
+## 5.17
+- APRS hava grafikleri saklanır: /wx.dat (son 24 saat, 8 istasyon). Zaman Unix dakikası; yalnızca saat kuruluyken nokta eklenir. Dosya ekran uykudayken ya da en geç iki saatte bir yazılır.
+- PROPAGATION > AURORA: NOAA SWPC dakikalık Kp tahmini, aurora ovalinin kenarı (NOAA G ölçeği), jeomanyetik enleminiz, VHF aurora / görülebilir aurora; ALERT (OFF / VHF / SEEN), arka planda 15 dakikada bir.
+- PROPAGATION alt düğmeleri dörde çıktı: UPDATE, OPENINGS, AURORA, BACK.
+
 ## 5.16.1
 - GPS günlüğü seri portta kapatıldı: NMEA cümleleri, ham baytlar ve hız denemeleri yazılmaz. Yalnızca alıcının açılması, hızın bulunması, saatin ve konumun kurulması yazılır. Ayrıntılı günlük için koddaki GPS_SERIAL_LOG true yapılır.
 

@@ -110,8 +110,8 @@ Apart from the APRS map, these images come from the host simulation: the same dr
 - NCDXF/IARU beacons: which one is on the air on which band right now, with distance and bearing.
 - Band plan: the IARU Region 1 plan for 2200 m – 10 m and 6 m (QRP, FT8, emergency centres); the Turkish VHF and UHF plan with segments, repeater and simplex channels and calling frequencies.
 - Repeaters in Turkey: nearest-first list, band and mode filters, province map, frequency / shift / tone details, line of sight to a repeater (terrain profile, Fresnel zone). The list is downloaded from `Code/repeaters.csv` in this repository; you can also add your own repeaters on the device.
-- Propagation indicators: solar flux, Kp, solar wind (NOAA SWPC); VHF/UHF openings with an alert (APRS-Agent by TA3HX).
-- Tools: distance and bearing to a locator, antenna and RF calculator, phonetic alphabet, Q codes, RST, prefix-to-country lookup; Morse trainer, encoder (speaker) and decoder (on-board microphone); DTMF keypad and decoder.
+- Propagation indicators: solar flux, Kp, solar wind (NOAA SWPC); VHF/UHF openings with an alert (APRS-Agent by TA3HX); the auroral oval with a VHF aurora and visible aurora alert (1-minute Kp).
+- Tools: distance and bearing to a locator, antenna and RF calculator, phonetic alphabet, Q codes, RST, prefix-to-country lookup; Morse trainer, encoder (speaker) and decoder (on-board microphone); DTMF keypad and decoder; SSTV receiver (Martin, Scottie, Robot, PD; from the microphone).
 - DX CLUSTER: live spots from a telnet DX cluster, optional RBN skimmer spots; band and mode filters, country, band plan segment, one tap to log the contact.
 - POTA spots: who is on the air from a park right now; filter, distance, and one tap to log the contact.
 - Logbook: up to 500 contacts (QSOs); downloaded as an ADIF file from the web panel.
@@ -235,7 +235,7 @@ This project uses data from the services below. Each has its own terms; followin
 - **Coverage depends on volunteer receivers.** An aircraft or station visible on commercial services may not appear here.
 - **Route information can be wrong.** Records that contradict the aircraft's position and heading are hidden, but a wrong record that looks plausible can still be shown.
 - **DMR audio is decoded in software.** LISTEN plays the AMBE+2 voice from BrandMeister with an open-source decoder on the device (OpenDMR / mbelib-neo); it sounds a little more metallic than a radio. The device only listens.
-- **The APRS station list, weather station graphs and armed satellite alarms are lost at power-off.** APRS messages (the last 35), MESH messages (the last 40) and the logbook are kept.
+- **The APRS station list and armed satellite alarms are lost at power-off.** APRS messages (the last 35), MESH messages (the last 40), the logbook and weather station graphs (the last 24 hours) are kept.
 - **The device does not know whether a satellite is switched on;** it only computes where it is in the sky. Some satellites work on a schedule or only in sunlight.
 - **The satellite list is fixed** (eight satellites); frequencies are written into the code.
 - **Message text** is limited to 64 characters, ASCII only.

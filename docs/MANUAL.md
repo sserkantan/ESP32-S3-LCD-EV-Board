@@ -1,6 +1,6 @@
 # User manual
 
-For EVBoard AirRadar v5.16. Button and row names are written as they appear on the screen.
+For EVBoard AirRadar v5.18. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -121,7 +121,7 @@ For typing long texts from a phone or computer instead of the on-screen keyboard
 3. Make your changes and press **SAVE TO DEVICE**. If one field is invalid nothing is saved and the page says why.
 
 - **Editable:** location, callsign, APRS beacon texts, quick recipients and quick texts, DMR talkgroups, your own repeaters, MESH server / user name / root topic / channel, and the sound settings.
-- **LOGBOOK:** add a contact, see the newest ones, **DOWNLOAD ADIF** (all contacts as `evboard-log.adi`) and **CLEAR LOGBOOK**. These act at once, without SAVE. See the [LOGBOOK section](#logbook).
+- **LOGBOOK:** add a contact, see the newest ones, **DOWNLOAD ADIF** (all contacts as `evboard-log.adi`), **LAST SSTV PICTURE** (the last SSTV picture, BMP) and **CLEAR LOGBOOK**. These act at once, without SAVE. See the [LOGBOOK section](#logbook).
 - **DOWNLOAD BACKUP / RESTORE BACKUP:** downloads the settings as `evboard-backup.json` and restores them from the same file.
 - **Passwords** (WiFi, MQTT, DMR) are never shown in the panel, cannot be changed there and are not in the backup; they are entered only on the device's keyboard.
 - **Security:** the panel runs only while this page is open and stops when you leave it. The PIN changes every time, and five wrong attempts lock the panel (leave the page and open it again). The connection is plain HTTP; use it only on your own trusted network, not on shared ones.
@@ -219,7 +219,7 @@ Shows the APRS stations around you on an OpenStreetMap map. If a callsign is set
 <img src="img/manual/aprs-map.png" width="240" alt="Map view"><br>Map view. Map: © OpenStreetMap contributors.
 
 - **Tapping a station** opens its details (last heard, distance, speed, comment; for weather stations temperature, wind, humidity, pressure).
-- **Weather graph:** a weather station's page has a **GRAPH** button. It shows temperature, pressure and wind (gusts as dots) over the time the device has been listening, up to 24 hours. One point is kept every 10 minutes for up to 8 weather stations, only while APRS is connected (STAY CONNECTED keeps it going in the other modes). The history is lost at power-off. With fewer than two points the page says "Collecting data".
+- **Weather graph:** a weather station's page has a **GRAPH** button. It shows temperature, pressure and wind (gusts as dots) over the time the device has been listening, up to 24 hours. One point is kept every 10 minutes for up to 8 weather stations, only while APRS is connected (STAY CONNECTED keeps it going in the other modes). Since version 5.17 the history is stored on the device and survives power-off; the last 24 hours are kept. Points are added only while the clock is set (internet or GPS time). The file is written while the screen sleeps, or at least every two hours; up to the last two hours before a power cut can be lost. With fewer than two points the page says "Collecting data".
 
 <img src="img/manual/aprs-wx-graph.png" width="240" alt="Weather graph"><br>Weather graph
 - **Map tiles** are downloaded once and stored on the device. When storage fills up, the device makes room by deleting tiles outside your own location and the area you are currently viewing.
@@ -499,6 +499,19 @@ The **OPENINGS** button shows VHF/UHF openings (version 5.10). The source is TA3
 <td align="center"><img src="img/manual/ham-openings.png" width="240" alt="Openings"><br>OPENINGS</td>
 </tr></table>
 
+The **AURORA** button (version 5.17) shows the aurora situation. The data is NOAA SWPC's 1-minute Kp estimate, refreshed every 10 minutes while the page is open.
+
+- **OVAL REACHES:** the equatorward edge of the auroral oval, as a geomagnetic latitude. It follows the NOAA G scale: about 60° at Kp 5, 50° at Kp 7, 40° at Kp 9.
+- In the strip, green is the oval and yellow the VHF aurora zone (up to about 1100 km south of the oval); the white triangle is your geomagnetic latitude. Turkey is at about 35–39° geomagnetic.
+- The result: **NO AURORA AT YOUR LATITUDE**, **VHF AURORA POSSIBLE** (6 m and 2 m, beam north, CW or SSB; signals sound rough and hissy) or **AURORA MAY BE VISIBLE** (look north from a dark place).
+- Below it, the Kp needed for VHF aurora and for a visible aurora where you are. In Turkey VHF aurora needs Kp 7–8 and seeing it needs Kp 9 or more, which happens only in very large storms.
+- **ALERT** (OFF / VHF / SEEN): a sound when the level reaches that point (quiet hours apply, at most every three hours). With the alert on, Kp is read in the background every 15 minutes.
+- A rough guide, not a forecast.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-aurora.png" width="240" alt="Aurora"><br>AURORA</td>
+</tr></table>
+
 ### TOOLS
 
 Offline calculators and reference cards.
@@ -522,6 +535,20 @@ Offline calculators and reference cards.
 <table><tr>
 <td align="center"><img src="img/manual/ham-dtmf.png" width="240" alt="DTMF"><br>DTMF</td>
 <td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Tools"><br>TOOLS</td>
+</tr></table>
+
+**SSTV (version 5.18):** decodes slow-scan TV pictures from the board's microphone. Hold the radio's speaker close to the board's microphone.
+
+- The mode is taken from the VIS code at the start of the picture: Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180. Pictures from the ISS are usually PD 120, PD 180 or Robot 36.
+- The picture is drawn line by line as it arrives. The sync pulse of every line is tracked, so the slant caused by slightly different sound card clocks corrects itself.
+- The gauge in the middle is the current audio frequency (1100–2300 Hz; 1200 sync, 1500 black, 2300 white). A mark resting at 1900 Hz before a picture is the leader tone.
+- A finished picture (or one cut short when the signal stops) is kept on the device as `sstv.bmp` and downloaded with **LAST SSTV PICTURE** in the web panel. A new picture replaces the old one.
+- **GAIN** is the microphone gain (shared with Morse and DTMF), **RESTART** drops a picture in progress and waits for a new one.
+- Modes without a VIS code, or unsupported ones, are not decoded; an unsupported code is shown on screen. With the on-board microphone, room noise shows up as snow in the picture; keep the radio's audio close to the microphone in a quiet place.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-sstv.png" width="240" alt="SSTV"><br>SSTV (simulation: Martin M1)</td>
+<td align="center"><img src="img/manual/ham-sstv-robot.png" width="240" alt="SSTV noisy"><br>Robot 36 with noise (simulation)</td>
 </tr></table>
 
 <table><tr>

@@ -110,8 +110,8 @@ APRS haritası dışındaki görüntüler bilgisayardaki simülasyondan alındı
 - NCDXF/IARU işaret istasyonları: o an hangisinin hangi bantta yayında olduğu, uzaklık ve yön.
 - Bant planı: 2200 m – 10 m ve 6 m için IARU Bölge 1 planı (QRP, FT8, acil durum merkezleri); Türkiye VHF ve UHF planı bölümler, röle ve simplex kanalları, çağrı frekanslarıyla.
 - Türkiye röleleri: konuma en yakından başlayan liste, bant ve mod süzgeçleri, il haritası, frekans / kayma / ton ayrıntısı, röleye görüş hattı (arazi profili, Fresnel bölgesi). Liste bu depodaki `Code/repeaters.csv` dosyasından indirilir; kendi rölenizi cihazda elle de ekleyebilirsiniz.
-- Yayılım göstergeleri: güneş akısı, Kp, güneş rüzgârı (NOAA SWPC); VHF/UHF açılışları ve sesli uyarı (APRS-Agent, TA3HX).
-- Araçlar: lokatora mesafe ve yön, anten ve RF hesaplayıcı, fonetik alfabe, Q kodları, RST, önekten ülke bulma; Mors çalıştırıcı, kodlayıcı (hoparlör) ve çözücü (kart üzerindeki mikrofon); DTMF tuş takımı ve çözücü.
+- Yayılım göstergeleri: güneş akısı, Kp, güneş rüzgârı (NOAA SWPC); VHF/UHF açılışları ve sesli uyarı (APRS-Agent, TA3HX); aurora ovali, VHF aurora ve görülebilir aurora uyarısı (dakikalık Kp).
+- Araçlar: lokatora mesafe ve yön, anten ve RF hesaplayıcı, fonetik alfabe, Q kodları, RST, önekten ülke bulma; Mors çalıştırıcı, kodlayıcı (hoparlör) ve çözücü (kart üzerindeki mikrofon); DTMF tuş takımı ve çözücü; SSTV alıcı (Martin, Scottie, Robot, PD; mikrofondan).
 - DX CLUSTER: telnet DX kümesinden canlı spotlar, isteğe bağlı RBN skimmer spotları; bant ve mod süzgeci, ülke, bant planı bölümü, tek dokunuşla deftere yazma.
 - POTA spotları: şu anda parklardan yayında olanlar; süzgeç, uzaklık ve tek dokunuşla deftere yazma.
 - Görüşme defteri (LOGBOOK): en çok 500 QSO; web panelinden ADIF dosyası olarak indirilir.
@@ -235,7 +235,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 - **Kapsama gönüllü alıcılara bağlıdır.** Ticari servislerde görünen bir uçak ya da istasyon burada görünmeyebilir.
 - **Güzergâh bilgisi yanlış olabilir.** Uçağın konumu ve yönüyle bağdaşmayan kayıtlar gösterilmez, ama akla yatkın görünen yanlış bir kayıt yine çıkabilir.
 - **DMR sesi yazılımla çözülür.** LISTEN, BrandMeister'dan gelen AMBE+2 sesini cihazda açık kaynaklı bir çözücüyle (OpenDMR / mbelib-neo) çalar; ses telsize göre biraz daha metaliktir. Cihaz yalnızca dinler.
-- **APRS istasyon listesi, hava istasyonu grafikleri ve kurulan uydu uyarıları cihaz kapanınca silinir.** APRS mesajları (son 35), MESH mesajları (son 40) ve görüşme defteri saklanır.
+- **APRS istasyon listesi ve kurulan uydu uyarıları cihaz kapanınca silinir.** APRS mesajları (son 35), MESH mesajları (son 40), görüşme defteri ve hava istasyonu grafikleri (son 24 saat) saklanır.
 - **Cihaz bir uydunun o an açık olup olmadığını bilmez;** yalnızca gökyüzündeki yerini hesaplar. Bazı uydular programla ya da yalnızca güneş ışığında çalışır.
 - **Uydu listesi sabittir** (sekiz uydu); frekanslar koda yazılıdır.
 - **Mesaj metni** en çok 64 karakter ve yalnızca ASCII'dir.

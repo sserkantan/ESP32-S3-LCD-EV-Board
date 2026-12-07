@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v5.16 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v5.18 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -121,7 +121,7 @@ Uzun metinleri ekran klavyesi yerine telefondan ya da bilgisayardan girmek ve ay
 3. Değişiklikleri yapıp **SAVE TO DEVICE**'a basın. Hatalı bir alan varsa hiçbir şey kaydedilmez, sayfa nedenini yazar.
 
 - **Düzenlenebilenler:** konum, çağrı işareti, APRS beacon metinleri, hızlı alıcılar ve hızlı metinler, DMR grupları, kendi röleleriniz, MESH sunucu / kullanıcı adı / kök konu / kanal ve ses ayarları.
-- **LOGBOOK:** görüşme ekleme, son görüşmeler, **DOWNLOAD ADIF** (bütün görüşmeler `evboard-log.adi` dosyası olarak) ve **CLEAR LOGBOOK**. Bunlar SAVE gerektirmez, hemen uygulanır. [LOGBOOK bölümüne](#logbook) bakın.
+- **LOGBOOK:** görüşme ekleme, son görüşmeler, **DOWNLOAD ADIF** (bütün görüşmeler `evboard-log.adi` dosyası olarak), **LAST SSTV PICTURE** (son SSTV resmi, BMP) ve **CLEAR LOGBOOK**. Bunlar SAVE gerektirmez, hemen uygulanır. [LOGBOOK bölümüne](#logbook) bakın.
 - **DOWNLOAD BACKUP / RESTORE BACKUP:** ayarları `evboard-backup.json` dosyası olarak indirir ve aynı dosyadan geri yükler.
 - **Şifreler** (WiFi, MQTT, DMR) panelde gösterilmez, oradan değiştirilemez ve yedeğe girmez; bunlar yalnızca cihazın klavyesinden girilir.
 - **Güvenlik:** panel yalnızca bu sayfa açıkken çalışır; sayfadan çıkınca kapanır. Her açılışta PIN değişir, beş yanlış denemede panel kilitlenir (sayfadan çıkıp yeniden girin). Bağlantı şifresiz HTTP'dir; yalnızca güvendiğiniz kendi ağınızda kullanın, ortak ağlarda açmayın.
@@ -218,7 +218,7 @@ OpenStreetMap haritası üzerinde çevrenizdeki APRS istasyonlarını gösterir.
 <img src="img/manual/aprs-map.png" width="240" alt="Harita görünümü"><br>Harita görünümü. Harita: © OpenStreetMap katkıcıları.
 
 - **İstasyona dokunmak:** ayrıntı (son duyulma, uzaklık, hız, yorum; hava istasyonlarında sıcaklık, rüzgâr, nem, basınç).
-- **Hava grafiği:** hava istasyonunun sayfasında **GRAPH** düğmesi vardır. Cihazın dinlediği süre boyunca (en çok 24 saat) sıcaklığı, basıncı ve rüzgârı (hamleler nokta olarak) gösterir. En çok 8 hava istasyonu için 10 dakikada bir nokta saklanır; yalnızca APRS bağlıyken birikir (STAY CONNECTED başka modlarda da sürdürür). Geçmiş, cihaz kapanınca silinir. İkiden az nokta varsa sayfada "Collecting data" yazar.
+- **Hava grafiği:** hava istasyonunun sayfasında **GRAPH** düğmesi vardır. Cihazın dinlediği süre boyunca (en çok 24 saat) sıcaklığı, basıncı ve rüzgârı (hamleler nokta olarak) gösterir. En çok 8 hava istasyonu için 10 dakikada bir nokta saklanır; yalnızca APRS bağlıyken birikir (STAY CONNECTED başka modlarda da sürdürür). Sürüm 5.17'den beri geçmiş cihazda saklanır, kapanınca silinmez; son 24 saat tutulur. Noktalar yalnızca saat kuruluyken eklenir (internet ya da GPS saati). Dosya ekran uykudayken ya da en geç iki saatte bir yazılır; kapanmadan hemen önceki en çok iki saatlik kısım kaybolabilir. İkiden az nokta varsa sayfada "Collecting data" yazar.
 
 <img src="img/manual/aprs-wx-graph.png" width="240" alt="Hava grafiği"><br>Hava grafiği
 - **Harita karoları** bir kez indirilir ve cihazda saklanır. Bellek dolunca cihaz, kendi konumunuzun ve o an baktığınız yerin dışındaki karoları silerek yer açar.
@@ -489,13 +489,26 @@ Röle bilgisi gönüllülerin tuttuğu listelerden derlenmiştir ve sahada doğr
 
 ### PROPAGATION
 
-Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, güneş rüzgârı hızı ve manyetik alan (Bz, Bt). Veri NOAA SWPC'den gelir, sayfa açıkken 30 dakikada bir yenilenir. Alttaki yorum satırları bu göstergelere dayanan genel kurallardır, tahmin değildir.
+Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, güneş rüzgârı hızı ve manyetik alan (Bz, Bt). Veri NOAA SWPC'den gelir, sayfa açıkken 30 dakikada bir yenilenir. Alttaki düğmeler: UPDATE, OPENINGS, AURORA, BACK. Alttaki yorum satırları bu göstergelere dayanan genel kurallardır, tahmin değildir.
 
 **OPENINGS** düğmesi VHF/UHF açılışlarını gösterir (sürüm 5.10). Kaynak, TA3HX'in [APRS-Agent](https://aprsagent.com) servisidir; servis, bir igate'in 144.800'de bir istasyonu kendi geçmişine göre olağandışı uzaktan doğrudan duyduğu yolları (tropo, sporadik-E) yayınlar. Her olayda ne zaman olduğu, servisin otomatik yorumu (ör. tropo/medium), olayın size uzaklığı ve yönü (ör. 637 km SSE), yakınındaki il ve Maidenhead karesi, sonra yollar yazar: gönderen istasyon > onu duyan igate, mesafe ve yanında ikisinin ülkesi (ör. Turkey > Cyprus). Aynı yol tekrar tekrar bildirildiyse bir kez gösterilir. Evinizin karesi okunur; kare sınırına yakınsanız komşu kare de. **ALERT** (OFF / 300 / 1000 / ANY): bu uzaklık içinde yeni bir açılış bildirilince sesli uyarı (sessiz saatlere uyar; aynı yol 7 gün içinde bir daha ötmez). Uyarı açıkken akış 30 dakikada bir okunur, kapalıyken yalnızca sayfa açıkken. Son üç saatte yakın bir açılış varsa HAM RADIO'daki PROPAGATION kutusunda sarı "VHF OPENING NOW" yazar. Akışın kullanımı için TA3HX'ten izin alınmıştır.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Yayılım"><br>PROPAGATION</td>
 <td align="center"><img src="img/manual/ham-openings.png" width="240" alt="Açılışlar"><br>OPENINGS</td>
+</tr></table>
+
+**AURORA** düğmesi (sürüm 5.17) aurora durumunu gösterir. Veri NOAA SWPC'nin dakikalık Kp tahminidir; sayfa açıkken 10 dakikada bir yenilenir.
+
+- **OVAL REACHES:** aurora ovalinin ekvatora en yakın kenarı, jeomanyetik enlem olarak. NOAA G ölçeğinden alınır: Kp 5'te yaklaşık 60°, Kp 7'de 50°, Kp 9'da 40°.
+- Şeritte yeşil oval, sarı VHF aurora bölgesidir (ovalin yaklaşık 1100 km güneyine kadar); beyaz üçgen sizin jeomanyetik enleminiz. Türkiye yaklaşık 35–39° jeomanyetiktedir.
+- Sonuç: **NO AURORA AT YOUR LATITUDE**, **VHF AURORA POSSIBLE** (6 m ve 2 m'de anten kuzeye, CW ya da SSB; sinyaller hışırtılı ve pürüzlü gelir) ya da **AURORA MAY BE VISIBLE** (karanlık bir yerden kuzeye bakın).
+- Altta, bulunduğunuz yerde VHF aurora ve görülebilir aurora için gereken Kp yazar. Türkiye'de VHF aurora için Kp 7–8, görmek için Kp 9 ve üstü gerekir; bu da yalnızca çok büyük fırtınalarda olur.
+- **ALERT** (OFF / VHF / SEEN): düzey bu sınıra ulaşınca sesli uyarı (sessiz saatlere uyar, en çok üç saatte bir). Uyarı açıkken Kp arka planda 15 dakikada bir okunur.
+- Kaba bir yol göstericidir, tahmin değildir.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-aurora.png" width="240" alt="Aurora"><br>AURORA</td>
 </tr></table>
 
 ### TOOLS
@@ -521,6 +534,20 @@ Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, g�
 <table><tr>
 <td align="center"><img src="img/manual/ham-dtmf.png" width="240" alt="DTMF"><br>DTMF</td>
 <td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Araçlar"><br>TOOLS</td>
+</tr></table>
+
+**SSTV (sürüm 5.18):** yavaş taramalı TV resimlerini kartın mikrofonundan çözer. Telsizin hoparlörünü kartın mikrofonuna yakın tutun.
+
+- Mod, resmin başındaki VIS kodundan kendiliğinden anlaşılır: Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180. ISS'ten gelen resimler genellikle PD 120, PD 180 ya da Robot 36'dır.
+- Resim geldikçe satır satır çizilir. Her satırdaki eşzaman darbesi izlendiği için ses kartlarının hız farkından gelen eğiklik kendiliğinden düzelir.
+- Ortadaki gösterge o anki ses frekansıdır (1100–2300 Hz; 1200 eşzaman, 1500 siyah, 2300 beyaz). Resim yokken 1900 Hz'te duran bir çizgi öncü tonudur.
+- Biten (ya da sinyal kesilip yarıda kalan) resim cihazda `sstv.bmp` olarak saklanır; web panelindeki **LAST SSTV PICTURE** ile indirilir. Yeni resim eskisinin yerine geçer.
+- **GAIN** mikrofon kazancı (Mors ve DTMF ile ortak), **RESTART** yarıdaki resmi bırakıp yeni bir resim bekler.
+- VIS kodu olmayan ya da desteklenmeyen modlar çözülmez; desteklenmeyen kod ekranda yazar. Kart üzerindeki mikrofonla odadaki gürültü resme karlanma olarak geçer; telsizin ses çıkışını sessiz bir yerde mikrofona yakın tutmak en iyisidir.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-sstv.png" width="240" alt="SSTV"><br>SSTV (simülasyon: Martin M1)</td>
+<td align="center"><img src="img/manual/ham-sstv-robot.png" width="240" alt="SSTV gürültülü"><br>Robot 36, gürültülü (simülasyon)</td>
 </tr></table>
 
 <table><tr>

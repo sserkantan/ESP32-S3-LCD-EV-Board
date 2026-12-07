@@ -314,6 +314,7 @@ enum { BK_SAT = 0, BK_WEAK, BK_BEACON, BK_ALL, BK_DIGI, BK_RPT_IN, BK_SPACE, BK_
 struct BandSeg  { uint32_t lo, hi; uint8_t kind; const char* name; const char* modes; const char* bw; };   // lo, hi: Hz
 struct BandSpot { uint32_t hz; const char* text; };
 // Bant planı sayfasındaki bir bant. tr: 0 IARU R1 bandı, 1 Türkiye VHF, 2 Türkiye UHF (kanal adları ve kayma bunlarda)
+struct SstvMode { const char* name; uint8_t vis, fam; uint16_t lines, outH; float syncMs, porchMs, sepMs, scanMs, lineMs; };   // SSTV
 struct GpsSat   { uint16_t az; uint8_t prn, el, snr, sys; };   // GSV'den bir uydu (sys: 0 GP, 1 GL, 2 GA, 3 GB/BD, 4 öteki)
 struct DxSpot   { uint32_t hz; char call[13]; char spotter[13]; char comment[34]; char hhmm[5]; uint8_t rbn, seen; };   // DX CLUSTER
 static volatile bool dxcJob = false, losJob = false;    // DX CLUSTER bağlantısı, görüş hattı indirmesi (görevde)
@@ -1491,12 +1492,79 @@ static bool aprsParseLine(const char* line) {
 }
 
 // ---------- APRS: hava istasyonlarının geçmişi (grafik için) ----------
-// En çok 8 hava istasyonu için 10 dakikada bir ölçüm, 24 saat. Yalnızca APRS bağlıyken birikir;
-// cihaz kapanınca silinir. Zaman olarak çalışma süresi (dakika) tutulur: saat gerekmez.
+// En çok 8 hava istasyonu için 10 dakikada bir ölçüm, 24 saat. Yalnızca APRS bağlıyken ve saat kuruluyken birikir.
+// v5.17: zaman Unix dakikasıdır ve geçmiş FFat'ta /wx.dat dosyasında saklanır (kapanınca silinmez). Dosya ekran
+// uykudayken ya da en geç iki saatte bir yazılır (flaş yazımı ekranı titretir); 24 saatten eski noktalar atılır.
 const int WX_STN = 8, WX_PTS = 144, WX_STEP_MIN = 10;
 struct WxPoint { uint32_t min; int16_t t10; uint16_t p10; uint8_t hum, wind, gust, pad; };      // t10: 0,1 C (yoksa -32768); p10: 0,1 hPa (yoksa 0); 255: yok
 struct WxHist  { char name[10]; uint16_t count; uint32_t lastMin; WxPoint pt[WX_PTS]; };
 static WxHist* wxHist = nullptr;                        // PSRAM
+const uint32_t WX_FILE_MAGIC = 0x31485857UL;           // "WXH1"
+struct WxFileHead { uint32_t magic; uint16_t stations, points, histSize, pad; };
+static bool     wxLoaded = false, wxDirty = false;
+static uint32_t wxSavedMs = 0;
+
+static uint32_t wxNowMin() {                            // Unix dakikası; saat kurulmadıysa 0
+  const time_t t = time(nullptr);
+  return t > 1700000000 ? (uint32_t)(t / 60) : 0;
+}
+
+static bool wxAlloc() {
+  if (wxHist != nullptr) return true;
+  wxHist = (WxHist*)ps_malloc(sizeof(WxHist) * WX_STN);
+  if (wxHist == nullptr) return false;
+  memset(wxHist, 0, sizeof(WxHist) * WX_STN);
+  return true;
+}
+
+// 24 saatten eski noktaları atar; boşalan istasyonu siler
+static void wxPrune(uint32_t nowMin) {
+  if (wxHist == nullptr || nowMin == 0) return;
+  for (int h = 0; h < WX_STN; h++) {
+    WxHist& w = wxHist[h];
+    if (!w.name[0]) continue;
+    int k = 0;
+    while (k < w.count && (w.pt[k].min > nowMin + 5 || nowMin - w.pt[k].min > 24UL * 60UL)) k++;
+    if (k > 0) { memmove(&w.pt[0], &w.pt[k], sizeof(WxPoint) * (size_t)(w.count - k)); w.count = (uint16_t)(w.count - k); wxDirty = true; }
+    if (w.count == 0) { memset(&w, 0, sizeof(WxHist)); wxDirty = true; }
+  }
+}
+
+static bool meshFsReady();
+static void wxLoad() {
+  if (wxLoaded) return;
+  wxLoaded = true;
+  if (!wxAlloc() || !meshFsReady()) return;
+  File f = FFat.open("/wx.dat", "r");
+  if (!f) return;
+  WxFileHead h;
+  bool ok = f.read((uint8_t*)&h, sizeof(h)) == sizeof(h) && h.magic == WX_FILE_MAGIC && h.stations == WX_STN && h.points == WX_PTS && h.histSize == sizeof(WxHist) &&
+            f.read((uint8_t*)wxHist, sizeof(WxHist) * WX_STN) == sizeof(WxHist) * WX_STN;
+  f.close();
+  if (!ok) { memset(wxHist, 0, sizeof(WxHist) * WX_STN); return; }
+  int n = 0;
+  for (int i = 0; i < WX_STN; i++) {
+    WxHist& w = wxHist[i];
+    w.name[sizeof(w.name) - 1] = 0;
+    if (w.count > WX_PTS) w.count = WX_PTS;
+    if (w.name[0]) n++;
+  }
+  wxPrune(wxNowMin());
+  Serial.printf("Hava gecmisi: %d istasyon yuklendi\n", n);
+}
+
+static void wxSave() {
+  wxDirty = false;
+  wxSavedMs = millis();
+  if (wxHist == nullptr || !meshFsReady()) return;
+  File f = FFat.open("/wx.dat", "w");
+  if (!f) return;
+  WxFileHead h = {WX_FILE_MAGIC, (uint16_t)WX_STN, (uint16_t)WX_PTS, (uint16_t)sizeof(WxHist), 0};
+  const bool ok = f.write((const uint8_t*)&h, sizeof(h)) == sizeof(h) && f.write((const uint8_t*)wxHist, sizeof(WxHist) * WX_STN) == sizeof(WxHist) * WX_STN;
+  f.close();
+  if (!ok) FFat.remove("/wx.dat");
+  Serial.printf("Hava gecmisi %s\n", ok ? "saklandi" : "SAKLANAMADI");
+}
 
 static int wxFind(const char* name) {
   if (wxHist == nullptr) return -1;
@@ -1506,13 +1574,12 @@ static int wxFind(const char* name) {
 
 // stations[idx] için yeni ölçümü kaydeder: son noktadan 10 dakika geçmediyse o nokta güncellenir
 static void wxRecord(int idx, uint32_t nowMs) {
-  if (wxHist == nullptr) {
-    wxHist = (WxHist*)ps_malloc(sizeof(WxHist) * WX_STN);
-    if (wxHist == nullptr) return;
-    memset(wxHist, 0, sizeof(WxHist) * WX_STN);
-  }
+  (void)nowMs;
+  const uint32_t nowMin = wxNowMin();
+  if (nowMin == 0) return;                              // saat yok: zaman bilinmeden kaydedilmez
+  wxLoad();
+  if (!wxAlloc()) return;
   const AprsStation& st = stations[idx];
-  const uint32_t nowMin = nowMs / 60000UL;
   int h = wxFind(st.name);
   if (h < 0) {                                          // boş yer, yoksa en uzun süredir güncellenmeyen
     h = 0;
@@ -1524,6 +1591,7 @@ static void wxRecord(int idx, uint32_t nowMs) {
     snprintf(wxHist[h].name, sizeof(wxHist[h].name), "%s", st.name);
   }
   WxHist& w = wxHist[h];
+  if (w.count > 0 && w.pt[w.count - 1].min > nowMin) w.count = 0;     // saat geri gitti: bu istasyonun geçmişi geçersiz
   if (w.count == 0 || nowMin - w.pt[w.count - 1].min >= (uint32_t)WX_STEP_MIN) {
     if (w.count >= WX_PTS) { memmove(&w.pt[0], &w.pt[1], sizeof(WxPoint) * (WX_PTS - 1)); w.count = WX_PTS - 1; }
     w.pt[w.count].min = nowMin;
@@ -1536,6 +1604,7 @@ static void wxRecord(int idx, uint32_t nowMs) {
   q.wind = st.windKmh > -900 ? (uint8_t)(st.windKmh > 254 ? 254 : lroundf(st.windKmh)) : (uint8_t)255;
   q.gust = st.gustKmh > -900 ? (uint8_t)(st.gustKmh > 254 ? 254 : lroundf(st.gustKmh)) : (uint8_t)255;
   w.lastMin = nowMin;
+  wxDirty = true;
 }
 
 static int aprsFindStation(const char* name) {
@@ -2903,6 +2972,12 @@ static char     propKpTime[20] = "";                    // son Kp değerinin zam
 static uint32_t propFetchedUnix = 0, propTriedUnix = 0;
 static int      propHttp = 0, propGot = 0;              // son hata; kaç dosya okunabildi
 static volatile bool propJob = false, propBusy = false, propReady = false;
+// AURORA: NOAA SWPC'nin dakikalık Kp tahmini (planetary_k_index_1m.json, son birkaç saat)
+static volatile bool auroraJob = false, auroraBusy = false, auroraReady = false;
+static float    auroraKp = NAN, auroraPendKp = NAN;
+static char     auroraTime[20] = "", auroraPendTime[20] = "";
+static int      auroraHttp = 0, auroraPendHttp = 0;
+static uint32_t auroraFetchedUnix = 0, auroraTriedUnix = 0;
 static float    propPendSfi, propPendWind, propPendBz, propPendBt, propPendKp[PROP_KP_N];
 static int      propPendKpCount, propPendHttp, propPendGot;
 static char     propPendKpTime[20];
@@ -2939,6 +3014,35 @@ static bool propFetchDoc(const char* url, JsonDocument& doc, int& http) {
   if (code != HTTP_CODE_OK) { http = code != 0 ? code : -1; return false; }
   if (deserializeJson(doc, (const char*)tileBuf, len)) { http = -2; return false; }
   return true;
+}
+
+// Arka plan görevinde: dakikalık Kp tahmininin sonuncusu ("estimated_kp", yoksa "kp_index")
+static void auroraRun() {
+  auroraPendKp = NAN;
+  auroraPendTime[0] = 0;
+  auroraPendHttp = 0;
+  if (WiFi.status() != WL_CONNECTED || tileBuf == nullptr) { auroraPendHttp = -1; auroraReady = true; return; }
+#if ARDUINOJSON_VERSION_MAJOR >= 7
+  JsonDocument doc(&psramAllocator);
+#else
+  DynamicJsonDocument doc(65536);
+#endif
+  if (propFetchDoc("https://services.swpc.noaa.gov/json/planetary_k_index_1m.json", doc, auroraPendHttp)) {
+    JsonArrayConst a = doc.as<JsonArrayConst>();
+    for (int i = (int)a.size() - 1; i >= 0; i--) {             // en yeni geçerli kayıt
+      JsonVariantConst e = a[i];
+      double x = -1;
+      if (e["estimated_kp"].is<double>()) x = e["estimated_kp"].as<double>();
+      else if (e["kp_index"].is<double>()) x = e["kp_index"].as<double>();
+      if (x < 0.0 || x > 9.5) continue;
+      auroraPendKp = (float)x;
+      snprintf(auroraPendTime, sizeof(auroraPendTime), "%.16s", e["time_tag"] | "");
+      break;
+    }
+    if (isnan(auroraPendKp)) auroraPendHttp = -2;
+  }
+  Serial.printf("Aurora: Kp %.2f (%s), hata %d\n", auroraPendKp, auroraPendTime, auroraPendHttp);
+  auroraReady = true;
 }
 
 // Arka plan görevinde: dört küçük dosya
@@ -3604,6 +3708,10 @@ static void fetchTask(void*) {
       propJob = false;
       propRun();
     }
+    if (auroraJob) {
+      auroraJob = false;
+      auroraRun();
+    }
     if (potaJob) {
       potaJob = false;
       potaRun();
@@ -3941,7 +4049,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_MODE, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -4855,7 +4963,7 @@ static void drawListPage() {
 // ============================================================================
 // [6] DOKUNMATİK ARAYÜZ: menü, WiFi kurulumu, ekran klavyesi  (480x480 ekran)
 // ============================================================================
-#define FW_VERSION "5.16.1"
+#define FW_VERSION "5.18"
 
 // ---------- Çalışma modu ve harita ayarları ----------
 // Cihaz üç moddan birinde çalışır: uçak radarı, APRS haritası ya da DMR izleme.
@@ -5975,7 +6083,7 @@ static void screenWake() {
 
 static void sleepService(uint32_t now) {
   if (SLEEP_MIN[sleepIdx] == 0 || screen == SCR_SLEEP || splitScreen || wifiSetupActive) return;
-  if (screen == SCR_KEYBOARD || screen == SCR_TOUCH_TEST || screen == SCR_WEB || screen == SCR_HAM_CWRX || screen == SCR_HAM_DTMF) { lastActivityMs = now; return; }      // yazarken / test ederken kapanmaz
+  if (screen == SCR_KEYBOARD || screen == SCR_TOUCH_TEST || screen == SCR_WEB || screen == SCR_HAM_CWRX || screen == SCR_HAM_DTMF || screen == SCR_HAM_SSTV) { lastActivityMs = now; return; }      // yazarken / test ederken kapanmaz
   // (lastActivityMs, döngünün başında alınan "now"dan sonra yazılmış olabilir: dokunuşla uyanırken screenWake millis()'i yazar.
   //  İşaretsiz çıkarma o zaman taşar ve ekran uyanır uyanmaz yeniden kapanıyordu.)
   if ((int32_t)(now - lastActivityMs) < 0) return;
@@ -7444,6 +7552,8 @@ static void drawWx() {
   snprintf(buf, sizeof(buf), "%.9s WEATHER", selStation.name);
   uiTitle(buf);
   wxDrawMs = millis();
+  wxLoad();
+  wxPrune(wxNowMin());
   const int h = wxFind(selStation.name);
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
   if (h < 0 || wxHist[h].count < 2) {
@@ -7455,7 +7565,7 @@ static void drawWx() {
     return;
   }
   const WxHist& w = wxHist[h];
-  const uint32_t nowMin = millis() / 60000UL;
+  const uint32_t nowMin = wxNowMin();
   uint32_t span = nowMin - w.pt[0].min;
   if (span < 60) span = 60;                             // en az bir saatlik eksen
   for (int k = 0; k < 3; k++) drawWxPanel(h, k, nowMin, span);
@@ -7467,13 +7577,15 @@ static void drawWx() {
   lcd.setTextDatum(top_right);
   lcd.drawString("now", WXG_X + WXG_W, WXG_Y0 + 3 * WXG_DY - 6);
   lcd.setTextDatum(top_center);
-  snprintf(buf, sizeof(buf), "%d points, kept until power off", (int)w.count);
+  snprintf(buf, sizeof(buf), "%d points, last 24 h, kept after power off", (int)w.count);
   lcd.drawString(buf, WXG_X + WXG_W / 2, WXG_Y0 + 3 * WXG_DY - 6);
 }
 
 // Ana döngüden: grafik sayfası açıkken dakikada bir yenilenir
 static void wxService(uint32_t now) {
   if (screen == SCR_APRS_WX && now - wxDrawMs >= 60000UL) drawWx();
+  if (!wxLoaded && wxNowMin() != 0) wxLoad();          // saat gelince eski geçmişi oku
+  if (wxDirty && (screen == SCR_SLEEP ? now - wxSavedMs > 10UL * 60000UL : now - wxSavedMs > 120UL * 60000UL)) wxSave();
 }
 
 // ---------- APRS: istasyon listesi sayfası ----------
@@ -8288,8 +8400,70 @@ static void dtmfProcess(const int16_t* s, int n) {
   }
 }
 
+// ---- SSTV: ses tarafı (HAM TOOLS > SSTV sayfası açıkken mikrofon buraya gelir) ----
+// 16 kHz örnek 1700 Hz'lik bir taşıyıcıyla karıştırılır (SSTV'nin 1100-2300 Hz aralığının ortası), 31 katsayılı
+// alçak geçiren süzgeçten (750 Hz) geçer ve iki
+// örnek arasındaki faz farkından o anki frekans bulunur. Her örneğin frekansı (Hz; ses yoksa 0) PSRAM'deki
+// halkaya yazılır; çözme ana döngüde yapılır (sstvService).
+const int      SSTV_RING_BITS = 17, SSTV_RING = 1 << SSTV_RING_BITS;      // 131072 örnek: ~8 saniye
+const int      SSTV_FIR = 31;
+static uint16_t*         sstvFreq = nullptr;             // PSRAM
+static volatile uint32_t sstvHead = 0;
+static volatile bool     sstvOn = false;
+static volatile uint16_t sstvLevel = 0;                 // son 20 ms'nin genliği (gösterge)
+static volatile uint16_t sstvNowHz = 0;                 // son 20 ms'nin ortalama frekansı (gösterge)
+
+static void sstvProcess(const int16_t* s, int n) {
+  static float h[SSTV_FIR], bi[SSTV_FIR], bq[SSTV_FIR], ct[160], st[160], dc = 0, pi_ = 0, pq_ = 0;
+  static int bp = 0, ph = 0;
+  static bool init = false;
+  if (!init) {
+    init = true;
+    float sum = 0;
+    for (int k = 0; k < SSTV_FIR; k++) {                  // pencereli sinc, kesim 750 Hz
+      const float m = k - (SSTV_FIR - 1) / 2.0f, w = 0.54f - 0.46f * cosf(2.0f * (float)M_PI * k / (SSTV_FIR - 1));
+      const float fc = 750.0f / 16000.0f;
+      h[k] = (m == 0 ? 2.0f * fc : sinf(2.0f * (float)M_PI * fc * m) / ((float)M_PI * m)) * w;
+      sum += h[k];
+    }
+    for (int k = 0; k < SSTV_FIR; k++) h[k] /= sum;
+    for (int k = 0; k < 160; k++) { ct[k] = cosf(2.0f * (float)M_PI * 17.0f * k / 160.0f); st[k] = sinf(2.0f * (float)M_PI * 17.0f * k / 160.0f); }   // 1700 Hz = 17/160 * 16000 (1100-2300 Hz ortası)
+  }
+  if (sstvFreq == nullptr) return;
+  float lvl = 0, fsum = 0;
+  int fcnt = 0;
+  for (int i = 0; i < n; i++) {
+    dc += ((float)s[i] - dc) * (1.0f / 256.0f);
+    const float x = (float)s[i] - dc;
+    bi[bp] = x * ct[ph];
+    bq[bp] = -x * st[ph];
+    if (++ph >= 160) ph = 0;
+    float I = 0, Q = 0;
+    int j = bp;
+    for (int k = 0; k < SSTV_FIR; k++) { I += h[k] * bi[j]; Q += h[k] * bq[j]; if (--j < 0) j = SSTV_FIR - 1; }
+    if (++bp >= SSTV_FIR) bp = 0;
+    const float amp = 2.0f * sqrtf(I * I + Q * Q);        // tonun genliği (örnek birimi)
+    const float re = I * pi_ + Q * pq_, im = Q * pi_ - I * pq_;
+    pi_ = I; pq_ = Q;
+    uint16_t f = 0;
+    if (amp > 40.0f) {
+      float hz = 1700.0f + atan2f(im, re) * (16000.0f / (2.0f * (float)M_PI));
+      hz = hz < 900.0f ? 900.0f : hz > 2600.0f ? 2600.0f : hz;
+      f = (uint16_t)hz;
+      fsum += hz;
+      fcnt++;
+    }
+    if (amp > lvl) lvl = amp;
+    sstvFreq[sstvHead & (SSTV_RING - 1)] = f;
+    sstvHead = sstvHead + 1;
+  }
+  sstvLevel = (uint16_t)(lvl > 60000.0f ? 60000 : lvl);
+  sstvNowHz = fcnt > n / 2 ? (uint16_t)(fsum / fcnt) : 0;
+}
+
 // Örnekleri 4 ms'lik bölümlere ayırır; her bölüm için beş frekansta Goertzel, en güçlüsü alınır
 static void micProcess(const int16_t* s, int n) {
+  if (sstvOn) { sstvProcess(s, n); return; }
   if (dtmfOn) { dtmfProcess(s, n); return; }
   static const float COEF[MIC_FREQS] = {1.9689f, 1.9447f, 1.9139f, 1.8764f, 1.8324f, 1.7820f, 1.7255f, 1.6629f, 1.5946f};      // 2 cos(2 pi f / 16000): 450 ... 1650 Hz, 150 Hz arayla
   static float s1[MIC_FREQS], s2[MIC_FREQS], energy = 0, dc = 0;
@@ -10529,7 +10703,7 @@ static void greatCircle(double lat1, double lon1, double lat2, double lon2, doub
 // ----- Menü -----
 const int HAM_ITEMS = 9, HAM_TILES = 9;   // (saat HOME ekranındadır)
 const int HAM_COLS = 3, HAM_X0 = 13, HAM_W = 146, HAM_DX = 154, HAM_Y0 = 50, HAM_H = 108, HAM_DY = 114;
-const int TOOL_ITEMS = 8;                 // HAM TOOLS da HAM RADIO gibi 3x3 kutu (bir kutu boş)
+const int TOOL_ITEMS = 9;                 // HAM TOOLS da HAM RADIO gibi 3x3 kutu
 static int hamTileX(int i) { return HAM_X0 + (i % HAM_COLS) * HAM_DX; }
 static int hamTileY(int i) { return HAM_Y0 + (i / HAM_COLS) * HAM_DY; }
 
@@ -10677,12 +10851,18 @@ static void drawToolIcon(int item, int cx, int cy, uint16_t c) {
       for (int r = 0; r < 4; r++)
         for (int k = 0; k < 3; k++) lcd.fillRoundRect(cx - 16 + k * 12, cy - 19 + r * 10, 9, 7, 2, c);
       break;
+    case 8:                                             // SSTV: çerçeveli resim, dağ ve güneş
+      lcd.drawRect(cx - 21, cy - 16, 42, 32, c);
+      lcd.fillTriangle(cx - 17, cy + 12, cx - 4, cy - 4, cx + 9, cy + 12, c);
+      lcd.fillTriangle(cx + 1, cy + 12, cx + 9, cy + 2, cx + 17, cy + 12, c);
+      lcd.fillCircle(cx + 11, cy - 8, 4, c);
+      break;
   }
 }
 
 static void drawHamTools() {
-  static const char* const NAMES[TOOL_ITEMS] = {"GRID", "ANTENNA/RF", "PHONETIC", "Q CODES", "RST", "PREFIX", "MORSE", "DTMF"};
-  static const char* const HINT[TOOL_ITEMS] = {"distance and bearing", "lengths, dBm, SWR", "ITU / NATO alphabet", "the common Q codes", "signal report", "callsign to country", "trainer and decoder", "keypad and decoder"};
+  static const char* const NAMES[TOOL_ITEMS] = {"GRID", "ANTENNA/RF", "PHONETIC", "Q CODES", "RST", "PREFIX", "MORSE", "DTMF", "SSTV"};
+  static const char* const HINT[TOOL_ITEMS] = {"distance and bearing", "lengths, dBm, SWR", "ITU / NATO alphabet", "the common Q codes", "signal report", "callsign to country", "trainer and decoder", "keypad and decoder", "receive pictures"};
   uiTitle("HAM TOOLS");
   for (int i = 0; i < HAM_TILES; i++) {
     const int x = hamTileX(i), y = hamTileY(i);
@@ -12154,7 +12334,7 @@ static void drawHamCwRx() {
 
 // Ana döngüden: sayfa açıkken mikrofonu dinler ve ekranı tazeler; sayfadan çıkılınca dinleme durur
 static void cwService(uint32_t now) {
-  if (screen != SCR_HAM_CWRX) { if (screen != SCR_HAM_DTMF) micOn = false; return; }
+  if (screen != SCR_HAM_CWRX) { if (screen != SCR_HAM_DTMF && screen != SCR_HAM_SSTV) micOn = false; return; }
   if (!micReady) return;
   static bool rateSaid = false;
   if (!rateSaid && micStride != 0) { rateSaid = true; Serial.printf("Mikrofon: saniyede %lu ornek geliyor, %s\n", (unsigned long)micRate, micStride == 2 ? "iki kanal sirayla (biri alinir)" : "tek kanal"); }
@@ -12312,6 +12492,461 @@ static void dtmfTap(int x, int y) {
         uiButton(DK_X0 + c * DK_DX, DK_Y0 + r * DK_DY, DK_W, DK_H, k, false);
         return;
       }
+}
+
+// ---------- SSTV alıcı (HAM TOOLS > SSTV) ----------
+// Görüntünün başındaki VIS kodu modu söyler (1900 Hz öncü, 1200 Hz başlangıç biti, 7 veri biti + eşlik,
+// 30 ms'lik bitler: 1100 Hz = 1, 1300 Hz = 0). Desteklenen modlar: Martin M1/M2, Scottie S1/S2/DX,
+// Robot 36/72, PD 90/120/180. Her satırda eşzaman darbesi (1200 Hz) aranır ve satırın başı ona göre
+// düzeltilir; böylece ses kartlarının küçük hız farkından gelen eğiklik de düzelir. Görüntü 320 piksel
+// genişliğinde tutulur (PD 120/180: 640x496 yarıya küçültülür). Biten görüntü FFat'ta /sstv.bmp olarak
+// saklanır; web panelinden indirilebilir.
+enum { SSTV_MARTIN = 0, SSTV_SCOTTIE, SSTV_ROBOT36, SSTV_ROBOT72, SSTV_PD };
+const int SSTV_MODES = 10, SSTV_W = 320, SSTV_H = 256, SSTV_X = 80, SSTV_Y = 48;
+static const SstvMode SSTV_MODE[SSTV_MODES] = {
+  {"MARTIN M1",  44, SSTV_MARTIN,  256, 256, 4.862f, 0.572f, 0.572f, 146.432f,  446.446f},
+  {"MARTIN M2",  40, SSTV_MARTIN,  256, 256, 4.862f, 0.572f, 0.572f,  73.216f,  226.798f},
+  {"SCOTTIE S1", 60, SSTV_SCOTTIE, 256, 256, 9.0f,   1.5f,   1.5f,   138.240f,  428.220f},
+  {"SCOTTIE S2", 56, SSTV_SCOTTIE, 256, 256, 9.0f,   1.5f,   1.5f,    88.064f,  277.692f},
+  {"SCOTTIE DX", 76, SSTV_SCOTTIE, 256, 256, 9.0f,   1.5f,   1.5f,   345.600f, 1050.300f},
+  {"ROBOT 36",    8, SSTV_ROBOT36, 240, 240, 9.0f,   3.0f,   4.5f,    88.000f,  150.000f},
+  {"ROBOT 72",   12, SSTV_ROBOT72, 240, 240, 9.0f,   3.0f,   4.5f,   138.000f,  300.000f},
+  {"PD 90",      99, SSTV_PD,      128, 256, 20.0f,  2.08f,  0.0f,   170.240f,  703.040f},
+  {"PD 120",     95, SSTV_PD,      248, 248, 20.0f,  2.08f,  0.0f,   121.600f,  508.480f},
+  {"PD 180",     96, SSTV_PD,      248, 248, 20.0f,  2.08f,  0.0f,   183.040f,  754.240f},
+};
+enum { SST_HUNT = 0, SST_VIS, SST_IMAGE, SST_DONE };
+const float  SSTV_FS = 16000.0f;
+static uint16_t* sstvImg = nullptr;                     // PSRAM, 320 x 256 RGB565
+static uint8_t*  sstvRowBuf = nullptr;                  // satır ara belleği: 5 kanal x 320
+static int      sstvState = SST_HUNT, sstvMode = -1, sstvLine = 0, sstvRows = 0, sstvDrawn = 0, sstvLastVis = -1;
+static uint32_t sstvPos = 0, sstvBlockStart = 0, sstvVisStart = 0;
+static double   sstvLineStart = 0, sstvPeriod = 0;      // örnek
+static uint8_t  sstvBlk[40];                            // son 40 bölümün (10 ms) ortalama frekansı / 10 (0: ses yok)
+static int      sstvBlkN = 0;
+static uint32_t sstvBlkSum = 0, sstvBlkCnt = 0;
+static int      sstvSyncHit = 0, sstvSyncMiss = 0, sstvQuiet = 0, sstvMissRun = 0;
+static bool     sstvSaved = false, sstvDirty = false;
+static uint32_t sstvMeterMs = 0, sstvDoneMs = 0;
+static char     sstvNote[48] = "";
+static uint8_t  sstvCr[SSTV_W], sstvCb[SSTV_W];          // Robot: son R-Y ve B-Y satırı
+
+static inline uint16_t sstvAt(uint32_t i) { return sstvFreq[i & (SSTV_RING - 1)]; }
+static inline uint32_t sstvMs(float ms) { return (uint32_t)lroundf(ms * SSTV_FS / 1000.0f); }
+
+// [a, b) aralığındaki sesli örneklerin ortalama frekansı (yoksa 0)
+static float sstvAvg(double a, double b) {
+  uint32_t i0 = (uint32_t)a, i1 = (uint32_t)b, sum = 0, cnt = 0;
+  if (i1 <= i0) i1 = i0 + 1;
+  for (uint32_t i = i0; i < i1; i++) { const uint16_t f = sstvAt(i); if (f) { sum += f; cnt++; } }
+  return cnt ? (float)sum / cnt : 0.0f;
+}
+
+// Bir kanalı (tarama) 320 değere çevirir: 1500 Hz = 0, 2300 Hz = 255
+// Bir pikselin frekansı: penceredeki örneklerin ortadaki yarısının ortalaması (gürültüdeki sıçramalar atılır)
+static float sstvPixel(double a, double b) {
+  uint16_t v[24];
+  int n = 0;
+  uint32_t i0 = (uint32_t)a, i1 = (uint32_t)b;
+  if (i1 <= i0) i1 = i0 + 1;
+  if (i1 - i0 < 3) { i0 = i0 > 0 ? i0 - 1 : 0; i1++; }  // (çok kısa piksel: komşulardan birer örnek)
+  for (uint32_t i = i0; i < i1 && n < 24; i++) { const uint16_t f = sstvAt(i); if (f) v[n++] = f; }
+  if (n == 0) return 0;
+  for (int k = 1; k < n; k++) { const uint16_t x = v[k]; int j = k - 1; while (j >= 0 && v[j] > x) { v[j + 1] = v[j]; j--; } v[j + 1] = x; }
+  const int lo = n / 4, hi = n - n / 4;
+  uint32_t sum = 0;
+  for (int k = lo; k < hi; k++) sum += v[k];
+  return (float)sum / (hi - lo);
+}
+
+static void sstvScan(double t, float ms, uint8_t* out) {
+  const double d = ms * SSTV_FS / 1000.0 / SSTV_W;
+  for (int x = 0; x < SSTV_W; x++) {
+    const float f = sstvPixel(t + x * d, t + (x + 1) * d);
+    const float v = f == 0 ? 0 : (f - 1500.0f) * (255.0f / 800.0f);
+    out[x] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v);
+  }
+}
+
+static inline uint16_t sstvRgb(int r, int g, int b) {
+  r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
+  return (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
+}
+
+static void sstvYuvRow(int row, const uint8_t* y, const uint8_t* cr, const uint8_t* cb) {
+  if (row < 0 || row >= SSTV_H) return;
+  for (int x = 0; x < SSTV_W; x++) {
+    const float Y = y[x], R = cr[x] - 128.0f, B = cb[x] - 128.0f;
+    sstvImg[row * SSTV_W + x] = sstvRgb((int)(Y + 1.402f * R), (int)(Y - 0.344f * B - 0.714f * R), (int)(Y + 1.772f * B));
+  }
+  if (row + 1 > sstvRows) sstvRows = row + 1;
+}
+
+static void sstvRgbRow(int row, const uint8_t* r, const uint8_t* g, const uint8_t* b) {
+  if (row < 0 || row >= SSTV_H) return;
+  for (int x = 0; x < SSTV_W; x++) sstvImg[row * SSTV_W + x] = sstvRgb(r[x], g[x], b[x]);
+  if (row + 1 > sstvRows) sstvRows = row + 1;
+}
+
+// Eşzaman darbesinin başını beklenen yerin çevresinde arar; bulamazsa -1
+static double sstvFindSync(double expect, float syncMs) {
+  const int L = (int)sstvMs(syncMs), win = (int)(sstvPeriod * 0.02) + (int)sstvMs(3);
+  int best = -1, bestScore = 0;
+  for (int o = -win; o <= win; o += 2) {
+    const uint32_t j = (uint32_t)(expect + o);
+    int in = 0, before = 0;
+    for (int k = 0; k < L; k += 2) { const uint16_t f = sstvAt(j + k); if (f && f < 1350) in++; }
+    for (int k = 2; k <= L / 2; k += 2) { const uint16_t f = sstvAt(j - k); if (f && f < 1350) before++; }
+    const int score = in - before;
+    if (score > bestScore) { bestScore = score; best = o; }
+  }
+  if (best < -win || bestScore < (L / 2) * 6 / 10) return -1;
+  return expect + best;
+}
+
+// Bir satırın (PD'de satır çiftinin) çözülmesi
+static void sstvDecodeLine() {
+  const SstvMode& m = SSTV_MODE[sstvMode];
+  double syncOff = 0;
+  if (m.fam == SSTV_SCOTTIE) syncOff = (3.0 + 2.0 * m.scanMs) * SSTV_FS / 1000.0;
+  const double exp = sstvLineStart + syncOff;
+  const double got = sstvFindSync(exp, m.syncMs);
+  if (got >= 0) {                                       // satır başını yaklaştır, satır süresini yavaşça uydur
+    const double err = got - exp;
+    sstvLineStart += err * 0.7;
+    sstvPeriod += err * 0.04;
+    const double nom = m.lineMs * SSTV_FS / 1000.0;
+    if (sstvPeriod > nom * 1.015) sstvPeriod = nom * 1.015;
+    if (sstvPeriod < nom * 0.985) sstvPeriod = nom * 0.985;
+    sstvSyncHit++;
+    sstvMissRun = 0;
+  } else {
+    sstvSyncMiss++;
+    sstvMissRun++;
+  }
+  const double t = sstvLineStart;
+  const double ms = SSTV_FS / 1000.0;
+  uint8_t* c0 = sstvRowBuf;
+  uint8_t* c1 = sstvRowBuf + SSTV_W;
+  uint8_t* c2 = sstvRowBuf + 2 * SSTV_W;
+  uint8_t* c3 = sstvRowBuf + 3 * SSTV_W;
+  switch (m.fam) {
+    case SSTV_MARTIN: {                                 // eşzaman, ara, G, ara, B, ara, R, ara
+      const double g = t + (m.syncMs + m.porchMs) * ms;
+      sstvScan(g, m.scanMs, c1);
+      sstvScan(g + (m.scanMs + m.sepMs) * ms, m.scanMs, c2);
+      sstvScan(g + 2 * (m.scanMs + m.sepMs) * ms, m.scanMs, c0);
+      sstvRgbRow(sstvLine, c0, c1, c2);
+      break;
+    }
+    case SSTV_SCOTTIE: {                                // ara, G, ara, B, eşzaman, ara, R
+      sstvScan(t + m.sepMs * ms, m.scanMs, c1);
+      sstvScan(t + (2 * m.sepMs + m.scanMs) * ms, m.scanMs, c2);
+      sstvScan(t + (2 * m.sepMs + 2 * m.scanMs + m.syncMs + m.porchMs) * ms, m.scanMs, c0);
+      sstvRgbRow(sstvLine, c0, c1, c2);
+      break;
+    }
+    case SSTV_ROBOT36: {                                // eşzaman, ara, Y, ayraç (1500: R-Y, 2300: B-Y), ara, renk
+      const double y0 = t + (m.syncMs + m.porchMs) * ms, sep = y0 + m.scanMs * ms;
+      sstvScan(y0, m.scanMs, c0);
+      const float sf = sstvAvg(sep + 0.5 * ms, sep + 4.0 * ms);
+      const bool isCb = sf > 1900.0f || (sf == 0 && (sstvLine & 1));
+      sstvScan(sep + (m.sepMs + 1.5) * ms, 44.0f, isCb ? sstvCb : sstvCr);
+      sstvYuvRow(sstvLine, c0, sstvCr, sstvCb);
+      break;
+    }
+    case SSTV_ROBOT72: {                                // eşzaman, ara, Y, ayraç, ara, R-Y, ayraç, ara, B-Y
+      const double y0 = t + (m.syncMs + m.porchMs) * ms;
+      sstvScan(y0, m.scanMs, c0);
+      const double cr = y0 + (m.scanMs + 6.0) * ms;
+      sstvScan(cr, 69.0f, c1);
+      sstvScan(cr + 75.0 * ms, 69.0f, c2);
+      sstvYuvRow(sstvLine, c0, c1, c2);
+      break;
+    }
+    default: {                                          // PD: eşzaman, ara, Y1, R-Y, B-Y, Y2 (iki satır)
+      const double y0 = t + (m.syncMs + m.porchMs) * ms, sc = m.scanMs * ms;
+      sstvScan(y0, m.scanMs, c0);
+      sstvScan(y0 + sc, m.scanMs, c1);
+      sstvScan(y0 + 2 * sc, m.scanMs, c2);
+      sstvScan(y0 + 3 * sc, m.scanMs, c3);
+      if (m.outH == 2 * m.lines) {                      // PD 90: 320 x 256, iki satır
+        sstvYuvRow(2 * sstvLine, c0, c1, c2);
+        sstvYuvRow(2 * sstvLine + 1, c3, c1, c2);
+      } else {                                          // PD 120/180: 640 x 496 -> 320 x 248 (iki satırın ortalaması)
+        for (int x = 0; x < SSTV_W; x++) c0[x] = (uint8_t)((c0[x] + c3[x] + 1) / 2);
+        sstvYuvRow(sstvLine, c0, c1, c2);
+      }
+      break;
+    }
+  }
+  sstvLineStart += sstvPeriod;
+  sstvLine++;
+  sstvDirty = true;
+}
+
+static void sstvSaveBmp();
+static void drawSstvStatus();
+
+static void sstvStartImage(int mode, uint32_t t0) {
+  const SstvMode& m = SSTV_MODE[mode];
+  sstvMode = mode;
+  sstvLine = 0;
+  sstvRows = 0;
+  sstvDrawn = 0;
+  sstvSyncHit = sstvSyncMiss = 0;
+  sstvQuiet = sstvMissRun = 0;
+  sstvSaved = false;
+  sstvPeriod = m.lineMs * SSTV_FS / 1000.0;
+  sstvLineStart = t0 + (m.fam == SSTV_SCOTTIE ? sstvMs(9.0f) : 0);      // Scottie: başta 9 ms'lik eşzaman
+  for (int x = 0; x < SSTV_W; x++) sstvCr[x] = sstvCb[x] = 128;
+  memset(sstvImg, 0, sizeof(uint16_t) * SSTV_W * SSTV_H);
+  sstvState = SST_IMAGE;
+  snprintf(sstvNote, sizeof(sstvNote), "%s", m.name);
+  if (screen == SCR_HAM_SSTV) lcd.fillRect(SSTV_X, SSTV_Y, SSTV_W, SSTV_H, TFT_BLACK);
+  Serial.printf("SSTV: %s basladi (VIS %d)\n", m.name, m.vis);
+}
+
+// VIS: başlangıç bitinin başı s0; 10 bit x 30 ms
+static void sstvReadVis(uint32_t s0) {
+  const float ms = SSTV_FS / 1000.0f;
+  const float start = sstvAvg(s0 + 5 * ms, s0 + 25 * ms), stop = sstvAvg(s0 + 275 * ms, s0 + 295 * ms);
+  int code = 0, ones = 0;
+  bool ok = start > 1120 && start < 1280 && stop > 1120 && stop < 1280;
+  for (int b = 0; b < 8 && ok; b++) {
+    const float f = sstvAvg(s0 + (30 * (b + 1) + 7) * ms, s0 + (30 * (b + 1) + 23) * ms);
+    if (f < 1040 || f > 1360) { ok = false; break; }
+    const int bit = f < 1200 ? 1 : 0;
+    if (b < 7) code |= bit << b;
+    ones += bit;
+  }
+  if (!ok) { sstvState = SST_HUNT; return; }
+  if (ones & 1) { snprintf(sstvNote, sizeof(sstvNote), "VIS parity error"); sstvState = SST_HUNT; drawSstvStatus(); return; }
+  sstvLastVis = code;
+  for (int i = 0; i < SSTV_MODES; i++) if (SSTV_MODE[i].vis == code) { sstvStartImage(i, s0 + sstvMs(300)); drawSstvStatus(); return; }
+  snprintf(sstvNote, sizeof(sstvNote), "VIS %d: mode not supported", code);
+  Serial.printf("SSTV: VIS %d desteklenmiyor\n", code);
+  sstvState = SST_HUNT;
+  drawSstvStatus();
+}
+
+// VIS arama: 10 ms'lik bölümler; en az 200 ms 1900 Hz öncüden sonra 30 ms 1200 Hz gelince başlangıç biti
+static void sstvHunt(uint32_t upto) {
+  const uint32_t B = 160;
+  while (sstvPos < upto) {
+    const uint16_t f = sstvAt(sstvPos++);
+    if (f) { sstvBlkSum += f; sstvBlkCnt++; }
+    if (sstvPos - sstvBlockStart < B) continue;
+    const uint8_t v = sstvBlkCnt > B * 7 / 10 ? (uint8_t)(sstvBlkSum / sstvBlkCnt / 10) : 0;
+    memmove(sstvBlk, sstvBlk + 1, sizeof(sstvBlk) - 1);
+    sstvBlk[sizeof(sstvBlk) - 1] = v;
+    if (sstvBlkN < (int)sizeof(sstvBlk)) sstvBlkN++;
+    sstvBlockStart = sstvPos;
+    sstvBlkSum = sstvBlkCnt = 0;
+    if (sstvBlkN < 30) continue;
+    const int n = sizeof(sstvBlk);
+    bool startBit = true;
+    for (int k = n - 2; k < n; k++) if (sstvBlk[k] < 112 || sstvBlk[k] > 128) startBit = false;
+    if (!startBit) continue;
+    int lead = 0;
+    for (int k = n - 26; k < n - 3; k++) if (sstvBlk[k] >= 184 && sstvBlk[k] <= 196) lead++;
+    if (lead < 17) continue;
+    // Kesin başlangıç: öncüden 1200 Hz'e geçiş (16 örneklik ortalama 1550'nin altına iner)
+    const uint32_t approx = sstvBlockStart - 3 * B;
+    uint32_t s0 = 0;
+    for (uint32_t i = approx - 240; i < approx + 240; i += 2) {
+      if (sstvAvg(i, i + 16) > 1700 && sstvAvg(i + 16, i + 32) < 1500) { s0 = i + 16; break; }
+    }
+    if (s0 == 0) continue;
+    sstvVisStart = s0;
+    sstvState = SST_VIS;
+    memset(sstvBlk, 0, sizeof(sstvBlk));
+    sstvBlkN = 0;
+    return;
+  }
+}
+
+static void drawSstvRows();
+
+// Ana döngüden: halkadaki yeni örnekleri işler, biten satırları çizer
+static void sstvService(uint32_t now) {
+  if (screen != SCR_HAM_SSTV) { sstvOn = false; return; }
+  if (sstvFreq == nullptr || sstvImg == nullptr || !micReady) return;
+  const uint32_t head = sstvHead;
+  const uint32_t ref = sstvState == SST_IMAGE ? (uint32_t)sstvLineStart : sstvState == SST_VIS ? sstvVisStart : sstvPos;
+  if (head - ref > (uint32_t)(SSTV_RING - 32000) && (int32_t)(head - ref) > 0) {   // geride kaldı: baştan
+    sstvPos = head;
+    sstvBlockStart = head;
+    if (sstvState != SST_HUNT && sstvState != SST_DONE) { snprintf(sstvNote, sizeof(sstvNote), "too slow: picture lost"); sstvState = SST_HUNT; drawSstvStatus(); }
+  }
+  if (sstvState == SST_HUNT || sstvState == SST_DONE) {
+    const uint32_t lim = head - sstvPos > 16000 ? sstvPos + 16000 : head;
+    sstvHunt(lim);
+  }
+  if (sstvState == SST_VIS && head > sstvVisStart + sstvMs(310)) sstvReadVis(sstvVisStart);
+  int budget = 3;
+  while (sstvState == SST_IMAGE && budget-- > 0) {
+    const SstvMode& m = SSTV_MODE[sstvMode];
+    if (sstvLine >= m.lines) {                          // bitti
+      sstvState = SST_DONE;
+      sstvDoneMs = now;
+      snprintf(sstvNote, sizeof(sstvNote), "%s done", m.name);
+      Serial.printf("SSTV: %s bitti, esz. %d / %d satir\n", m.name, sstvSyncHit, sstvSyncHit + sstvSyncMiss);
+      sstvPos = (uint32_t)sstvLineStart;
+      sstvBlockStart = sstvPos;
+      drawSstvRows();
+      sstvSaveBmp();
+      drawSstvStatus();
+      break;
+    }
+    if ((double)head < sstvLineStart + sstvPeriod * 1.05 + sstvMs(30)) break;
+    const float q = sstvAvg(sstvLineStart, sstvLineStart + sstvPeriod);
+    sstvQuiet = q == 0 ? sstvQuiet + 1 : 0;
+    if (sstvQuiet * m.lineMs > 5000.0f || sstvMissRun * m.lineMs > 6000.0f) {   // 5 s ses yok ya da 6 s eşzaman yok: yarıda kaldı
+      sstvState = SST_HUNT;
+      snprintf(sstvNote, sizeof(sstvNote), "%s: signal lost at line %d", m.name, sstvLine);
+      sstvPos = (uint32_t)sstvLineStart;
+      sstvBlockStart = sstvPos;
+      drawSstvRows();
+      sstvSaveBmp();
+      drawSstvStatus();
+      break;
+    }
+    sstvDecodeLine();
+  }
+  if (sstvDirty) { sstvDirty = false; drawSstvRows(); }
+  if (now - sstvMeterMs >= 200) { sstvMeterMs = now; drawSstvStatus(); }
+}
+
+
+static void drawSstvRows() {
+  if (screen != SCR_HAM_SSTV || sstvImg == nullptr) return;
+  static uint16_t line[SSTV_W];                         // ekran belleği baytları ters sırada ister (swap565)
+  while (sstvDrawn < sstvRows) {
+    const uint16_t* src = &sstvImg[sstvDrawn * SSTV_W];
+    for (int x = 0; x < SSTV_W; x++) line[x] = (uint16_t)((src[x] >> 8) | (src[x] << 8));
+    lcd.pushImage(SSTV_X, SSTV_Y + sstvDrawn, SSTV_W, 1, line);
+    sstvDrawn++;
+  }
+}
+
+static void drawSstvStatus() {
+  if (screen != SCR_HAM_SSTV) return;
+  char buf[64];
+  lcd.fillRect(15, 308, 450, 48, TFT_BLACK);
+  lcd.setTextDatum(top_center);
+  lcd.setTextSize(2);
+  if (!micReady)                    { lcd.setTextColor(lcd.color565(255, 90, 90), TFT_BLACK); snprintf(buf, sizeof(buf), "%s", micStatus); }
+  else if (sstvState == SST_IMAGE)  { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); snprintf(buf, sizeof(buf), "%s  line %d / %d", SSTV_MODE[sstvMode].name, sstvLine, SSTV_MODE[sstvMode].lines); }
+  else if (sstvState == SST_VIS)    { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); snprintf(buf, sizeof(buf), "VIS CODE..."); }
+  else if (sstvNote[0])             { lcd.setTextColor(greenBright, TFT_BLACK); snprintf(buf, sizeof(buf), "%s - listening", sstvNote); }
+  else                              { lcd.setTextColor(greenBright, TFT_BLACK); snprintf(buf, sizeof(buf), "LISTENING FOR A PICTURE"); }
+  lcd.drawString(buf, 240, 312);
+  // Frekans göstergesi: 1100 ... 2300 Hz; işaretler 1200 (eşzaman), 1500 (siyah), 1900 (öncü), 2300 (beyaz)
+  const int x0 = 60, w = 360, y = 338;
+  lcd.drawRect(x0 - 1, y - 1, w + 2, 12, greenDim);
+  const int marks[4] = {1200, 1500, 1900, 2300};
+  for (int k = 0; k < 4; k++) lcd.drawFastVLine(x0 + (marks[k] - 1100) * w / 1200, y - 3, 16, greenDark);
+  const uint16_t hz = sstvNowHz;
+  if (hz) {
+    const int px = x0 + ((int)hz - 1100) * w / 1200;
+    lcd.fillRect(px < x0 ? x0 : px > x0 + w - 4 ? x0 + w - 4 : px - 2, y, 4, 10, TFT_YELLOW);
+  }
+  lcd.setTextSize(1);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.setTextDatum(middle_right);
+  lcd.drawString(hz ? "1100" : "no tone", x0 - 4, y + 5);
+  lcd.setTextDatum(middle_left);
+  lcd.drawString("2300", x0 + w + 4, y + 5);
+}
+
+static void drawHamSstv() {
+  static bool loaded = false;
+  if (!loaded) {
+    Preferences prefs;
+    loaded = true;
+    prefs.begin("airradar", true);
+    micGainIdx = prefs.getUChar("mgain", 2) % MIC_GAINS;
+    prefs.end();
+  }
+  uiTitle("SSTV");
+  if (sstvFreq == nullptr) sstvFreq = (uint16_t*)ps_malloc(sizeof(uint16_t) * SSTV_RING);
+  if (sstvImg == nullptr) { sstvImg = (uint16_t*)ps_malloc(sizeof(uint16_t) * SSTV_W * SSTV_H); if (sstvImg) memset(sstvImg, 0, sizeof(uint16_t) * SSTV_W * SSTV_H); }
+  if (sstvRowBuf == nullptr) sstvRowBuf = (uint8_t*)ps_malloc(4 * SSTV_W);
+  if (sstvFreq && sstvImg && sstvRowBuf && micInit() && !sstvOn) {
+    sstvPos = sstvBlockStart = sstvHead;
+    sstvBlkN = 0;
+    sstvBlkSum = sstvBlkCnt = 0;
+    if (sstvState != SST_DONE) sstvState = SST_HUNT;
+    sstvOn = true;
+    micOn = true;
+  }
+  lcd.drawRect(SSTV_X - 1, SSTV_Y - 1, SSTV_W + 2, SSTV_H + 2, greenDim);
+  sstvDrawn = 0;
+  drawSstvRows();
+  drawSstvStatus();
+  lcd.setTextSize(1);
+  lcd.setTextDatum(top_center);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("hold the radio's speaker near the board's microphone", 240, 360);
+  lcd.drawString("Martin, Scottie, Robot, PD (from the VIS code) - last picture: web panel", 240, 374);
+  char b[16];
+  snprintf(b, sizeof(b), "GAIN %u dB", (unsigned)MIC_GAIN_DB[micGainIdx]);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, b, false);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, "RESTART", false);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+}
+
+static void sstvTap(int x, int y) {
+  if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) { showScreen(SCR_HAM_TOOLS); return; }
+  if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) {         // yarıdakini bırak, yeni görüntü bekle
+    if (sstvState == SST_IMAGE) Serial.printf("SSTV: %s yarida birakildi (satir %d)\n", SSTV_MODE[sstvMode].name, sstvLine);
+    sstvState = SST_HUNT;
+    sstvNote[0] = 0;
+    sstvPos = sstvBlockStart = sstvHead;
+    sstvBlkN = 0;
+    if (sstvImg) memset(sstvImg, 0, sizeof(uint16_t) * SSTV_W * SSTV_H);
+    sstvRows = 0;
+    showScreen(SCR_HAM_SSTV);
+    return;
+  }
+  if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) {
+    micGainIdx = (uint8_t)((micGainIdx + 1) % MIC_GAINS);
+    micSetGain();
+    Preferences prefs;
+    prefs.begin("airradar", false);
+    prefs.putUChar("mgain", micGainIdx);
+    prefs.end();
+    showScreen(SCR_HAM_SSTV);
+  }
+}
+
+// Biten (ya da yarıda kalan) görüntü: /sstv.bmp (24 bit, alttan üste)
+static void sstvSaveBmp() {
+  if (sstvImg == nullptr || sstvRows < 8 || !meshFsReady()) return;
+  const int h = sstvRows, rowBytes = SSTV_W * 3;
+  const uint32_t size = 54 + (uint32_t)rowBytes * h;
+  uint8_t hd[54] = {'B', 'M'};
+  auto put32 = [&](int o, uint32_t v) { hd[o] = v; hd[o + 1] = v >> 8; hd[o + 2] = v >> 16; hd[o + 3] = v >> 24; };
+  put32(2, size); put32(10, 54); put32(14, 40); put32(18, SSTV_W); put32(22, (uint32_t)h);
+  hd[26] = 1; hd[28] = 24; put32(34, (uint32_t)rowBytes * h);
+  File f = FFat.open("/sstv.bmp", "w");
+  if (!f) return;
+  bool ok = f.write(hd, 54) == 54;
+  uint8_t* row = sstvRowBuf;                             // (4 x 320 bayt: bir satıra yeter)
+  for (int r = h - 1; r >= 0 && ok; r--) {
+    for (int x = 0; x < SSTV_W; x++) {
+      const uint16_t p = sstvImg[r * SSTV_W + x];
+      row[x * 3 + 0] = (uint8_t)((p & 0x1F) << 3);
+      row[x * 3 + 1] = (uint8_t)(((p >> 5) & 0x3F) << 2);
+      row[x * 3 + 2] = (uint8_t)((p >> 11) << 3);
+    }
+    ok = f.write(row, rowBytes) == (size_t)rowBytes;
+  }
+  f.close();
+  if (!ok) FFat.remove("/sstv.bmp");
+  sstvSaved = ok;
+  Serial.printf("SSTV: resim %s (%d satir)\n", ok ? "saklandi /sstv.bmp" : "SAKLANAMADI", h);
 }
 
 static void tools2KeyboardDone(bool ok) {
@@ -12895,7 +13530,8 @@ static void gpsSetClock(const char* hhmmss, const char* ddmmyy) {
   settimeofday(&tv, nullptr);
   gpsClockSet = true;
   gpsClockMs = millis();
-  Serial.printf("Saat GPS'ten kuruldu: 20%02d-%02d-%02d %02d:%02d:%02d UTC (fark %lld s)\n", yy, mo, dd, hh, mi, ss, unset ? 0LL : (long long)diff);
+  if (unset) Serial.printf("Saat GPS'ten kuruldu: 20%02d-%02d-%02d %02d:%02d:%02d UTC (saat kurulmamisti)\n", yy, mo, dd, hh, mi, ss);
+  else       Serial.printf("Saat GPS'ten duzeltildi: 20%02d-%02d-%02d %02d:%02d:%02d UTC (fark %lld s)\n", yy, mo, dd, hh, mi, ss, (long long)diff);
 }
 
 static int gpsSysOf(const char* talker) {
@@ -13518,6 +14154,7 @@ static void hamTap(int x, int y) {
         if (i == 5) { showScreen(SCR_HAM_PREFIX); break; }
         if (i == 6) { showScreen(SCR_HAM_MORSE); break; }
         if (i == 7) { showScreen(SCR_HAM_DTMF); break; }
+        if (i == 8) { showScreen(SCR_HAM_SSTV); break; }
         if (i >= 2) refPage = i - 2;
         showScreen(i == 0 ? SCR_HAM_GRID : i == 1 ? SCR_HAM_CALC : SCR_HAM_REF);
         break;
@@ -14986,9 +15623,10 @@ static void drawPropagation() {
   }
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 240, 380);
-  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "UPDATE", propBusy);
-  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, "OPENINGS", false);
-  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+  uiButton(MB_NEW_X, MB_Y, MB_NEW_W, MB_H, "UPDATE", propBusy);
+  uiButton(MB_REP_X, MB_Y, MB_REP_W, MB_H, "OPENINGS", false);
+  uiButton(MB_SHOW_X, MB_Y, MB_SHOW_W, MB_H, "AURORA", false);
+  uiButton(MB_BACK_X, MB_Y, MB_BACK_W, MB_H, "BACK", false);
 }
 
 static void propRequest() {
@@ -15021,11 +15659,168 @@ static void propService() {
 }
 
 static void propTap(int x, int y) {
-  if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) showScreen(SCR_HAM);
-  else if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) showScreen(SCR_HAM_OPEN);
-  else if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) {
+  if (inRect(x, y, MB_BACK_X, MB_Y, MB_BACK_W, MB_H)) showScreen(SCR_HAM);
+  else if (inRect(x, y, MB_REP_X, MB_Y, MB_REP_W, MB_H)) showScreen(SCR_HAM_OPEN);
+  else if (inRect(x, y, MB_SHOW_X, MB_Y, MB_SHOW_W, MB_H)) showScreen(SCR_HAM_AURORA);
+  else if (inRect(x, y, MB_NEW_X, MB_Y, MB_NEW_W, MB_H)) {
     const uint32_t unix = (uint32_t)time(nullptr);
     if (propTriedUnix == 0 || unix - propTriedUnix >= 60) { propRequest(); drawPropagation(); }       // elle: dakikada en çok bir
+  }
+}
+
+// ----- AURORA (HAM RADIO > PROPAGATION > AURORA) -----
+// Oval'in ekvatora yakın kenarı NOAA G ölçeğinden: Kp 5 ~60°, 6 ~55°, 7 ~50°, 8 ~45°, 9 ~40° jeomanyetik enlem;
+// arası doğrusal (85 - 5 Kp), sakin günlerde en çok 67°. Jeomanyetik enlem eğik dipolden (IGRF 2025 kutbu
+// 80,8° K, 72,7° B). Kaba bir yol göstericidir. Görülebilir: bulunduğunuz enlem ovalin kenarına ulaşmış.
+// VHF aurora (radyo yansıması): oval 10° (yaklaşık 1100 km) kuzeyinizde ya da daha yakında.
+const uint32_t AURORA_PAGE_S = 10UL * 60UL, AURORA_BG_S = 15UL * 60UL, AURORA_RETRY_S = 5UL * 60UL;
+static uint8_t  auroraAlert = 0;                         // NVS "aual": 0 kapalı, 1 VHF, 2 görülebilir
+static int      auroraLevel = -1;                        // son hesaplanan düzey (0 yok, 1 VHF, 2 görülebilir)
+static uint32_t auroraRangUnix = 0;
+static const char* const AURORA_ALERT_NAME[3] = {"ALERT OFF", "ALERT VHF", "ALERT SEEN"};
+
+static float auroraGeomagLat(double lat, double lon) {
+  const double pl = 80.8 * M_PI / 180.0, plo = -72.7 * M_PI / 180.0;
+  const double la = lat * M_PI / 180.0, lo = lon * M_PI / 180.0;
+  const double sm = sin(la) * sin(pl) + cos(la) * cos(pl) * cos(lo - plo);
+  return (float)(asin(sm < -1 ? -1 : sm > 1 ? 1 : sm) * 180.0 / M_PI);
+}
+
+static float auroraEdge(float kp) {                      // ovalin kenarı, jeomanyetik enlem (derece)
+  const float e = 85.0f - 5.0f * kp;
+  return e > 67.0f ? 67.0f : e < 35.0f ? 35.0f : e;
+}
+
+static int auroraLevelFor(float kp, float myGm) {
+  if (isnan(kp)) return -1;
+  const float e = auroraEdge(kp), m = fabsf(myGm);
+  return m >= e ? 2 : m >= e - 10.0f ? 1 : 0;
+}
+
+static void auroraRequest() {
+  if (auroraBusy || fetchTaskHandle == nullptr || WiFi.status() != WL_CONNECTED || wifiSetupActive) return;
+  auroraTriedUnix = (uint32_t)time(nullptr);
+  auroraBusy = true;
+  auroraJob = true;
+  xTaskNotifyGive(fetchTaskHandle);
+}
+
+static void drawAurora() {
+  char buf[128];
+  uiTitle("AURORA");
+  const float gm = auroraGeomagLat(homeLat, homeLon), m = fabsf(gm);
+  const float kp = auroraKp, edge = isnan(kp) ? NAN : auroraEdge(kp);
+  const int lvl = auroraLevelFor(kp, gm);
+  lcd.drawRect(20, 52, 215, 100, greenDim);
+  lcd.drawRect(245, 52, 215, 100, greenDim);
+  lcd.setTextDatum(top_center);
+  lcd.setTextSize(1);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("Kp NOW (1-minute estimate)", 127, 58);
+  lcd.drawString("OVAL REACHES (geomagnetic)", 352, 58);
+  lcd.setTextSize(5);
+  lcd.setTextColor(isnan(kp) ? greenDim : propKpColor(kp), TFT_BLACK);
+  if (isnan(kp)) snprintf(buf, sizeof(buf), "--"); else snprintf(buf, sizeof(buf), "%.1f", kp);
+  lcd.drawString(buf, 127, 76);
+  lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+  if (isnan(edge)) snprintf(buf, sizeof(buf), "--"); else snprintf(buf, sizeof(buf), "%d", (int)lroundf(edge));
+  lcd.drawString(buf, 352, 76);
+  lcd.setTextSize(2);
+  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+  lcd.drawString(isnan(kp) ? "" : propKpWord(kp), 127, 126);
+  lcd.drawString(isnan(edge) ? "" : "degrees", 352, 126);
+  // Enlem şeridi: 30°..70° jeomanyetik; sarı VHF bölgesi, yeşil oval, beyaz üçgen bulunduğunuz yer
+  const int bx = 40, bw = 400, by = 182, bh = 26;
+  auto xOf = [&](float g) { float t = (g - 30.0f) / 40.0f; t = t < 0 ? 0 : t > 1 ? 1 : t; return bx + (int)lroundf(t * bw); };
+  lcd.drawRect(bx - 1, by - 1, bw + 2, bh + 2, greenDim);
+  if (!isnan(edge)) {
+    lcd.fillRect(xOf(edge - 10.0f), by, xOf(edge) - xOf(edge - 10.0f), bh, lcd.color565(120, 110, 0));
+    lcd.fillRect(xOf(edge), by, bx + bw - xOf(edge), bh, lcd.color565(0, 150, 70));
+  }
+  const int mx = xOf(m);
+  lcd.fillTriangle(mx, by + bh + 2, mx - 7, by + bh + 14, mx + 7, by + bh + 14, TFT_WHITE);
+  lcd.setTextSize(1);
+  lcd.setTextColor(green, TFT_BLACK);
+  for (int g = 30; g <= 70; g += 10) { lcd.setTextDatum(bottom_center); snprintf(buf, sizeof(buf), "%d", g); lcd.drawString(buf, xOf((float)g), by - 3); }
+  lcd.setTextDatum(top_center);
+  snprintf(buf, sizeof(buf), "YOU %.0f", m);
+  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+  lcd.drawString(buf, mx < 70 ? 70 : mx > 410 ? 410 : mx, by + bh + 17);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("geomagnetic latitude   green: aurora oval   yellow: VHF aurora reach", 240, by + bh + 31);
+  // Sonuç
+  lcd.setTextSize(2);
+  if (lvl == 2)      { lcd.setTextColor(lcd.color565(255, 90, 90), TFT_BLACK); lcd.drawString("AURORA MAY BE VISIBLE", 240, 272); lcd.setTextSize(1); lcd.drawString("look north from a dark place; VHF aurora likely too", 240, 294); }
+  else if (lvl == 1) { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); lcd.drawString("VHF AURORA POSSIBLE", 240, 272); lcd.setTextSize(1); lcd.drawString("6 m and 2 m: beam north, CW or SSB; signals sound rough and hissy", 240, 294); }
+  else if (lvl == 0) { lcd.setTextColor(greenBright, TFT_BLACK); lcd.drawString("NO AURORA AT YOUR LATITUDE", 240, 272); }
+  else               { lcd.setTextColor(greenDim, TFT_BLACK); lcd.drawString(auroraBusy ? "DOWNLOADING..." : "NO DATA YET", 240, 272); }
+  lcd.setTextSize(1);
+  lcd.setTextColor(green, TFT_BLACK);
+  const float kVhf = (75.0f - m) / 5.0f, kSee = (85.0f - m) / 5.0f;
+  char a[16], b[16];
+  if (kVhf > 9.0f) snprintf(a, sizeof(a), "above 9"); else snprintf(a, sizeof(a), "%.1f", kVhf < 0 ? 0.0f : kVhf);
+  if (kSee > 9.0f) snprintf(b, sizeof(b), "above 9"); else snprintf(b, sizeof(b), "%.1f", kSee < 0 ? 0.0f : kSee);
+  snprintf(buf, sizeof(buf), "here (geomagnetic %.1f): VHF aurora from Kp %s, visible from Kp %s", m, a, b);
+  lcd.drawString(buf, 240, 314);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString("oval edge: NOAA G scale (Kp 5: 60, Kp 9: 40 deg) - rough guide only", 240, 330);
+  if (auroraAlert) { snprintf(buf, sizeof(buf), "ALERT: sound when %s here (quiet hours apply)", auroraAlert == 1 ? "VHF aurora becomes possible" : "the aurora may be visible"); lcd.setTextColor(TFT_YELLOW, TFT_BLACK); lcd.drawString(buf, 240, 350); }
+  const uint32_t unix = (uint32_t)time(nullptr);
+  uint16_t color = green;
+  if (auroraBusy)                      snprintf(buf, sizeof(buf), "NOAA SWPC: downloading...");
+  else if (auroraFetchedUnix == 0)     { if (auroraHttp) { snprintf(buf, sizeof(buf), "NOAA SWPC: no data (error %d)", auroraHttp); color = TFT_YELLOW; } else snprintf(buf, sizeof(buf), WiFi.status() == WL_CONNECTED ? "NOAA SWPC: waiting" : "NOAA SWPC: needs WiFi"); }
+  else snprintf(buf, sizeof(buf), "NOAA SWPC Kp of %.16s UTC - %lu min ago%s", auroraTime, (unsigned long)(unix > auroraFetchedUnix ? (unix - auroraFetchedUnix) / 60 : 0), auroraHttp ? ", last try failed" : "");
+  lcd.setTextColor(color, TFT_BLACK);
+  lcd.drawString(buf, 240, 380);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, AURORA_ALERT_NAME[auroraAlert], auroraAlert != 0);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, "UPDATE", auroraBusy);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+}
+
+// Ana döngüden: sayfa açıkken 10 dakikada, uyarı açıkken arka planda 15 dakikada bir yeniler; düzey yükselince çalar
+static void auroraService() {
+  if (auroraReady) {
+    auroraReady = false;
+    auroraBusy = false;
+    auroraHttp = auroraPendHttp;
+    if (auroraPendHttp == 0) {
+      auroraKp = auroraPendKp;
+      snprintf(auroraTime, sizeof(auroraTime), "%s", auroraPendTime);
+      auroraFetchedUnix = (uint32_t)time(nullptr);
+      const int lvl = auroraLevelFor(auroraKp, auroraGeomagLat(homeLat, homeLon));
+      const uint32_t unix = auroraFetchedUnix;
+      if (auroraAlert && lvl >= auroraAlert && auroraLevel >= 0 && lvl > auroraLevel && (auroraRangUnix == 0 || unix - auroraRangUnix > 3UL * 3600UL)) {
+        auroraRangUnix = unix;
+        Serial.printf("Aurora uyarisi: Kp %.1f, %s%s\n", auroraKp, lvl == 2 ? "gorulebilir" : "VHF aurora olasi", sndQuietNow() ? ", sessiz saat" : "");
+        if (sndVol > 0 && !sndQuietNow() && sndBegin()) sndTone(3);
+      }
+      auroraLevel = lvl;
+    }
+    if (screen == SCR_HAM_AURORA) drawAurora();
+  }
+  if (auroraBusy || (screen != SCR_HAM_AURORA && auroraAlert == 0)) return;
+  const uint32_t unix = (uint32_t)time(nullptr);
+  const uint32_t gap = auroraHttp != 0 ? AURORA_RETRY_S : screen == SCR_HAM_AURORA ? AURORA_PAGE_S : AURORA_BG_S;
+  if (unix < 1700000000UL || (auroraTriedUnix != 0 && unix - auroraTriedUnix < gap)) return;
+  auroraRequest();
+  if (auroraBusy && screen == SCR_HAM_AURORA) drawAurora();
+}
+
+static void auroraTap(int x, int y) {
+  if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) { showScreen(SCR_HAM_PROP); return; }
+  if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) {
+    const uint32_t unix = (uint32_t)time(nullptr);
+    if (auroraTriedUnix == 0 || unix - auroraTriedUnix >= 60) { auroraRequest(); drawAurora(); }      // elle: dakikada en çok bir
+    return;
+  }
+  if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) {
+    auroraAlert = (uint8_t)((auroraAlert + 1) % 3);
+    lcd.fillScreen(TFT_BLACK);                          // (kayıt sırasında ekran titrer)
+    Preferences prefs;
+    prefs.begin("airradar", false);
+    prefs.putUChar("aual", auroraAlert);
+    prefs.end();
+    drawAurora();
   }
 }
 
@@ -16926,6 +17721,7 @@ static void meshLoadSettings() {
   ledBright = prefs.getUChar("ldb", 0) % 3;
   { const uint8_t e = prefs.getUChar("emg", 1); emgAlarmOn = e != 0; emgInQuiet = e == 2; }
   openAlert = prefs.getUChar("opal", 1) % 4;
+  auroraAlert = prefs.getUChar("aual", 0) % 3;
   if (prefs.isKey("metar")) prefs.getString("metar", metarIcao, sizeof(metarIcao));
   if (prefs.isKey("dxch")) prefs.getString("dxch", dxcHost, sizeof(dxcHost));
   if (!dxcHost[0]) snprintf(dxcHost, sizeof(dxcHost), "%s", DXC_DEFAULT_HOST);
@@ -17166,7 +17962,7 @@ static const char WEB_PAGE[] PROGMEM =
   "h+='<p><small>Saved WiFi networks: '+esc(C.wifi.join(', ')||'none')+'. Passwords (WiFi, MQTT, DMR) are never shown here, cannot be changed here and are not part of the backup.</small></p>';\n"
   "h+=\"<button onclick='save()'>SAVE TO DEVICE</button><button onclick='bk()'>DOWNLOAD BACKUP</button><button onclick=\\\"$('f').click()\\\">RESTORE BACKUP</button><input type=file id=f style='display:none' onchange='rs(this)'>\";\n"
   "h+='<h2>LOGBOOK</h2><small>'+G.count+' of '+G.max+' contacts on the device. Times are UTC; a new contact gets the current time. These buttons act at once, without SAVE.</small><div class=r><div>'+inp('gc','callsign worked','',11)+'</div><div>'+inp('gf','MHz',G.lastFreq,10)+'</div><div>'+sel('gm','mode',G.modes,G.lastMode)+'</div></div><div class=r><div>'+inp('gs','RST sent','59',3)+'</div><div>'+inp('gr','RST received','59',3)+'</div><div>'+inp('gn','note','',24)+'</div></div>';\n"
-  "h+=\"<button onclick='addq()'>ADD CONTACT</button><button onclick='adif()'>DOWNLOAD ADIF</button><button onclick='clr()'>CLEAR LOGBOOK</button>\";\n"
+  "h+=\"<button onclick='addq()'>ADD CONTACT</button><button onclick='adif()'>DOWNLOAD ADIF</button><button onclick='sstv()'>LAST SSTV PICTURE</button><button onclick='clr()'>CLEAR LOGBOOK</button>\";\n"
   "if(G.recent.length){h+='<table>';for(i=0;i<G.recent.length;i++){var q=G.recent[i];h+='<tr><td>'+esc(q.time)+'<td>'+esc(q.call)+'<td>'+esc(q.freq)+'<td>'+esc(q.mode)+'<td>'+esc(q.sent)+' / '+esc(q.rcvd)+'<td>'+esc(q.note)}h+='</table><small>The newest '+G.recent.length+'. The ADIF file has them all. Edit or delete a contact on the device.</small>'}\n"
   "$('A').innerHTML=h;$('A').style.display='';$('L').style.display='none'}\n"
   "function v(i){return $(i).value.trim()}\n"
@@ -17182,6 +17978,7 @@ static const char WEB_PAGE[] PROGMEM =
   "function act(p,body,okText){msg('working...');api(p,{method:'POST',body:body}).then(function(j){if(j.ok){msg(okText);load()}else msg('NOT done: '+j.error)}).catch(gone)}\n"
   "function addq(){act('/api/log',JSON.stringify({call:v('gc'),freq:num('gf'),mode:+$('gm').value,sent:v('gs'),rcvd:v('gr'),note:v('gn')}),'Contact added.')}\n"
   "function adif(){location='/api/log.adi?t='+T}\n"
+  "function sstv(){location='/api/sstv.bmp?t='+T}\n"
   "function clr(){if(confirm('Erase ALL contacts on the device? Download the ADIF file first.'))act('/api/log/clear','CLEAR','Logbook cleared.')}\n"
   "function bk(){location='/api/backup?t='+T}\n"
   "function rs(e){if(!e.files.length)return;var r=new FileReader();r.onload=function(){post(r.result,'Backup restored.')};r.readAsText(e.files[0]);e.value=''}\n"
@@ -17622,6 +18419,20 @@ static void webHandle(WiFiClient& c) {
     for (int i = -1; i < qsoCount; i++) { const size_t n2 = qsoAdif(i, rec, sizeof(rec)); c.write((const uint8_t*)rec, n2); }
     webSetNote("logbook downloaded (ADIF)");
     Serial.printf("Web paneli: defter indirildi (%d kayit)\n", qsoCount);
+  } else if (!post && strcmp(path, "/api/sstv.bmp") == 0) {      // son SSTV resmi
+    File f = meshFsReady() ? FFat.open("/sstv.bmp", "r") : File();
+    if (!f) { webError(c, 404, "No SSTV picture yet."); }
+    else {
+      char head[200];
+      const int hn = snprintf(head, sizeof(head), "HTTP/1.1 200 OK\r\nContent-Type: image/bmp\r\nContent-Length: %u\r\nConnection: close\r\nCache-Control: no-store\r\n"
+                              "Content-Disposition: attachment; filename=\"sstv.bmp\"\r\n\r\n", (unsigned)f.size());
+      c.write((const uint8_t*)head, (size_t)hn);
+      uint8_t chunk[1024];
+      size_t n2;
+      while ((n2 = f.read(chunk, sizeof(chunk))) > 0) c.write(chunk, n2);
+      f.close();
+      webSetNote("SSTV picture downloaded");
+    }
   } else if (post && (strcmp(path, "/api/log") == 0 || strcmp(path, "/api/log/clear") == 0)) {
     char err[96] = "";
     bool ok = false;
@@ -17758,6 +18569,8 @@ static void showScreen(int id) {
   else if (id == SCR_HAM_RPTMAP) drawRptMap();
   else if (id == SCR_HAM_RPTINFO) drawRptInfo();
   else if (id == SCR_HAM_PROP)   drawPropagation();
+  else if (id == SCR_HAM_AURORA) drawAurora();
+  else if (id == SCR_HAM_SSTV)   drawHamSstv();
   else if (id == SCR_LIST)       drawListPage();
   else if (id == SCR_DETAIL)     drawDetail();
   else if (id == SCR_MENU)       drawMenu();
@@ -18182,6 +18995,14 @@ static void handleTap(int x, int y) {
 
     case SCR_HAM_PROP:
       propTap(x, y);
+      break;
+
+    case SCR_HAM_AURORA:
+      auroraTap(x, y);
+      break;
+
+    case SCR_HAM_SSTV:
+      sstvTap(x, y);
       break;
 
     case SCR_HAM_OPEN:
@@ -18753,6 +19574,7 @@ void loop() {
   losService();
   dxcService(now);
   dtmfService(now);
+  sstvService(now);
   bgMemService(now);
   tlsService(now);
   gpsService(now);
@@ -18764,6 +19586,7 @@ void loop() {
   satService(now);
   rptService();
   propService();
+  auroraService();
   msgPersistService(now);
   meshService(now);
   meshPositionService(now);

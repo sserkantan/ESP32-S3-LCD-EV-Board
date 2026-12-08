@@ -1,6 +1,47 @@
 # Sürüm geçmişi
 
-Yeni sürümler üstte. Sürüm numarası cihazda MENU ekranının altında yazar.
+Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
+
+## 5.20.1
+5.20.0 (başka bir yapay zekâ incelemesinin önerileriyle hazırlanan paket) bu sürümde denetlendi ve düzeltildi.
+- **Arduino IDE'de derlenmiyordu:** 12 işlevde varsayılan bağımsız değişken tanımın içindeydi; IDE'nin kendiliğinden ürettiği prototiplerle "default argument given" hatası veriyordu (biri de henüz tanımlanmamış `SSTV_H`'yi kullanıyordu). Varsayılan değerler dosyanın başındaki bildirimlere taşındı.
+- **Kayıt güvenliği:** yeni kayıt sırası (önce `.tmp`, sonra eskisini silip yeniden adlandırma) iki adım arasında elektrik kesilirse dosyayı kaybettiriyordu; bir sonraki kayıt da `.tmp`'yi silecekti. Artık açılışta ve her okuma / yazmada eksiksiz `.tmp` geri alınır. Okunamayan (sağlama toplamı tutmayan) defter `/qso.bad` olarak kenara alınır, üstüne yazılmaz; defter okunmadıysa kaydedilmez.
+- **Mors çözücü:** 5.20.0'daki ayrı boşluk öğrenimi kelime aralarını yutuyordu ("CQCQ DE"), hız da 20 yerine 19 WPM okunuyordu. Kelime arası, harf arası öğrenilene ve Farnsworth açıkça belli olana (harf arası > 5 nokta) kadar eski kuralla aranır; nokta süresi yine işaret ve boşluklardan birlikte kestirilir.
+- **Zaman dilimi:** `applyTimezone` dizgiyi kendi üstüne kopyalıyordu (tanımsız davranış); bilgisayarda saat dilimi boşalıyor, ayar yedeği geri yüklenemiyordu. Düzeltildi.
+- **POTA:** "qrt 2-fer" gibi gerçekten bırakmış spotlar görünüyordu; QRT'den sonra saat ya da dakika gelmiyorsa spot gizlenir.
+- **Kurallar gereği:** SOTA verisi SOTA izni gelene kadar kapalı (`SOTA (OFF)`, hiç bağlanılmaz). MESH kanal anahtarı (PSK) web panelinden ve yedekten çıkarıldı, yalnızca cihazda girilir; ekranda da anahtarın parçası gösterilmez. Hesap girilmemişse TA Mesh sunucusuna anonim bağlanılmaz (anonim bağlantı yalnızca kullanıcının seçtiği başka sunucuda).
+- Simülasyon: 976 denetim geçti (5.20 yeniliklerine göre güncellendi, kayıt kurtarma, Farnsworth ve QRT denetimleri eklendi). Kartta denenmedi.
+
+## 5.20.0
+- **Kritik ve yüksek öncelikli düzeltmeler:**
+  - **SSTV TX ses güvenliği:** geri sayım ve gönderim sırasında arka plan uyarılarının ES8311 DAC kazancını yükseltmesi engellendi; Çekirdek 0/1 durdurma el sıkışması ve bitişte ~120 ms I2S DMA sessizlik temizliği eklendi.
+  - **Mikrofon ve DSP kararlılığı:** ES7210 `micStride` kalibrasyonunun 1 sn altı kullanımda yanlış kilitlenmesi giderildi; `audioTask()` RX tamponu 20 ms'ye (640 örnek) çıkarılarak eşzamanlı TX/RX sırasında %50 örnek kaybı önlendi; DTMF tuş sesi çalarken mikrofon kendi-kendini duyma susturması ve ekran girişlerinde temiz DSP durum sıfırlaması eklendi.
+  - **Atomik depolama ve eşzamanlama:** `/qso.dat`, `/mesh.dat`, `/wx.dat`, `/sstv/i.dat` ve röle kayıtları geçici dosya + yeniden adlandırma (`.tmp` + `rename`) ve CRC32 başlığıyla atomik hale getirildi; tüm FFat erişimleri `FsLockGuard` ile, ortak indirme tamponu `tileBufMutex` ile, radar verisi `dataMutex` ile korundu. `qsoLoaded`/`sstvGalLoaded` erken kilitlenme hataları ve büyük FFat yazımlarında LCD kırpışması giderildi. `tlsCalloc()` DMA bellek kontrolü ve atomik sayaçlarla sertleştirildi.
+  - **AMBE+2 ses çözücü (`src/ambe`):** `dmrAmbeDecodeAir()` artık `mbelib-neo`'nun yerleşik `ecc.c` Golay(23,12) C0+C1 hata düzeltmesini kullanarak tam hata bildirimi, çerçeve tekrarı, uyarlanabilir yumuşatma ve sessize alma özelliklerini çalıştırır. Kullanılmayan çift G4KLX `cgolay24128` tabloları (~40 KB flash) kaldırıldı, `AmbeParms` (~7,8 KB) PSRAM'e taşındı, `pffft` ve ses sentezi NULL güvenliğiyle sertleştirildi.
+  - **Protokol ve arayüz düzeltmeleri:** MESH açılışta `meshNodeId()` başlatılır ve `meshClientMux` ile soket yarışları önlenir; APRS hızlı alıcı ön ekinde sondaki boşluk (ör. WTSAPP `@takmaad `) korunur; APRS, MESH ve DX Cluster liste kaymalarında seçili öğe indeksi korunur; APRS hava grafiği işaretsiz taşma, LOS `0/0` bölme ve Fresnel çizgi taşması, Openings ikinci kare düşürme ve XML varlık çözümleme, Clock ±180° gün doğumu/batımı ve çift çizim, Radar ölü-hesap taşması ve `dataDirty` takılması, DMR WebSocket parçalanmış çerçeve ve UDP kaynak doğrulama hataları giderildi.
+- **Sistem, Web Paneli ve donanım:**
+  - **Web OTA güncelleme:** Web panelinden `.bin` yazılım yükleme; güvenlik için cihazın `WEB SETUP` ekranında fiziksel **ARM OTA** onayı gerekir (120 sn sonra kendiliğinden kapanır). Web paneline `Host`/`Origin` CSRF koruması, 6 haneli PIN ve girdi doğrulama sertleştirmeleri eklendi.
+  - **Yedekleme `schema: 2`:** yeni zaman dilimi, yerel ADS-B, özel uydular, APRS/MESH sunucu/port/TLS/PSK ve izleme listesi ayarlarını kapsar (şifreler hâlâ hariçtir).
+  - **Zaman dilimi / yaz saati (`HOME > SETTINGS > TIMEZONE`):** hazır POSIX TZ seçenekleri ve özel TZ girişi (cihazda ve web panelinde).
+  - **Sistem tanı (`HOME > SETTINGS > SYS INFO` ve `/api/diag`):** yazılım/donanım sürümü, çalışma süresi, sıfırlama nedeni, WiFi/RSSI/kopma, iç bellek/DMA, PSRAM, görev yığın payı, FFat doluluğu, GPS/NMEA ve alt sistem durumu (1 Hz canlı).
+  - **Donanım:** SUB3 (800×480) için GT1151 (`0x14`) dokunmatik sürücüsü, 14 MHz piksel saati ve tam menü/mod gezintisi; otomatik PA susturma; GPS 1024 B tampon, NMEA sağlama toplamı doğrulaması ve GGA-only fix desteği.
+- **HAM RADIO yenilikleri:**
+  - **SSTV:** 10 modun tümünde gönderme (**Robot 72**, **PD 90**, **Scottie DX** eklendi), isteğe bağlı gönderim sonu **CW ID** kuyruğu, `CABLE` için izolatör/zayıflatıcı uyarısı; alıcıda elle **MODE** seçimi, **FORCE START** (VIS kaçırıldığında), **SL+ / SL-** eğiklik ayarı ve satır içi eğiklik ölçekleme.
+  - **Mors:** çalıştırıcıda **Farnsworth** aralığı ve **Koch yöntemi (`L1..L40`)**; çözücüde 450–1650 Hz 9 bantlı canlı ton/SNR ayar çubuğu ve ayrı işaret/boşluk hız öğrenimi.
+  - **POTA / SOTA ve izleme listesi (`WATCH`):** POTA sayfasına **SOTA** (Summits on the Air, `api2.sota.org.uk`) sekmesi, QRT kelime sınırı düzeltmesi; DX Cluster ve POTA/SOTA'da çağrı işareti/önek uyarı listesi (`WATCH`). DX Cluster 10,5 GHz'e kadar (23 cm / 13 cm / QO-100) ve tam RFC-854 Telnet IAC desteği.
+  - **LOGBOOK ve ADIF 3.1.4:** anlık kayıt (`MODE` dahil), cihazda UTC tarih/saat düzenleme (`YYYYMMDD HHMM`), **FIND** arama, **DUPE** uyarısı, **STATS** özet ekranı; ADIF 3.1.4 `D-STAR`, `2190m`/`630m`/`33cm`/`9cm` bantları, kesilmemiş `STATION_CALLSIGN` ve POTA/SOTA `SIG`/`SIG_INFO` etiketleri.
+  - **REPEATERS ve LOS:** `CROSS` mod süzgeci, 12 kayıtlı `MY LIST` dolu bildirimi, web panelinden özel bölge röle CSV yükleme (`/api/repeaters/up`), LOS sayfasında röle yüksekliği, serbest uzay yol kaybı (**FSPL dB**) ve tahmini alım düzeyi (**dBm**).
+  - **PROPAGATION ve EMERGENCY:** 80m–10m Gece/Gündüz **HF Bant Koşul Matrisi**, Aurora Güney Yarımküre desteği ve `VHF -> SEEN` yükselme uyarısı; Emergency sayfasında standart ondalıklı CTCSS tonları ve yeni **IARU / INTL** sekmesi.
+- **Diğer modlar:**
+  - **MESH:** AES-128/256-CTR kanal PSK şifreleme/çözme (`NONE` / `AQ==` / özel Base64), isteğe bağlı TLS (`8883`), özel port, anonim sunucu desteği, Türkiye dışı bölgesel harita ve düğüm değişikliklerinin düzenli kaydı.
+  - **APRS:** yapılandırılabilir APRS-IS sunucu/port, dokunmatik harita kaydırma (`^ v < >` ve `CENTER`), konumsuz `_` hava paketleri ve 24 saatlik/gece yarısı yağış (`p`/`P`), OSM HTTP 429/403 bekleme ve dostça `DATA SAVER` uyarısı.
+  - **DMR:** 11-tap half-band FIR yükseltme (8 → 16 kHz) ve son konuşmayı tekrar çalan 12 saniyelik **REPLAY** tamponu.
+  - **Uydular:** Güneş/Gölge (`SUN`/`ECL`) göstergesi, 2 özel NORAD `CATNR` yuvası, seçilebilir Doppler adımı (`5 / 2.5 / 1 kHz` ve RS-44/FO-29 için 100 Hz `LINEAR`), elle `REF TLE` yenileme ve NVS'te kalıcı geçiş uyarıları.
+  - **Radar:** akışlı JSON ayrıştırma, yerel `dump1090`/`readsb` (`LOCAL ADS-B`) kaynağı, hızlı süzgeç (`ALL / MIL / EMG / LOW<10k / HI>10k`) ve METAR pist yan/karşı rüzgâr (`RWY`) göstergesi.
+- **Veri, lisans ve derleme araçları:**
+  - `Code/repeaters.csv` temizlendi (653 → 637 doğrulanmış kayıt; bozuk satır, karakter bozulmaları ve mükerrer kayıtlar giderildi) ve `scripts/validate_repeaters.py` doğrulama betiği eklendi.
+  - Depo lisansı **GNU GPL v3.0 (`GPL-3.0-or-later`)** sürümüne yükseltildi (`LICENSE`).
+  - Tekrarlanabilir derleme için `sketch.yaml` (Arduino CLI), `platformio.ini` (PlatformIO) ve GitHub Actions CI (`.github/workflows/build.yml`) eklendi.
 
 ## 5.19.1
 - Kalan veri kaybı riski kapatıldı: dosya bölümü bağlanamadığında kod onu kendiliğinden biçimlendirebiliyordu (CLEAR MAP CACHE'te ve harita karosu ile röle listesi ilk açılırken "formatOnFail"). Artık yalnızca bölüm hiç kullanılmamışsa (baştaki 16 KB tamamen boş flaş) ilk açılışta biçimlendirilir. İçinde veri olabilecek bir bölüm asla kendiliğinden biçimlendirilmez: CLEAR MAP CACHE hiçbir şey silmez, satırda "STORAGE ERROR" görünür; biçimlendirme yalnızca FACTORY RESET'tedir.

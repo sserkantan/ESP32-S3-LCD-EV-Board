@@ -592,7 +592,8 @@ mbe_magnitude_squared_sum(const float* restrict fft, int start, int end) {
 void
 mbe_synthesizeUnvoicedFFTWithNoise(float* restrict output, mbe_parms* restrict cur_mp, mbe_parms* restrict prev_mp,
                                    mbe_fft_plan* restrict plan, const float* restrict noise_buffer) {
-    if (MBE_UNLIKELY(!output || !cur_mp || !prev_mp || !plan || !noise_buffer)) {
+    if (MBE_UNLIKELY(!output || !cur_mp || !prev_mp || !plan || !noise_buffer || !plan->setup || !plan->Uw
+                     || !plan->Uw_fft || !plan->Uw_out || !plan->work)) {
         return;
     }
 

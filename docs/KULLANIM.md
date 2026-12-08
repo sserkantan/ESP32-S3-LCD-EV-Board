@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v5.19.1 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v5.20.1 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -52,7 +52,7 @@ Cihaz her açılışta HOME ekranıyla başlar. Bir kutuya dokunmak o bölümü 
 | DMR | BrandMeister'da kim, hangi grupta konuşuyor |
 | SATELLITES | Amatör uyduların geçişleri |
 | MESH | Meshtastic ağındaki mesajlar ve düğümler |
-| HAM RADIO | İşaret istasyonları, bant planı, röleler, yayılım, araçlar, defter, POTA spotları, acil durum frekansları |
+| HAM RADIO | İşaret istasyonları, bant planı, röleler, yayılım, araçlar, defter, DX CLUSTER, POTA / SOTA spotları, acil durum frekansları |
 | CLOCK | İstasyon saati: UTC ve yerel saat, lokator, gün doğumu ve batımı, gece-gündüz haritası ([HAM RADIO bölümünde](#clock) anlatılır) |
 | GPS | Karta bağlı GPS modülünden konum ([GPS](#9c-gps) bölümü) |
 | SETTINGS | Bütün modların ortak ayarları |
@@ -76,9 +76,11 @@ HOME > SETTINGS.
 | LOCATION | Konum adı, enlem, boylam |
 | CALLSIGN | Çağrı işareti (ör. TA1ABC ya da TA1ABC-7) |
 | UNITS | Uzaklık, irtifa ve hız birimleri |
+| TIMEZONE | Yerel saat dilimi ve yaz saati (DST) kuralı; hazır POSIX TZ seçenekleri (varsayılan `TRT-3`) ya da web panelinden özel TZ dizesi |
 | SCREEN & LED | Ekranın kendiliğinden kapanması, durum LED'i, ekran yönü, dokunmatik testi (aşağıda) |
 | SOUND | Ses düzeyi, mesaj sesleri, dokunma sesi, sessiz saatler (aşağıda) |
-| FACTORY RESET | Bütün ayarları, WiFi bilgisini, mesajları, görüşme defterini, hava geçmişini, SSTV resmini ve harita belleğini siler; onay ister. Önce web panelinden defteri (DOWNLOAD ADIF) ve resmi yedekleyin |
+| SYS INFO | Canlı sistem tanı sayfası (alttaki düğme): yazılım/donanım sürümü, çalışma süresi ve sıfırlama nedeni, WiFi/RSSI/kopma, iç bellek/DMA, PSRAM, görev yığın payı, FFat doluluğu, GPS/NMEA, zaman dilimi ve alt sistem durumu (web panelinde `/api/diag` olarak da sunulur) |
+| FACTORY RESET | Bütün ayarları, WiFi bilgisini, NVS'teki APRS mesajları ile uydu uyarılarını ve FFat bölümündeki MESH mesaj/düğümlerini, görüşme defterini, hava geçmişini, 24 resimli SSTV galerisini ve harita belleğini siler; onay ister. Önce web panelinden defteri (DOWNLOAD ADIF), ayar yedeğini ve SSTV resimlerini yedekleyin |
 
 ### WIFI
 
@@ -109,7 +111,7 @@ Cihaz en çok üç ağı şifreleriyle saklar. Açılışta ve bağlantı kopunc
 
 ### WEB SETUP (web yönetim paneli)
 
-Uzun metinleri ekran klavyesi yerine telefondan ya da bilgisayardan girmek ve ayarları yedeklemek için. WIFI sayfasındaki **WEB** düğmesiyle açılır.
+Uzun metinleri ekran klavyesi yerine telefondan ya da bilgisayardan girmek, ayarları yedeklemek, özel röle listesi yüklemek ve yazılım güncellemek için. WIFI sayfasındaki **WEB** düğmesiyle açılır.
 
 <table><tr>
 <td align="center"><img src="img/manual/web-setup.png" width="240" alt="WEB SETUP sayfası"><br>Cihazdaki sayfa</td>
@@ -120,11 +122,13 @@ Uzun metinleri ekran klavyesi yerine telefondan ya da bilgisayardan girmek ve ay
 2. Aynı WiFi ağındaki telefonda ya da bilgisayarda tarayıcıya o adresi yazın, PIN'i girin.
 3. Değişiklikleri yapıp **SAVE TO DEVICE**'a basın. Hatalı bir alan varsa hiçbir şey kaydedilmez, sayfa nedenini yazar.
 
-- **Düzenlenebilenler:** konum, çağrı işareti, APRS beacon metinleri, hızlı alıcılar ve hızlı metinler, DMR grupları, kendi röleleriniz, MESH sunucu / kullanıcı adı / kök konu / kanal ve ses ayarları.
-- **LOGBOOK:** görüşme ekleme, son görüşmeler, **DOWNLOAD ADIF** (bütün görüşmeler `evboard-log.adi` dosyası olarak), **LAST SSTV PICTURE** (son SSTV resmi, BMP) ve **CLEAR LOGBOOK**. Bunlar SAVE gerektirmez, hemen uygulanır. [LOGBOOK bölümüne](#logbook) bakın.
-- **DOWNLOAD BACKUP / RESTORE BACKUP:** ayarları `evboard-backup.json` dosyası olarak indirir ve aynı dosyadan geri yükler.
+- **Düzenlenebilenler:** konum, zaman dilimi/DST, çağrı işareti, yerel ADS-B adresi, APRS sunucu/port ve beacon metinleri, hızlı alıcılar ve hızlı metinler, DMR grupları, özel uydular ve Doppler adımı, kendi röleleriniz, MESH sunucu / port / TLS / kullanıcı adı / kök konu / kanal (kanal anahtarı PSK yalnızca cihazda girilir; panelde görünmez, yedeğe girmez), DX/POTA izleme listesi ve ses ayarları.
+- **LOGBOOK:** görüşme ekleme, son görüşmeler, **DOWNLOAD ADIF** (bütün görüşmeler `evboard-log.adi` dosyası olarak), **LAST SSTV PICTURE** (en son alınan SSTV resmi, BMP) ve **CLEAR LOGBOOK**. Bunlar SAVE gerektirmez, hemen uygulanır. [LOGBOOK bölümüne](#logbook) bakın.
+- **CUSTOM REPEATER CSV:** Türkiye dışındaki ya da kendi derlediğiniz bir röle CSV dosyasını (en çok 256 KB, başlık `city,...` ve `,rx,` sütunu içermeli) cihaza yükler; **RESET DEFAULT** varsayılan listeye döner.
+- **FIRMWARE UPDATE (OTA):** derlenmiş `.bin` yazılım dosyasını tarayıcıdan cihaza yükler. Güvenlik gereği yüklemeden önce cihazın `WEB SETUP` ekranındaki fiziksel **ARM OTA** düğmesine dokunmanız gerekir; 120 saniye içinde yükleme başlamazsa kendiliğinden kapanır.
+- **DOWNLOAD BACKUP / RESTORE BACKUP (`schema: 2`):** ayarları `evboard-backup.json` dosyası olarak indirir ve geri yükler (eski `schema: 1` yedekleri de okunur).
 - **Şifreler** (WiFi, MQTT, DMR) panelde gösterilmez, oradan değiştirilemez ve yedeğe girmez; bunlar yalnızca cihazın klavyesinden girilir.
-- **Güvenlik:** panel yalnızca bu sayfa açıkken çalışır; sayfadan çıkınca kapanır. Her açılışta PIN değişir, beş yanlış denemede panel kilitlenir (sayfadan çıkıp yeniden girin). Bağlantı şifresiz HTTP'dir; yalnızca güvendiğiniz kendi ağınızda kullanın, ortak ağlarda açmayın.
+- **Güvenlik:** panel yalnızca bu sayfa açıkken çalışır; sayfadan çıkınca kapanır. Her açılışta PIN değişir, beş yanlış denemede panel kilitlenir (sayfadan çıkıp yeniden girin) ve `Host`/`Origin` CSRF denetimi uygulanır. Bağlantı şifresiz HTTP'dir; yalnızca güvendiğiniz kendi ağınızda kullanın, ortak ağlarda açmayın.
 - Sayfa açıkken diğer modlar bekler ve ekran kendiliğinden kapanmaz.
 
 ### SCREEN & LED
@@ -174,7 +178,7 @@ HOME > SETTINGS > SOUND. Kartın hoparlör bağlantısına bir hoparlör takıl�
 
 ## 4. Uçak radarı
 
-Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS-B ağından (adsb.fi ve adsb.lol) gelir.
+Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS-B ağından (adsb.fi ve adsb.lol) ve isteğe bağlı olarak yerel ağınızdaki `dump1090` / `readsb` alıcısından (`LOCAL ADS-B`) akışlı JSON ayrıştırıcıyla gelir.
 
 <table><tr>
 <td align="center"><img src="img/radar.png" width="240" alt="Radar"><br>Radar</td>
@@ -187,7 +191,7 @@ Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS
 - **Veriden düşen uçak** 90 saniye boyunca tahmini konumuyla gösterilir.
 - **Güzergâh** gönüllülerin tuttuğu bir veritabanından gelir ve yanlış olabilir; uçağın konumu ve yönüyle bağdaşmayan güzergâh gösterilmez.
 - **Acil durum kodu (sürüm 5.11):** menzildeki bir uçak 7500 (kaçırılma), 7600 (telsiz arızası) ya da 7700 (genel acil durum) yayınlarsa radar onu kırmızı çizer, sol üstte kodu ve çağrı adını yazar, sesli uyarı verir ve LED hızlı kırmızı yanar. Aynı uçak 30 dakikada bir kez öter; uyarı uçağın ayrıntı sayfası açılınca, uçak listeden çıkınca ya da 10 dakika sonra susar. Ayar APRS acil durum alarmıyla ortaktır: SETTINGS > SOUND > EMERGENCY ALARM.
-- **AIRPORT WEATHER (MENU, sürüm 5.11):** önce konumunuzun 400 km çevresindeki METAR veren meydanların listesi gelir (sürüm 5.12): ICAO kodu, adı, uzaklığı, rüzgâr, sıcaklık ve uçuş kategorisi; en yakın 20 meydan, 10'arlı iki sayfa (**PAGE**). Meydan listesi günde bir (konum değişince hemen), raporlar sayfa açıkken 10 dakikada bir yenilenir. Bir satıra dokununca o meydanın ayrıntısı açılır; listede olmayan bir meydan için **CODE** ile dört harfli ICAO kodunu girin (ör. EGLL). Ayrıntı sayfası METAR ve TAF'ı gösterir (NOAA Aviation Weather Center, aviationweather.gov); orada **STATION** başka bir kod girmeye, **BACK** listeye dönmeye yarar. Rapor çözülür: rüzgâr (G = hamle), görüş, hava olayı, bulutlar, sıcaklık ve çiy noktası, QNH; sağ üstte uçuş kategorisi (VFR / MVFR / IFR / LIFR, ABD sınırlarına göre). Altta ham TAF, değişim gruplarından bölünmüş olarak. Sayfa açıkken 10 dakikada bir yenilenir; **UPDATE** en çok dakikada bir. Uçuş planlaması için değildir.
+- **AIRPORT WEATHER (MENU, sürüm 5.11):** önce konumunuzun 400 km çevresindeki METAR veren meydanların listesi gelir (sürüm 5.12): ICAO kodu, adı, uzaklığı, rüzgâr, sıcaklık ve uçuş kategorisi; en yakın 20 meydan, 10'arlı iki sayfa (**PAGE**). Meydan listesi günde bir (konum değişince hemen), raporlar sayfa açıkken 10 dakikada bir yenilenir. Bir satıra dokununca o meydanın ayrıntısı açılır; listede olmayan bir meydan için **CODE** ile dört harfli ICAO kodunu girin (ör. EGLL). Ayrıntı sayfası METAR ve TAF'ı gösterir (NOAA Aviation Weather Center, aviationweather.gov); orada **STATION** başka bir kod girmeye, **BACK** listeye dönmeye yarar. Rapor çözülür: rüzgâr (G = hamle), görüş, RVR ve rüzgâr kesmesi (WS), hava olayı, bulutlar, sıcaklık ve çiy noktası, QNH; sağ üstte uçuş kategorisi (VFR / MVFR / IFR / LIFR, ABD sınırlarına göre). **RWY** satırındaki `-` / `+` düğmeleriyle pist yönünü (10° adımlarla) seçerek karşı/arka rüzgâr ve yan rüzgâr bileşenlerini görebilirsiniz. Altta ham TAF, değişim gruplarından bölünmüş olarak yer alır. Sayfa açıkken 10 dakikada bir yenilenir; **UPDATE** en çok dakikada bir. Uçuş planlaması için değildir.
 
 <table><tr>
 <td align="center"><img src="img/manual/radar-menu.png" width="240" alt="Radar menüsü"><br>MENU</td>
@@ -202,6 +206,8 @@ Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS
 | LABELS | Uçak etiketlerinin ne kadar süre göründüğü |
 | TRAILS | Uçakların arkasındaki izler |
 | MOTION | Güncellemeler arasında akıcı hareket |
+| FILTER | Hızlı uçak süzgeci: ALL / MIL (askeri) / EMG (acil) / LOW<10k / HI>10k |
+| LOCAL ADS-B | Yerel ağınızdaki `dump1090` / `readsb` JSON adresi (ör. `http://192.168.1.50/data/aircraft.json`); boşsa yalnızca çevrimiçi ağlar kullanılır |
 
 ## 5. APRS haritası
 
@@ -211,17 +217,18 @@ OpenStreetMap haritası üzerinde çevrenizdeki APRS istasyonlarını gösterir.
 |---|---|
 | HOME | Açılış ekranına dönüş |
 | `-` / `+` | Uzaklaştırma / yakınlaştırma |
+| `^ v < >` / `CENTER` | Haritayı dokunarak kaydırma (kenar oklarıyla); kaydırıldığında sarı `CENTER` düğmesi konuma geri ortalar |
 | MENU | APRS menüsü |
 | LIST | İstasyon listesi |
 | Zarf | Mesajlar; okunmamış mesaj varsa sarıya döner |
 
 <img src="img/manual/aprs-map.png" width="240" alt="Harita görünümü"><br>Harita görünümü. Harita: © OpenStreetMap katkıcıları.
 
-- **İstasyona dokunmak:** ayrıntı (son duyulma, uzaklık, hız, yorum; hava istasyonlarında sıcaklık, rüzgâr, nem, basınç).
-- **Hava grafiği:** hava istasyonunun sayfasında **GRAPH** düğmesi vardır. Cihazın dinlediği süre boyunca (en çok 24 saat) sıcaklığı, basıncı ve rüzgârı (hamleler nokta olarak) gösterir. En çok 8 hava istasyonu için 10 dakikada bir nokta saklanır; yalnızca APRS bağlıyken birikir (STAY CONNECTED başka modlarda da sürdürür). Sürüm 5.17'den beri geçmiş cihazda saklanır, kapanınca silinmez; son 24 saat tutulur. Noktalar yalnızca saat kuruluyken eklenir (internet ya da GPS saati). Dosya ekran uykudayken ya da en geç iki saatte bir yazılır; kapanmadan hemen önceki en çok iki saatlik kısım kaybolabilir. İkiden az nokta varsa sayfada "Collecting data" yazar.
+- **İstasyona dokunmak:** ayrıntı (son duyulma, uzaklık, hız, yorum; hava istasyonlarında sıcaklık, rüzgâr, nem, basınç, 1 saatlik / 24 saatlik / gece yarısı yağış). Konumsuz `_` hava durumu paketleri de bilinen istasyonlara işlenir.
+- **Hava grafiği:** hava istasyonunun sayfasında **GRAPH** düğmesi vardır. Cihazın dinlediği süre boyunca (en çok 24 saat) sıcaklığı, basıncı ve rüzgârı (hamleler nokta olarak) gösterir. En çok 8 hava istasyonu için 10 dakikada bir nokta saklanır; yalnızca APRS bağlıyken birikir (STAY CONNECTED başka modlarda da sürdürür). Geçmiş FFat'ta (`/wx.dat`) atomik (`.tmp` + `rename`) olarak saklanır, kapanınca silinmez; son 24 saat tutulur. Noktalar yalnızca saat kuruluyken eklenir (internet ya da GPS saati). Dosya ekran uykudayken ya da en geç iki saatte bir yazılır; kapanmadan hemen önceki en çok iki saatlik kısım kaybolabilir. İkiden az nokta varsa sayfada "Collecting data" yazar.
 
 <img src="img/manual/aprs-wx-graph.png" width="240" alt="Hava grafiği"><br>Hava grafiği
-- **Harita karoları** bir kez indirilir ve cihazda saklanır. Bellek dolunca cihaz, kendi konumunuzun ve o an baktığınız yerin dışındaki karoları silerek yer açar.
+- **Harita karoları** bir kez indirilir ve cihazda saklanır. Bellek dolunca cihaz, kendi konumunuzun ve o an baktığınız yerin dışındaki karoları silerek yer açar. DATA SAVER açıkken ya da OSM hız sınırında (HTTP 429) haritada açıklayıcı sarı uyarı şeridi görünür.
 
 <table><tr>
 <td align="center"><img src="img/aprs-station-list.png" width="240" alt="İstasyon listesi"><br>İstasyon listesi</td>
@@ -241,7 +248,7 @@ APRS'te bir istasyon konumunu Mic-E "Emergency" durumuyla gönderirse (el telsiz
 
 ### APRS ayarları
 
-MENU > APRS SETTINGS.
+MENU > APRS SETTINGS (iki sayfa; `<` ve `>` ile geçilir).
 
 <table><tr>
 <td align="center"><img src="img/manual/aprs-settings.png" width="240" alt="APRS ayarları"><br>APRS SETTINGS</td>
@@ -254,9 +261,11 @@ MENU > APRS SETTINGS.
 | MAP BRIGHTNESS | Haritanın parlaklığı |
 | CALLSIGN LABELS | İstasyonların yanında çağrı işareti |
 | KEEP STATIONS | Duyulmayan istasyonun haritada kalma süresi |
-| CLEAR MESSAGES | Saklanan mesajları siler; ikinci dokunuş onaylar |
-| CLEAR MAP CACHE | Yalnızca saklanan harita karolarını siler; defter, mesajlar, hava geçmişi ve SSTV resmi korunur (5.18.1). Dosya bölümü açılamıyorsa "STORAGE ERROR" yazar ve hiçbir şey silinmez (5.19.1); bölümü yalnızca FACTORY RESET biçimlendirir. Doluluk oranını gösterir; ikinci dokunuş onaylar |
 | STAY CONNECTED | APRS bağlantısını başka modlarda da açık tutar (OFF / IN ALL MODES); ayrıntısı [MESH bölümünde](#8b-mesh-meshtastic) |
+| APRS SERVER | APRS-IS sunucu adresi (varsayılan `rotate.aprs2.net`; değişince yeniden bağlanır) |
+| PORT | APRS-IS port numarası (varsayılan `14580`) |
+| CLEAR MESSAGES | NVS'te saklanan APRS mesajlarını siler; ikinci dokunuş onaylar |
+| CLEAR MAP CACHE | Yalnızca FFat'taki harita karolarını siler; NVS'teki APRS mesajları ile FFat'ta atomik (`.tmp` + `rename`) olarak tutulan görüşme defteri, MESH mesaj/düğümleri, hava geçmişi ve 24 resimli SSTV galerisi korunur. Dosya bölümü açılamıyorsa "STORAGE ERROR" yazar ve hiçbir şey silinmez; bölümü yalnızca FACTORY RESET biçimlendirir. Doluluk oranını gösterir; ikinci dokunuş onaylar |
 
 ### Konum bildirme (BEACON)
 
@@ -264,7 +273,7 @@ Varsayılan olarak **kapalıdır**. Açarsanız konumunuz APRS ağına gönderil
 
 ## 6. APRS mesajları
 
-Haritadaki zarf simgesi ya da MENU > MESSAGES. Son 35 mesaj cihaz kapansa da saklanır.
+Haritadaki zarf simgesi ya da MENU > MESSAGES. Son 35 mesaj cihazın NVS belleğinde saklanır ve kapanınca silinmez.
 
 <table><tr>
 <td align="center"><img src="img/manual/aprs-messages.png" width="240" alt="Mesaj listesi"><br>Mesaj listesi</td>
@@ -296,7 +305,7 @@ NEW'e basınca önce alıcı, sonra metin seçilir.
 - **Hazır alıcıya dokunmak** onu seçer. TYPE CALLSIGN ile klavyeden yazılır.
 - **Hazır metne dokunmak** klavyeyi o metinle açar; OK gönderir, isterseniz önce düzeltirsiniz. TYPE TEXT boş klavye açar.
 - **Boş satıra dokunmak** yeni alıcı ya da metin ekler. **X** satırı siler.
-- **Ön ek:** alıcıya, her mesajın başına konacak bir yazı tanımlanabilir. APRS–WhatsApp geçidi (WTSAPP) için bu `@takmaad ` biçimindedir (sonunda boşlukla). Geçidin kullanımı için [wtsapp.org](https://wtsapp.org) sayfasına bakın.
+- **Ön ek:** alıcıya, her mesajın başına konacak bir yazı tanımlanabilir. APRS–WhatsApp geçidi (WTSAPP) için bu `@takmaad ` biçimindedir (sondaki boşluk korunur). Geçidin kullanımı için [wtsapp.org](https://wtsapp.org) sayfasına bakın.
 - Mesaj en çok 64 karakterdir (ön ek dahil) ve yalnızca ASCII harfler içerir.
 
 ## 7. DMR izleme
@@ -313,15 +322,16 @@ BrandMeister ağında, seçtiğiniz konuşma gruplarında o an kimin konuştuğu
 - **Grup seçme:** listede bir satıra dokununca o satırın grubu dinlenmeye başlar (seçim saklanır). Ses her zaman tek gruptan gelir; iki grubun sesi karışmaz.
 - **Sayfa değiştirme:** listenin üstündeki **<** ve **>** düğmeleri.
 - **GROUPS:** listede hangi grupların görüneceği. TURKEY (286…) açıkken 286 ile başlayan bütün gruplar izlenir; ayrıca beş grup numarası girilebilir.
-- **LISTEN** dinlenen grubun sesini hoparlörden çalar. Cihaz BrandMeister'a DMR numaranız ve hotspot şifrenizle (GROUPS > ACCOUNT) girer; ses DMR'ın kendi kodeğiyle (AMBE+2) gelir ve cihazda yazılımla çözülür. **VOL- / VOL+** ses düzeyini ayarlar.
-- Çözücü açık kaynaklıdır (OpenDMR / mbelib-neo) ve telsize göre biraz daha metalik duyulur. Cihaz yalnızca dinler, yayın yapmaz.
+- **LISTEN** dinlenen grubun sesini hoparlörden çalar. Cihaz BrandMeister'a DMR numaranız ve hotspot şifrenizle (GROUPS > ACCOUNT) girer; ses DMR'ın kendi kodeğiyle (AMBE+2) gelir ve cihazda yazılımla çözülür (`mbelib-neo` tam Golay C0+C1 hata gizleme ve 8 → 16 kHz **11-tap half-band FIR** yükseltme). **VOL- / VOL+** ses düzeyini ayarlar.
+- **REPLAY / STOP:** son duyulan DMR konuşmasının son 12 saniyesi PSRAM'de tutulur; **REPLAY** düğmesi o konuşmayı tekrar çalar, **STOP** durdurur.
+- Çözücü açık kaynaklıdır (OpenDMR / `mbelib-neo`) ve telsize göre biraz daha metalik duyulur. Cihaz yalnızca dinler, yayın yapmaz.
 - Her konuşmanın sonunda seri monitörde çözmenin ne kadar sürdüğü yazar (`DMR ses: konusma cozuldu ...`); paket başına 60 ms'nin altında kalmalıdır. Kart yetişemezse sayfada "decoding too slow" yazar.
 
 Bu mod sürekli veri çeker (yaklaşık saatte 25 MB).
 
 ## 8. Uydular
 
-Sekiz amatör uydunun (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) konumunuzdan görülen 48 saatlik geçişlerini gösterir. Yörünge verisi CelesTrak'tan 12 saatte bir alınır ve cihazda saklanır; hesap cihazda yapılır. İlk açılışta hesap birkaç saniye ile yarım dakika arası sürebilir.
+Sekiz yerleşik amatör uydu (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) ve isteğe bağlı 2 özel NORAD `CATNR` uydusunun konumunuzdan görülen 48 saatlik geçişlerini gösterir. Yörünge verisi CelesTrak'tan 12 saatte bir alınır (ya da listedeki **REF TLE** düğmesiyle elle yenilenir) ve cihazda saklanır; hesap cihazda yapılır. İlk açılışta hesap birkaç saniye ile yarım dakika arası sürebilir.
 
 <table><tr>
 <td align="center"><img src="img/manual/sat-passes.png" width="240" alt="Geçiş listesi"><br>Geçiş listesi</td>
@@ -329,19 +339,19 @@ Sekiz amatör uydunun (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) 
 <td align="center"><img src="img/manual/sat-pass.png" width="240" alt="Geçiş sayfası"><br>Geçiş sayfası</td>
 </tr></table>
 
-- **Geçiş listesi:** bütün uyduların geçişleri zamana göre tek listede. Sütunlar: uydu, gün, doğuş saati, en yüksek açı, süre, kalan süre. Yüksek geçişler (40° üstü) sarı yazılır; el telsiziyle en kolay olanlar bunlardır.
+- **Geçiş listesi:** bütün uyduların geçişleri zamana göre tek listede. Sütunlar: uydu, gün, doğuş saati, en yüksek açı, süre, kalan süre (aktif geçişte `IN PROGRESS`), Güneş/Gölge (`SUN` / `ECL`) göstergesi. Yüksek geçişler (40° üstü) sarı yazılır; el telsiziyle en kolay olanlar bunlardır. Alttaki **REF TLE** düğmesi yörünge verisini elle yeniler.
 - **Satıra dokunmak:** o uydunun sayfası. Dinleme ve gönderme frekansı, ton, uydunun şu anki yönü ve sıradaki geçişleri.
 - **Geçişe dokunmak:** geçiş sayfası.
   - Gökyüzü çizimi: ortası tepe noktası, dış halka ufuk, kuzey yukarıda. Dolu nokta doğuş, boş halka batış; geçiş sürerken sarı nokta uydunun o anki yeridir.
-  - Doğuş, en yüksek nokta ve batış saatleri ile yönleri.
+  - Doğuş, en yüksek nokta ve batış saatleri, yönleri ve Güneş/Gölge (`SUN` / `ECL`) durumu.
   - Frekanslar: geçişten önce doğuştaki ve batıştaki Doppler kaymalı değerler; geçiş sürerken o an ayarlanacak frekans.
-  - ALARM: o geçiş için hoparlörden sesli uyarı kurar (doğuştan önce ve doğuş anında). Cihaz kapanınca silinir.
+  - **ALARM:** o geçiş için hoparlörden sesli uyarı kurar (doğuştan önce ve doğuş anında). En çok 6 uyarı NVS'te kalıcı olarak saklanır ve cihaz kapanıp açıldığında korunur (dolduğunda "ALARMS FULL (6/6)" uyarısı verir).
 
-**DOPPLER düğmesi** (geçiş sayfasında) adım tablosunu açar. El telsizleri 5 kHz adımla ayarlandığı için tablo, geçiş boyunca dinleme ve gönderme frekansının hangi saatte hangi adıma geçeceğini verir; geçiş sürerken geçerli satır sarı gösterilir. Üstte uydunun o anki yönü (AZ, pusula yönüyle) ve ufuktan yüksekliği (EL) büyük yazılır; anteni oraya çevirirsiniz.
+**DOPPLER düğmesi** (geçiş sayfasında) adım tablosunu açar. Seçilen adıma göre (`5 / 2.5 / 1 kHz` ya da RS-44 / FO-29 gibi doğrusal transponder'lar için 100 Hz `LINEAR` kipi) geçiş boyunca dinleme ve gönderme frekansının hangi saatte hangi adıma geçeceğini verir; geçiş sürerken geçerli satır sarı gösterilir. Üstte uydunun o anki yönü (AZ, pusula yönüyle) ve ufuktan yüksekliği (EL) büyük yazılır; anteni oraya çevirirsiniz.
 
 <img src="img/manual/sat-doppler.png" width="240" alt="Doppler adım tablosu">
 
-Cihaz bir uydunun o an açık olup olmadığını bilmez; yalnızca gökyüzündeki yerini hesaplar. Bazı uydular programla ya da yalnızca güneş ışığında çalışır; bu notlar uydu sayfasında yazar.
+Cihaz bir uydunun o an açık olup olmadığını bilmez; yalnızca gökyüzündeki yerini ve güneş ışığında olup olmadığını hesaplar. Bazı uydular programla ya da yalnızca güneş ışığında çalışır; bu notlar uydu sayfasında yazar.
 
 ### Uydu ayarları
 
@@ -356,13 +366,15 @@ MENU > SATELLITE SETTINGS.
 |---|---|
 | LOWEST PASS SHOWN | En yüksek noktası bu açının altında kalan geçişler listelenmez (5, 10, 20, 30°) |
 | ALARM | Uyarının doğuştan kaç dakika önce çalacağı (1, 2, 5) |
+| DOPPLER STEP | Doppler tablosu adımı: `5 kHz` / `2.5 kHz` / `1 kHz` / `LINEAR` (100 Hz, SSB/CW doğrusal uydular için) |
 | SATELLITES | İzlenecek uydular. RS-44 ve FO-29 için SSB/CW telsiz gerekir; FM el telsizi kullanıyorsanız kapatabilirsiniz |
+| CUSTOM SAT 1 / 2 | En çok 2 özel uydu için NORAD katalog numarası (`CATNR`; web panelinden de ayarlanır) |
 
 ## 8b. MESH (Meshtastic)
 
-Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve aynı yoldan mesaj gönderir; ek donanım gerekmez. Varsayılan sunucu TA Mesh topluluk sunucusudur (mqtt.tamesh.org).
+Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve aynı yoldan mesaj gönderir; ek donanım gerekmez. Varsayılan sunucu TA Mesh topluluk sunucusudur (`mqtt.tamesh.org`), ancak standart şifreli Meshtastic sunucularıyla da (`mqtt.meshtastic.org`) çalışır.
 
-**Kurulum:** MENU > MESH SETTINGS altında USER NAME ve PASSWORD satırlarına ağın üyelik sayfasından aldığınız bilgileri girin. SERVER, ROOT TOPIC ve CHANNEL hazır gelir.
+**Kurulum:** MENU > MESH SETTINGS (iki sayfa) altında USER NAME ve PASSWORD satırlarına ağın üyelik sayfasından aldığınız bilgileri girin (TA Mesh sunucusu üyelik ister; hesapsız bağlantı yalnızca SERVER satırına kendi girdiğiniz başka bir sunucuda denenir). SERVER, PORT (`1883`), TLS (`8883`), ROOT TOPIC, CHANNEL ve PSK buradan ayarlanır.
 
 <table><tr>
 <td align="center"><img src="img/manual/mesh-messages.png" width="240" alt="Mesh mesajları"><br>Mesajlar</td>
@@ -376,7 +388,8 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 - **Ana ekran:** kanal mesajları, yeniden eskiye. Satırın başında gönderenin ve alıcının kısa adı yazar (ALL: herkese). Mesaja dokununca metnin tamamı açılır.
 - **NODES:** duyulan düğümler, en son duyulandan başlayarak. Dokununca ayrıntı: konum, size uzaklığı, locator, pil, sıcaklık, geçitteki sinyal değeri.
 - **Üstteki durum satırı:** bağlantı durumu, paket ve düğüm sayısı. "login refused" görürseniz kullanıcı adını ve şifreyi kontrol edin.
-- **MAP:** konum bildiren düğümler Türkiye haritasında. Haritaya dokununca o bölge büyür; düğüme dokununca ayrıntısı açılır, kenara dokunmak haritayı kaydırır.
+- **MAP:** konum bildiren düğümler Türkiye haritasında (konumunuz Türkiye sınırları dışındaysa otomatik olarak merkezli bölgesel enlem/boylam ızgara haritasına geçer). Haritaya dokununca o bölge büyür; düğüme dokununca ayrıntısı açılır, kenara dokunmak haritayı kaydırır.
+- **Şifreleme (AES-CTR PSK), TLS ve port:** MESH SETTINGS altındaki **PSK PRESET** satırı şifresiz (`NONE`, TA Mesh) ile varsayılan Meshtastic anahtarı (`AQ==`) arasında tek dokunuşla geçer; **PSK** satırına özel 128-bit veya 256-bit Base64 kanal anahtarı girebilirsiniz. **TLS** açıldığında bağlantı şifreli MQTT'ye geçer (port otomatik 1883 ↔ 8883 değişir, **PORT** ile özelleştirilebilir).
 - **WRITE TO CHANNEL:** kanala mesaj yazar (en çok 64 karakter). Mesaj sayfasındaki **REPLY (DIRECT)** yalnızca o düğüme yazar. Kendi mesajlarınız listede "ME" olarak görünür.
 - **Mesaj ulaştı mı:** REPLY (DIRECT) ile gönderdiğiniz mesaj alıcı düğümden onay ister. Listede adın yerinde durumu yazar: **waiting** (bekleniyor), **DELIVERED** (alıcı düğüm onayladı), **NO ACK** (iki dakikada onay gelmedi), **FAILED** (ağ hata bildirdi). Kanala (ALL) yazılan mesajlar için ağ onay göndermez; bu mesajların radyoya çıkıp çıkmadığı cihazdan görülemez.
 
@@ -392,13 +405,13 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 
 <img src="img/manual/mesh-packets.png" width="240" alt="Paket günlüğü">
 
-- **Mesajlar saklanır:** son 40 mesaj ve 80 düğüm cihazın dosya belleğine yazılır, cihaz kapanıp açılınca geri gelir. Yazma işlemi sayfa değiştirirken yapılır (en sık dakikada bir); aynı sayfada beklerseniz 10 dakikada bir ekran kısa süre yeniden çizilerek kaydedilir. Son dakikalarda gelen mesajlar ani güç kesilmesinde kaybolabilir. FACTORY RESET bu kaydı da siler; CLEAR MAP CACHE 5.18.1'den beri silmez.
-- **Gönderme nasıl çalışır:** cihaz ağda çağrı işaretinizle sanal bir düğüm olarak görünür. Mesaj MQTT sunucusuna gider; radyoya çıkması, bir geçit düğümünün onu aktarmasına bağlıdır. Göndermek için kanal adı (MESH SETTINGS > CHANNEL) ağdakiyle aynı olmalıdır.
-- Yalnızca MQTT'ye aktarılan trafik görünür; şifreli kanalların içeriği okunamaz.
+- **Mesajlar ve düğümler saklanır:** son 40 mesaj ve 80 düğüm FFat dosya belleğine (`/mesh.dat`) atomik (`.tmp` + `rename`) olarak yazılır, cihaz kapanıp açılınca geri gelir. Hem mesajlar hem de düğüm güncellemeleri düzenli aralıklarla kaydedilir. FACTORY RESET bu kaydı da siler; CLEAR MAP CACHE silmez.
+- **Gönderme nasıl çalışır:** cihaz ağda çağrı işaretinizle sanal bir düğüm olarak görünür. Mesaj MQTT sunucusuna gider; radyoya çıkması, bir geçit düğümünün onu aktarmasına bağlıdır. Göndermek için kanal adı (MESH SETTINGS > CHANNEL) ve şifreli ağlarda PSK anahtarı ağdakiyle aynı olmalıdır.
+- Yalnızca MQTT'ye aktarılan trafik görünür; doğru PSK anahtarı girilmeyen şifreli kanalların içeriği okunamaz.
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. Dokuz kutu: dört sayfa, araçlar menüsü (TOOLS), görüşme defteri (LOGBOOK), POTA spotları, acil durum frekansları (EMERGENCY) ve DX CLUSTER. İstasyon saatinin HOME ekranında kendi kutusu vardır.
+HOME > HAM RADIO. Dokuz kutu: dört sayfa, araçlar menüsü (TOOLS), görüşme defteri (LOGBOOK), POTA / SOTA spotları, acil durum frekansları (EMERGENCY) ve DX CLUSTER. İstasyon saatinin HOME ekranında kendi kutusu vardır.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menüsü"><br>HAM RADIO</td>
@@ -443,7 +456,7 @@ Kullanım:
 
 ### REPEATERS
 
-Türkiye röle listesi, konumunuza en yakından başlayarak. Liste bu depodaki [`Code/repeaters.csv`](../Code/repeaters.csv) dosyasından indirilir, cihazda saklanır ve haftada bir kendiliğinden yenilenir.
+Röle listesi, konumunuza en yakından başlayarak. Varsayılan Türkiye listesi bu depodaki [`Code/repeaters.csv`](../Code/repeaters.csv) dosyasından indirilir (637 doğrulanmış kayıt), cihazda saklanır ve haftada bir kendiliğinden yenilenir. Türkiye dışındaki ya da kendi derlediğiniz bir röle listesini web panelindeki **CUSTOM REPEATER CSV** bölümünden yükleyebilirsiniz (en çok 256 KB; **RESET DEFAULT** varsayılana döner).
 
 <table><tr>
 <td align="center"><img src="img/manual/rpt-list.png" width="240" alt="Röle listesi"><br>Liste</td>
@@ -455,15 +468,15 @@ Türkiye röle listesi, konumunuza en yakından başlayarak. Liste bu depodaki [
 |---|---|
 | MAP | Türkiye haritası |
 | BAND | Süzgeç: hepsi / VHF / UHF |
-| MODE | Süzgeç: hepsi / FM / dijital / APRS / EchoLink |
+| MODE | Süzgeç: hepsi / FM / dijital (D-STAR dahil) / APRS / EchoLink / CROSS |
 | UPDATE | Listeyi şimdi indir |
-| ADD | Kendi rölenizi ekleyin |
+| ADD | Kendi rölenizi ekleyin (`MY LIST`, en çok 12 kayıt) |
 
-- **Satıra dokunmak:** ayrıntı. Dinleme ve gönderme frekansı (el telsizine göre), kayma, ton ve ton yönü, mod, DMR renk kodu / zaman dilimi / numarası, durum, işleten, uzaklık ve yön.
+- **Satıra dokunmak:** ayrıntı. Dinleme ve gönderme frekansı (el telsizine göre), kayma (3 ondalığa kadar), ton ve ton yönü, mod, DMR renk kodu / zaman dilimi / numarası, varsa röle yüksekliği (`alt`), durum, işleten, uzaklık ve yön.
 - **ON MAP** (ayrıntı sayfasında): APRS haritasını o röleyi ortalayarak açar.
-- **PATH** (ayrıntı sayfasında): bulunduğunuz yerle röle arasındaki arazi profili ve görüş hattı. Aşağıya bakın.
+- **PATH** (ayrıntı sayfasında): bulunduğunuz yerle röle arasındaki arazi profili, görüş hattı ve bağlantı bütçesi. Aşağıya bakın.
 - **`~` işaretli uzaklık:** listede o rölenin konumu yoktur; uzaklık il merkezine göredir.
-- **ADD:** ad, dinleme frekansı ve ton sorulur. Gönderme frekansı standart kaymadan hesaplanır (VHF −0,6 MHz, UHF −7,6 MHz). Eklediğiniz röle mavi görünür, liste güncellense de kalır; ayrıntı sayfasındaki DELETE ile silinir.
+- **ADD (`MY LIST`):** ad, dinleme frekansı ve ton sorulur. Gönderme frekansı standart kaymadan hesaplanır (VHF −0,6 MHz, UHF −7,6 MHz). En çok **12** kendi rölenizi ekleyebilirsiniz (dolunca "MY LIST FULL (12 / 12)" uyarısı görünür). Eklediğiniz röle mavi görünür, liste güncellense de kalır; ayrıntı sayfasındaki DELETE ile silinir.
 
 **Harita:** haritaya dokununca o bölge büyür ve il adları yazılır. Büyük görünümde ile dokununca yalnızca o ilin röleleri listelenir; kenara dokunmak haritayı kaydırır, ZOOM OUT bütün haritaya döner. Listede il süzgeci açıkken BACK önce süzgeci kaldırır.
 
@@ -478,6 +491,7 @@ Röle bilgisi gönüllülerin tuttuğu listelerden derlenmiştir ve sahada doğr
 
 - Sarı çizgi iki anten arasındaki görüş hattıdır. Mavi kesikli çizgi 1. Fresnel bölgesinin %60'ının alt sınırıdır. Dünyanın eğriliği standart kırılmayla (k = 4/3) eklenir.
 - Sonuç üç türlüdür: **CLEAR LINE OF SIGHT** (açık), **LINE OF SIGHT, FRESNEL ZONE CUT** (görüş var ama sinyal zayıflayabilir), **BLOCKED BY TERRAIN** (arazi engelliyor; kırmızı çizgi en kötü noktayı gösterir).
+- Üst/alt bilgi satırlarında rölenin yüksekliği (CSV `alt` sütunu ya da DEM arazi yüksekliği), **serbest uzay yol kaybı (FSPL, dB)** ve 5 W / 0 dBi varsayımıyla **tahmini alım düzeyi (dBm)** gösterilir.
 - **MY ANT** ve **RPT ANT** anten yüksekliğini (yerden) değiştirir: sizinki 1,5 / 2 / 5 / 10 / 20 m, rölenin 5 / 10 / 15 / 30 / 50 m. Rölenin direk yüksekliği listede olmadığı için seçtiğiniz değer varsayılır. Seçimler saklanır.
 - Arazi verisi: Copernicus DEM GLO-90 (90 m), [Open-Meteo](https://open-meteo.com) yükseklik servisi üzerinden (CC BY 4.0). Ağaçlar ve binalar modelde yoktur; sonuç kaba bir yol göstericidir. Konumu "town centre" olarak işaretli rölelerde daha da kabadır.
 - Profil bir kez indirilir; aynı röleye aynı konumdan yeniden bakınca yeniden indirilmez.
@@ -489,9 +503,9 @@ Röle bilgisi gönüllülerin tuttuğu listelerden derlenmiştir ve sahada doğr
 
 ### PROPAGATION
 
-Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, güneş rüzgârı hızı ve manyetik alan (Bz, Bt). Veri NOAA SWPC'den gelir, sayfa açıkken 30 dakikada bir yenilenir. Alttaki düğmeler: UPDATE, OPENINGS, AURORA, BACK. Alttaki yorum satırları bu göstergelere dayanan genel kurallardır, tahmin değildir.
+Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, güneş rüzgârı hızı ve manyetik alan (Bz, Bt). Veri NOAA SWPC'den gelir, sayfa açıkken 30 dakikada bir yenilenir. Kp grafiğinin hemen altında SFI, Kp ve Bz değerlerinden türetilen **80m–10m Gece/Gündüz HF Bant Koşul Matrisi** (`POOR` / `FAIR` / `GOOD` renkli etiketlerle) yer alır. Alttaki düğmeler: UPDATE, OPENINGS, AURORA, BACK. Bant matrisi ve yorumlar bu göstergelere dayanan genel kurallardır, kesin tahmin değildir.
 
-**OPENINGS** düğmesi VHF/UHF açılışlarını gösterir (sürüm 5.10). Kaynak, TA3HX'in [APRS-Agent](https://aprsagent.com) servisidir; servis, bir igate'in 144.800'de bir istasyonu kendi geçmişine göre olağandışı uzaktan doğrudan duyduğu yolları (tropo, sporadik-E) yayınlar. Her olayda ne zaman olduğu, servisin otomatik yorumu (ör. tropo/medium), olayın size uzaklığı ve yönü (ör. 637 km SSE), yakınındaki il ve Maidenhead karesi, sonra yollar yazar: gönderen istasyon > onu duyan igate, mesafe ve yanında ikisinin ülkesi (ör. Turkey > Cyprus). Aynı yol tekrar tekrar bildirildiyse bir kez gösterilir. Evinizin karesi okunur; kare sınırına yakınsanız komşu kare de. **ALERT** (OFF / 300 / 1000 / ANY): bu uzaklık içinde yeni bir açılış bildirilince sesli uyarı (sessiz saatlere uyar; aynı yol 7 gün içinde bir daha ötmez). Uyarı açıkken akış 30 dakikada bir okunur, kapalıyken yalnızca sayfa açıkken. Son üç saatte yakın bir açılış varsa HAM RADIO'daki PROPAGATION kutusunda sarı "VHF OPENING NOW" yazar. Akışın kullanımı için TA3HX'ten izin alınmıştır.
+**OPENINGS** düğmesi VHF/UHF açılışlarını gösterir (sürüm 5.10). Kaynak, TA3HX'in [APRS-Agent](https://aprsagent.com) servisidir; servis, bir igate'in 144.800'de bir istasyonu kendi geçmişine göre olağandışı uzaktan doğrudan duyduğu yolları (tropo, sporadik-E) yayınlar. Her olayda ne zaman olduğu, servisin otomatik yorumu (ör. tropo/medium), olayın size uzaklığı ve yönü (ör. 637 km SSE), yakınındaki il ve Maidenhead karesi, sonra yollar yazar: gönderen istasyon > onu duyan igate, mesafe ve yanında ikisinin ülkesi (ör. Turkey > Cyprus). Aynı yol tekrar tekrar bildirildiyse bir kez gösterilir. Evinizin karesi ve kare sınırına yakınsanız komşu kare birlikte okunup birleştirilir (en yeni 12 olay tutulur). **ALERT** (OFF / 300 / 1000 / ANY): bu uzaklık içinde yeni bir açılış bildirilince sesli uyarı (sessiz saatlere uyar; aynı yol 7 gün içinde bir daha ötmez). Uyarı açıkken akış 30 dakikada bir okunur, kapalıyken yalnızca sayfa açıkken. Son üç saatte yakın bir açılış varsa HAM RADIO'daki PROPAGATION kutusunda sarı "VHF OPENING NOW" yazar. Akışın kullanımı için TA3HX'ten izin alınmıştır.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Yayılım"><br>PROPAGATION</td>
@@ -501,10 +515,10 @@ Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, g�
 **AURORA** düğmesi (sürüm 5.17) aurora durumunu gösterir. Veri NOAA SWPC'nin dakikalık Kp tahminidir; sayfa açıkken 10 dakikada bir yenilenir.
 
 - **OVAL REACHES:** aurora ovalinin ekvatora en yakın kenarı, jeomanyetik enlem olarak. NOAA G ölçeğinden alınır: Kp 5'te yaklaşık 60°, Kp 7'de 50°, Kp 9'da 40°.
-- Şeritte yeşil oval, sarı VHF aurora bölgesidir (ovalin yaklaşık 1100 km güneyine kadar); beyaz üçgen sizin jeomanyetik enleminiz. Türkiye yaklaşık 35–39° jeomanyetiktedir.
-- Sonuç: **NO AURORA AT YOUR LATITUDE**, **VHF AURORA POSSIBLE** (6 m ve 2 m'de anten kuzeye, CW ya da SSB; sinyaller hışırtılı ve pürüzlü gelir) ya da **AURORA MAY BE VISIBLE** (karanlık bir yerden kuzeye bakın).
+- Şeritte yeşil oval, sarı VHF aurora bölgesidir (ovalin yaklaşık 1100 km ekvatora doğru); beyaz üçgen sizin jeomanyetik enleminiz. Türkiye yaklaşık 35–39° jeomanyetiktedir.
+- Sonuç: **NO AURORA AT YOUR LATITUDE**, **VHF AURORA POSSIBLE** (6 m ve 2 m'de anten kutba doğru — Kuzey Yarımkürede kuzeye, Güney Yarımkürede güneye — CW ya da SSB; sinyaller hışırtılı ve pürüzlü gelir) ya da **AURORA MAY BE VISIBLE** (karanlık bir yerden kuzeye, Güney Yarımkürede güneye bakın).
 - Altta, bulunduğunuz yerde VHF aurora ve görülebilir aurora için gereken Kp yazar. Türkiye'de VHF aurora için Kp 7–8, görmek için Kp 9 ve üstü gerekir; bu da yalnızca çok büyük fırtınalarda olur.
-- **ALERT** (OFF / VHF / SEEN): düzey bu sınıra ulaşınca sesli uyarı (sessiz saatlere uyar, en çok üç saatte bir). Uyarı açıkken Kp arka planda 15 dakikada bir okunur.
+- **ALERT** (OFF / VHF / SEEN): düzey bu sınıra ulaşınca sesli uyarı (sessiz saatlere uyar, en çok üç saatte bir; ancak fırtına bu süre içinde `VHF` düzeyinden `SEEN` düzeyine yükselirse ek yükseltme uyarısı hemen çalar). Uyarı açıkken Kp arka planda 15 dakikada bir okunur.
 - Kaba bir yol göstericidir, tahmin değildir.
 
 <table><tr>
@@ -524,39 +538,41 @@ Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, g�
 - **GRID & BEARING:** kendi lokatorunuzu gösterir. TARGET LOCATOR satırına 4 ya da 6 karakterli bir lokator (ör. JO62, KM68ab) girince o karenin ortasına kısa yol ve uzun yol mesafesini ve yön açısını, ayrıca oradan size dönüş yönünü verir. Yönler gerçek kuzeye göredir.
 - **ANTENNA & RF CALCULATOR:** üç giriş vardır. FREQUENCY için dalga boyu, yarım dalga dipol, çeyrek dalga ve 5/8 dalga dikey anten boyları (uç etkisi için %5 kısaltılmış; uzun kesip SWR'a göre kısaltın). POWER için dBm ve dBW karşılığı. SWR için geri dönüş kaybı, yansıyan güç yüzdesi ve uyumsuzluk kaybı.
 - **PHONETIC ALPHABET, Q CODES, RST REPORT:** ITU/NATO heceleme alfabesi, sık kullanılan Q kodları ve RST tablosu. `<` ve `>` ile kartlar arasında geçilir.
-- **PREFIX LOOKUP:** bir çağrı işareti ya da yalnızca önek yazınca hangi ülkeye ait olduğunu ve önek bloğunu gösterir (ör. TA1ABC: Turkey, blok TA - TC). SSID ve /P, /MM gibi ekler dikkate alınmaz; DL/TA1ABC, DL olarak okunur. Tablo ITU çağrı işareti dizilerinden ve amatörlerin ayrı saydığı bazı bölgelerden (İskoçya, Kanarya Adaları, Hawaii, Asya Rusyası ve benzerleri) oluşur. Bir kılavuzdur: özel etkinlik çağrı işaretlerini ve DXCC istisnalarını kapsamaz.
-- **MORSE:** çalıştırıcı, kodlayıcı ve çözücü tek sayfadadır; sesler için hoparlör gerekir. SPEED (10 - 25 WPM) ve TONE (500 - 800 Hz) çalınan her şey için geçerlidir. Ses düzeyi HOME > SETTINGS > SOUND altındakidir; MUTED seçiliyse ses çıkmaz.
-  - **Çalıştırıcı:** PRACTICE ile içerik seçilir (harfler, rakamlar, ikisi birlikte, çağrı işaretleri, kısaltmalar ve Q kodları). **NEW** yeni bir rastgele metin çalar ve soru işaretleri gösterir; duyduğunuzu yazın, sonra **SHOW** ile metni ve nokta-çizgi karşılığını görün. **REPEAT** aynı metni yeniden çalar.
+- **PREFIX LOOKUP:** bir çağrı işareti ya da yalnızca önek yazınca hangi ülkeye ait olduğunu ve önek bloğunu gösterir (ör. TA1ABC: Turkey, blok TA - TC). SSID ve /P, /MM, /LH, /POTA, /SOTA, /YL gibi ekler dikkate alınmaz; DL/TA1ABC, DL olarak okunur. Tablo ITU çağrı işareti dizilerinden ve amatörlerin ayrı saydığı bazı bölgelerden (İskoçya, Kanarya Adaları, Hawaii, Asya Rusyası ve benzerleri) oluşur. Bir kılavuzdur: özel etkinlik çağrı işaretlerini ve DXCC istisnalarını kapsamaz.
+- **MORSE:** çalıştırıcı, kodlayıcı ve çözücü tek sayfadadır; sesler için hoparlör gerekir. SPEED (10 - 25 WPM), **FARNSWORTH** (karakter içi hızı koruyup karakter/sözcük aralarını açan etkin hız ayarı) ve TONE (500 - 800 Hz) çalınan her şey için geçerlidir. Ses düzeyi HOME > SETTINGS > SOUND altındakidir; MUTED seçiliyse ses çıkmaz.
+  - **Çalıştırıcı:** PRACTICE ile içerik seçilir (harfler, rakamlar, ikisi birlikte, çağrı işaretleri, kısaltmalar ve Q kodları, **KOCH METHOD**). KOCH METHOD seçiliyken **KOCH LEVEL (`L1..L40`)** alıştırmaya dahil edilecek karakter sayısını belirler. **NEW** yeni bir rastgele metin çalar ve soru işaretleri gösterir; duyduğunuzu yazın, sonra **SHOW** ile metni ve nokta-çizgi karşılığını görün. **REPEAT** aynı metni yeniden çalar.
   - **ENCODER: PLAY A TEXT (kodlayıcı):** en çok 60 karakter yazın (harf, rakam ve / ? . , =); metin Mors olarak çalınır ve nokta-çizgi karşılığıyla gösterilir. REPEAT yeniden çalar.
-  - **DECODER: MICROPHONE (çözücü):** kart üzerindeki mikrofonla dinler ve duyduğunu yazar. Kartı telsizin hoparlörüne yakın tutun. Yaklaşık 350 - 1750 Hz arasındaki tonları 8 - 40 WPM hızlarında izler; hızı kendisi öğrenir, bu yüzden ilk harfler yanlış çıkabilir. Çubuk ton düzeyini gösterir ve ton duyulurken sarıya döner; sağdaki sayı kestirilen hızdır. **GAIN** mikrofon kazancını değiştirir (18 / 24 / 30 / 36 dB): çubuk neredeyse hiç oynamıyorsa artırın, sessiz odada sürekli sarı kalıyorsa azaltın. **TEST** hoparlörden CQ TEST çalar; böylece bütün zinciri deneyebilirsiniz. **CLEAR** metni siler. `*` tanınmayan karakteri gösterir. Elle gönderilen düzensiz Mors, konuşma ve aynı frekanstaki gürültü doğruluğu düşürür.
-- **DTMF (sürüm 5.11):** 16 tuşlu DTMF takımı (0-9, * #, A-D). Bir tuşa dokununca iki tonu hoparlörden 150 ms çalınır ve SENT satırına yazılır; röle ya da EchoLink komutu göndermek için telsizin mikrofonuna tutun. Mikrofon aynı anda dinler: duyduğu tuşlar HEARD satırına yazılır (en az 50 ms süren tonlar). Çubuk satır tonunun düzeyidir. **GAIN** mikrofon kazancı (Mors çözücüyle ortak), **CLEAR** iki satırı siler.
+  - **DECODER: MICROPHONE (çözücü):** kart üzerindeki mikrofonla dinler ve duyduğunu yazar. Kartı telsizin hoparlörüne yakın tutun. **450 – 1650 Hz** arasındaki 9 Goertzel bandında 8 – 40 WPM hızlarında izler; işaret ve boşluk sürelerini ayrı öğrenir, bu yüzden ilk harfler yanlış çıkabilir. Canlı **ton/frekans ayar çubuğu** ve **tepe SNR (dB)** göstergesi telsizi en iyi ton bölgesine ayarlamanıza yardım eder; sağdaki sayı kestirilen hızdır. **GAIN** mikrofon kazancını değiştirir (18 / 24 / 30 / 36 dB): çubuk neredeyse hiç oynamıyorsa artırın, sessiz odada sürekli sarı kalıyorsa azaltın. **TEST** hoparlörden CQ TEST çalar; böylece bütün zinciri deneyebilirsiniz. **CLEAR** metni siler. `*` tanınmayan karakteri gösterir. Elle gönderilen düzensiz Mors, konuşma ve aynı frekanstaki gürültü doğruluğu düşürür.
+- **DTMF (sürüm 5.11):** 16 tuşlu DTMF takımı (0-9, * #, A-D). Bir tuşa dokununca iki tonu hoparlörden 150 ms çalınır ve SENT satırına yazılır (bu sırada mikrofon geçici olarak susturulur, kendi tonunu geri okumaz); röle ya da EchoLink komutu göndermek için telsizin mikrofonuna tutun. Mikrofon dinlerken duyduğu tuşlar HEARD satırına yazılır (en az 50 ms süren tonlar). Çubuk satır tonunun düzeyidir. **GAIN** mikrofon kazancı (Mors çözücüyle ortak), **CLEAR** iki satırı siler.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-dtmf.png" width="240" alt="DTMF"><br>DTMF</td>
 <td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Araçlar"><br>TOOLS</td>
 </tr></table>
 
-**SSTV (sürüm 5.18, gönderme ve galeri 5.19):** üç sekme vardır: RECEIVE, GALLERY, SEND.
+**SSTV (sürüm 5.18, gönderme ve galeri 5.19, 10 mod + elle RX 5.20.0):** üç sekme vardır: RECEIVE, GALLERY, SEND.
 
 *RECEIVE* — yavaş taramalı TV resimlerini kartın mikrofonundan çözer. Telsizin hoparlörünü kartın mikrofonuna yakın tutun.
 
-- Mod, resmin başındaki VIS kodundan kendiliğinden anlaşılır: Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180. ISS'ten gelen resimler genellikle PD 120, PD 180 ya da Robot 36'dır.
-- Resim geldikçe satır satır çizilir. Her satırdaki eşzaman darbesi izlendiği için ses kartlarının hız farkından gelen eğiklik kendiliğinden düzelir.
+- Mod, resmin başındaki VIS kodundan kendiliğinden anlaşılır (`AUTO`): Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180. ISS'ten gelen resimler genellikle PD 120, PD 180 ya da Robot 36'dır.
+- **MODE** ve **FORCE START (sol şerit):** zayıf sinyalde ya da gürültüde VIS kodu kaçırılırsa istediğiniz modu elle seçip **FORCE START** ile çözümü hemen başlatabilirsiniz.
+- Resim geldikçe satır satır çizilir. Her satırdaki eşzaman darbesi izlenir ve satır içi zamanlama ölçeklenerek eğiklik kendiliğinden düzeltilir; gerekirse sağ şeritteki **SL+ / SL-** düğmeleriyle ±%0,2 adımlarla elle eğiklik ayarı yapabilir (değere dokunarak sıfırlayabilirsiniz).
 - Alttaki gösterge o anki ses frekansıdır (1100–2300 Hz; 1200 eşzaman, 1500 siyah, 2300 beyaz).
 - Biten (ya da sinyal kesilip yarıda kalan) resim galeriye "alınan" olarak eklenir.
 - **GAIN** mikrofon kazancı (Mors ve DTMF ile ortak), **RESTART** yarıdaki resmi bırakıp yeni bir resim bekler.
 - Alıcı yalnızca RECEIVE sekmesi açıkken dinler.
 
-*GALLERY* — alınan (yeşil çerçeve) ve gönderilecek (sarı çerçeve) resimler, en yeni önce, sayfada 12 tane. En çok 12 alınan ve 12 gönderilecek resim saklanır; dolunca o türün en eskisi silinir. Bir resme dokununca büyük görünür: mod, saat, kaç kez gönderildiği. **SEND** resmi SEND sekmesine götürür, **DELETE** (iki dokunuş) siler.
+*GALLERY* — alınan (yeşil çerçeve) ve gönderilecek (sarı çerçeve) resimler, en yeni önce, sayfada 12 tane. En çok 12 alınan ve 12 gönderilecek (toplam 24) resim FFat'ta saklanır; dolunca o türün en eskisi silinir. Bir resme dokununca büyük görünür: mod, saat, kaç kez gönderildiği. **SEND** resmi SEND sekmesine götürür, **DELETE** (iki dokunuş) siler.
 
 *SEND* — seçilen resmi kartın ses çıkışından SSTV olarak çalar; telsiz VOX ile yayına girer (ya da PTT'ye siz basarsınız; kart PTT'ye basamaz).
 
-- **MODE:** Robot 36, Martin M1, Martin M2, Scottie S1, Scottie S2, PD 120, PD 180. Altta süresi yazar.
-- **SPEAKER / CABLE:** SPEAKER, kartın hoparlörünü telsizin mikrofonuna tutmak içindir. CABLE, kartın ses çıkışından telsizin mikrofon girişine kablo içindir: ses çok kısık çıkar; telsize göre araya bir zayıflatıcı gerekebilir.
+- **MODE:** 10 modun tümü desteklenir — Robot 36, **Robot 72**, Martin M1, Martin M2, Scottie S1, Scottie S2, **Scottie DX**, **PD 90**, PD 120, PD 180. Altta süresi yazar.
+- **SPEAKER / CABLE:** SPEAKER, kartın hoparlörünü telsizin mikrofonuna tutmak içindir. CABLE, kartın ses çıkışından telsizin mikrofon girişine kablo içindir: ses çok kısık çıkar ve geri sayım ile gönderim boyunca arka plan uyarıları kilitlenir. **Güvenlik uyarısı:** kart D sınıfı köprü (BTL) hoparlör yükselteci kullandığından, telsize doğrudan bağlamayın; araya ses izolasyon trafosu ve zayıflatıcı koyun.
 - **LEVEL 1–5:** çıkış düzeyi. Telsizin sapması (deviation) aşırı olmayacak, VOX'u da açacak en düşük düzeyi deneyerek bulun.
 - **ID ON / OFF:** resmin altına çağrı işaretiniz ve lokatörünüz yazılır. Kimlik bildirimi için açık tutun.
+- **CW ID ON / OFF:** açıkken resmin bitiminden hemen sonra çağrı işaretinizi (~18 WPM, 800 Hz) Mors kodu olarak gönderir.
 - **PICTURE:** CQ CARD (çağrı işareti, lokatör, tarih), TEST BARS ve galeriden seçilen resim arasında geçer.
-- **START:** 3 saniye geri sayım (telsizin VOX'u ve sizin hazırlığınız için), sonra önce VOX'u açan kısa tonlar, VIS ve resim gelir. Gönderirken üst satırda kalan süre görünür. **STOP** gönderimi keser. SSTV sayfalarından çıkmak da gönderimi durdurur.
+- **START:** 3 saniye geri sayım (telsizin VOX'u ve sizin hazırlığınız için), sonra önce VOX'u açan kısa tonlar, VIS, resim ve açıksa CW ID gelir. Gönderirken üst satırda kalan süre görünür. **STOP** gönderimi keser. SSTV sayfalarından çıkmak da gönderimi durdurur.
 - Gönderilen galeri resmi "sent N" olarak işaretlenir.
 
 *Web paneli* — HOME > SETTINGS > WIFI > WEB açıkken tarayıcıda **SSTV PICTURES** bölümü vardır:
@@ -586,7 +602,7 @@ Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, g�
 
 ### LOGBOOK
 
-Görüşmeleriniz (QSO) için küçük bir defter: en çok 500 kayıt, cihazda saklanır.
+Görüşmeleriniz (QSO) için küçük bir defter: en çok 500 kayıt, FFat'ta (`/qso.dat`) atomik (`.tmp` + `rename`) olarak saklanır.
 
 <table><tr>
 <td align="center"><img src="img/manual/log-list.png" width="240" alt="Defter"><br>LOGBOOK</td>
@@ -595,40 +611,46 @@ Görüşmeleriniz (QSO) için küçük bir defter: en çok 500 kayıt, cihazda s
 
 1. Görüşmeden sonra **NEW** düğmesine dokunup karşı istasyonun çağrı işaretini yazın.
 2. Kayıt o anki saatle (UTC) hemen saklanır. Frekans ve mod bir önceki kayıttan alınır; raporlar 59 olarak başlar (CW ve RTTY'de 599).
-3. CONTACT sayfasında farklı olanı düzeltin: FREQUENCY, MODE (her dokunuşta FM, SSB, CW, AM, DMR, C4FM, DSTAR, FT8, FT4, RTTY sırasıyla değişir), REPORT SENT (verilen rapor), REPORT RECEIVED (alınan rapor), NOTE.
+3. CONTACT sayfasında farklı olanı düzeltin: **TIME** (UTC tarih ve saat, `YYYYMMDD HHMM` biçiminde düzenlenebilir), FREQUENCY, MODE (her dokunuşta FM, SSB, CW, AM, DMR, C4FM, DSTAR, FT8, FT4, RTTY sırasıyla değişir), REPORT SENT (verilen rapor), REPORT RECEIVED (alınan rapor), NOTE. Yapılan her değişiklik (MODE dahil) hemen atomik olarak diske yazılır.
 
+- **FIND / CLR:** üst çubuktaki **FIND** çağrı işaretine göre alt-dize araması yapar; **CLR** aramayı temizler.
+- **DUPE:** aynı çağrı işareti aynı bant ve modda daha önce kaydedilmişse listede sarı vurguyla ve CONTACT sayfasında **DUPE** uyarısıyla işaretlenir.
+- **STATS / LIST:** toplam QSO, benzersiz çağrı işareti, benzersiz ülke/önek sayısı ile bant ve mod dağılım çubuklarını gösterir.
 - CONTACT sayfasında satırların altında çağrı işaretinin ülkesi görünür (PREFIX LOOKUP tablosundan).
 - Liste en yeni görüşmeyle başlar; **<** ve **>** sayfa çevirir, satıra dokunmak görüşmeyi açar.
 - **DELETE** 4 saniye içinde ikinci bir dokunuş ister.
-- Görüşmenin saati düzenlenemez. Cihaz henüz saati almadıysa (açıldığından beri internet yoksa) kayıt saatsiz saklanır.
-- **Defteri dışarı almak:** HOME > SETTINGS > WIFI > WEB, ardından tarayıcıda **DOWNLOAD ADIF**. Dosya, ADIF kabul eden log programlarına ve servislerine aktarılabilir. İçinde çağrı işareti, tarih, saat, bant, frekans, mod, raporlar, yorum olarak not, kendi çağrı işaretiniz ve görüşme anındaki konumunuz bulunur (MY_GRIDSQUARE, MY_LAT, MY_LON). Konum GPS'te konum varsa ondan, yoksa konum ayarından alınır; görüşme sayfasında altta "from KN70vp (GPS)" gibi yazar. 5.16'dan önceki kayıtlarda konum saklanmadığı için yalnızca bugünkü lokatör yazılır.
+- Cihaz henüz saati almadıysa (açıldığından beri internet/GPS yoksa) kayıt saatsiz saklanır; sonradan CONTACT sayfasındaki **TIME** satırından UTC tarih/saat girebilirsiniz.
+- **Defteri dışarı almak (ADIF 3.1.4):** HOME > SETTINGS > WIFI > WEB, ardından tarayıcıda **DOWNLOAD ADIF**. Dosya, ADIF 3.1.4 kabul eden log programlarına ve servislerine (LoTW, QRZ, Club Log vb.) aktarılabilir. İçinde çağrı işareti, tarih, saat, bant (`2190m`, `630m`, `33cm`, `9cm` dahil), frekans, mod (`D-STAR` alt moduyla), raporlar, yorum olarak not, POTA/SOTA kayıtlarında `SIG` ve `SIG_INFO` etiketleri, tam `STATION_CALLSIGN` ve görüşme anındaki konumunuz bulunur (`MY_GRIDSQUARE`, `MY_LAT`, `MY_LON`). Konum GPS'te konum varsa ondan, yoksa konum ayarından alınır; görüşme sayfasında altta "from KN70vp (GPS)" gibi yazar. 5.16'dan önceki kayıtlarda konum saklanmadığı için yalnızca bugünkü lokatör yazılır.
 - Defter dolunca (500) yeni kayıt alınmaz; ADIF dosyasını indirip web sayfasındaki CLEAR LOGBOOK ile boşaltın.
 - ADIF dosyası cihaza geri yüklenemez; defter ayar yedeğine de girmez.
 
 ### EMERGENCY
 
-HOME > HAM RADIO > EMERGENCY. Başvuru için afet ve acil sağlık telsiz frekansları.
+HOME > HAM RADIO > EMERGENCY. İki sekme halinde acil durum ve afet telsiz frekansları başvurusu:
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-emergency.png" width="240" alt="Acil durum frekansları"><br>EMERGENCY</td>
 </tr></table>
 
-- **Geniş alan kaplama sistemi, link:** 435,125 / 440,125 ve 435,150 / 440,150 MHz.
-- **Afet durumunda tüm kurumların kullanacağı VHF:** gönderme 147,875, alma 147,375, simpleks 147,875 MHz.
-- **Acil sağlık sistemi VHF:** 168,000 ile 168,850 MHz arasında beş kanal ve tonları.
-- Kaynak: T.C. Sağlık Bakanlığı (bakanlık sunumundaki tablo). Gönderme ve alma kurum telsizinin gözünden yazılmıştır; TON sütunu kaynaktaki gibidir.
-- Bunlar amatör frekansları değildir. Dinlemek için kullanın; bu frekanslarda yayın yapmak kurumun iznini gerektirir. Güvenmeden önce kaynaktaki değişiklikleri kontrol edin.
+- **TR HEALTH (Sağlık Bakanlığı):**
+  - Geniş alan kaplama sistemi link: 435,125 / 440,125 ve 435,150 / 440,150 MHz.
+  - Afet durumunda tüm kurumların kullanacağı VHF: gönderme 147,875, alma 147,375, simpleks 147,875 MHz.
+  - Acil sağlık sistemi VHF: 168,000 ile 168,850 MHz arasında beş kanal ve standart ondalıklı CTCSS tonları (`103.5, 107.2, 110.9, 100.0, 94.8 Hz`).
+  - Kaynak: T.C. Sağlık Bakanlığı. Gönderme ve alma kurum telsizinin gözünden yazılmıştır. Bunlar amatör frekansları değildir; yalnızca dinleme için başvuru amaçlıdır.
+- **IARU / INTL:** IARU Bölge 1 HF Acil Durum Merkezleri (CoA: `3760 / 7110 / 14300 / 18160 / 21360 kHz`), amatör VHF/UHF çağrı frekansları (`145.500 / 433.500 MHz`), Denizcilik Kanal 16 (`156.800 MHz`) ve Havacılık Acil (`121.500 MHz`).
+- Güvenmeden önce güncel mevzuatı ve kaynaktaki değişiklikleri kontrol edin.
 
 ### DX CLUSTER
 
-HOME > HAM RADIO > DX CLUSTER. Bir DX kümesinden canlı spotlar: kim, hangi frekansta, kimden duyulmuş. En yeni üstte.
+HOME > HAM RADIO > DX CLUSTER. Bir DX kümesinden canlı spotlar: kim, hangi frekansta (10,5 GHz'e kadar, 23 cm / 13 cm / QO-100 dahil), kimden duyulmuş. En yeni üstte.
 
 - Bağlanmak için SETTINGS'te çağrı işaretinizin girili olması gerekir; kümeye o çağrı işaretiyle girilir. Sayfa yalnızca okur, spot göndermez.
 - Varsayılan küme `dxmaps.com:7300`. Kayıtsız kullanıcılar okuyabilir. **HOST** ile başka bir küme yazılabilir (`host:port`); boş bırakılırsa varsayılana döner.
 - **RBN ON / OFF:** Reverse Beacon Network skimmer spotları (CW, RTTY, FT8 kod çözücülerin otomatik duydukları). Küme bunları `set/skimmer` komutuyla yollar; RBN sunucusuna doğrudan bağlanılmaz. RBN satırları daha soluk ve "RBN" işaretlidir. Aynı istasyon 1 kHz içinde yeniden duyulursa yeni satır açılmaz, eskisi güncellenir.
-- **BANDS:** bant süzgeci (2200 m … 6 m, 2 m, 70 cm). **MODES:** CW / PHONE / DIGI. Mod önce yorumdaki sözcükten (FT8, CW, SSB…), yoksa bant planındaki bölümden anlaşılır.
+- **WATCH:** NVS'te saklanan çağrı işareti/önek uyarı listesini düzenler (virgül/boşlukla ayrılmış; web panelinden de girilir). Eşleşen istasyonlar hem DX CLUSTER hem POTA/SOTA listesinde altın/sarı vurgulanır, **WATCH** etiketi alır ve kısa bir uyarı tonu çalar.
+- **BANDS:** bant süzgeci (2200 m … 6 m, 2 m, 70 cm). **MODES:** CW / PHONE / DIGI. Mod önce yorumdaki sözcükten (FT8, CW, SSB, FM, DMR…), yoksa bant planındaki bölümden anlaşılır.
 - Satırın solundaki renk, frekansın bant planındaki bölümüdür (BAND PLAN ile aynı renkler). Frekanslar kHz, saatler UTC.
-- **Satıra dokunmak:** ayrıntı. Ülke (önek tablosundan), frekans, bant ve mod, bant planı bölümü, yorum, spotu gönderen ve ülkesi, kaç kez duyulduğu. **LOG QSO** çağrıyı, frekansı ve modu deftere yazar.
+- **Satıra dokunmak:** ayrıntı. Ülke (önek tablosundan), frekans, bant ve mod, bant planı bölümü, yorum, spotu gönderen ve ülkesi, kaç kez duyulduğu. **LOG QSO** seçili spotun anlık kopyasını deftere yazar (yeni spotlar akarken yanlış istasyon yazılmaz).
 - Bağlantı yalnızca bu sayfalar açıkken durur. Kopar ya da kurulamazsa 30 saniye sonra yeniden denenir.
 
 <table><tr>
@@ -638,20 +660,21 @@ HOME > HAM RADIO > DX CLUSTER. Bir DX kümesinden canlı spotlar: kim, hangi fre
 
 ## 9b. POTA
 
-HOME > HAM RADIO > POTA. Şu anda bir parktan yayında olanları gösterir (Parks on the Air); en yeni spot üsttedir.
+HOME > HAM RADIO > POTA. Şu anda parklardan (**POTA**, Parks on the Air) yayında olanları gösterir; en yeni spot üsttedir. **SOTA** (Summits on the Air) sekmesi hazırdır ama SOTA yönetiminden veri kullanma izni gelene kadar kapalıdır: düğmede `SOTA (OFF)` yazar, dokununca açıklama çıkar ve sota.org.uk'a bağlanılmaz.
 
 <table><tr>
 <td align="center"><img src="img/manual/pota-list.png" width="240" alt="POTA spotları"><br>POTA SPOTS</td>
 <td align="center"><img src="img/manual/pota-spot.png" width="240" alt="Bir spot"><br>Bir spot</td>
 </tr></table>
 
-- Her satırda frekans, mod, aktivatör ve bölge; altında park kodu ve adı, spotun yaşı ve konumunuza uzaklığı.
+- **POTA / SOTA sekmeleri:** park spotları `pota.app`'ten gelir. SOTA sekmesi izin gelene kadar kapalıdır.
+- Her satırda frekans, mod, aktivatör ve bölge; altında park/zirve kodu ve adı, spotun yaşı ve konumunuza uzaklığı. DX Cluster'da tanımlanan **WATCH** listesiyle eşleşen spotlar vurgulanır.
 - **FILTER** sırayla ALL, NEAR (3000 km içinde), CW, SSB (bütün fonik modlar) ve DIGI süzgeçlerini seçer; düğmede seçili olan yazar. `<` ve `>` sayfa çevirir.
-- Satıra dokunmak spotu açar: çağrı işaretinin ülkesi, park, lokatör, uzaklık ve yön, spotu giren istasyon ve yorum.
-- **LOG IT** görüşmeyi deftere yazar: aktivatörün çağrı işareti, frekans, mod ve not olarak park kodu. Raporları defterde düzeltin.
-- Yorumunda QRT geçen (aktivatörün bıraktığı) spotlar gösterilmez.
-- Liste pota.app'ten gelir ve yalnızca bu sayfa açıkken, 3 dakikada bir indirilir (DATA SAVER ağında 10 dakikada bir). Bir indirme 40 kB ya da daha fazladır. WiFi ve saat gerekir.
-- Park adları yalın Latin harfleriyle gösterilir; başka harfler atılır.
+- Satıra dokunmak spotu açar: çağrı işaretinin ülkesi, park/zirve, lokatör, uzaklık ve yön, spotu giren istasyon ve yorum.
+- **LOG IT** görüşmeyi deftere yazar: aktivatörün çağrı işareti, frekans, mod ve not olarak `POTA <kod>` veya `SOTA <kod>` (ADIF dışa aktarımda otomatik `<SIG>` ve `<SIG_INFO>` etiketlerine dönüşür). Raporları defterde düzeltin.
+- Yorumunda sözcük olarak QRT geçen (aktivatörün bıraktığı) spotlar gösterilmez ("QRT", "qrt 2-fer"); ardından saat ya da dakika gelenler ("QRT in 15 min", "QRT 1800z") gösterilir.
+- Listeler yalnızca bu sayfa açıkken, 3 dakikada bir indirilir (DATA SAVER ağında 10 dakikada bir). WiFi ve saat gerekir.
+- Park ve zirve adları yalın Latin harfleriyle gösterilir; başka harfler atılır.
 
 ## 9c. GPS
 

@@ -1,6 +1,6 @@
 # User manual
 
-For EVBoard AirRadar v5.19.1. Button and row names are written as they appear on the screen.
+For EVBoard AirRadar v5.20.1. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -52,7 +52,7 @@ The device always starts on the HOME screen. Tapping a tile opens that section. 
 | DMR | Who is talking on which group on BrandMeister |
 | SATELLITES | Amateur satellite passes |
 | MESH | Messages and nodes on the Meshtastic network |
-| HAM RADIO | Beacons, band plan, repeaters, propagation, tools, logbook, POTA spots, emergency frequencies |
+| HAM RADIO | Beacons, band plan, repeaters, propagation, tools, logbook, DX CLUSTER, POTA / SOTA spots, emergency frequencies |
 | CLOCK | Station clock: UTC and local time, locator, sunrise and sunset, day/night map (described in the [HAM RADIO section](#clock)) |
 | GPS | Position from a GPS module connected to the board (see [GPS](#9c-gps)) |
 | SETTINGS | Settings shared by all modes |
@@ -76,9 +76,11 @@ HOME > SETTINGS.
 | LOCATION | Location name, latitude, longitude |
 | CALLSIGN | Callsign (e.g. TA1ABC or TA1ABC-7) |
 | UNITS | Distance, altitude and speed units |
+| TIMEZONE | Local timezone and DST rule; built-in POSIX TZ presets (default `TRT-3`) or a custom TZ string from the web panel |
 | SCREEN & LED | Automatic screen-off, status LED, screen rotation, touch test (below) |
 | SOUND | Volume, message tones, key click, quiet hours (below) |
-| FACTORY RESET | Erases all settings, WiFi details, messages, the logbook, weather history, the SSTV picture and map storage; asks for confirmation. Back up the logbook (DOWNLOAD ADIF) and the picture from the web panel first |
+| SYS INFO | Live system diagnostics page (button at the bottom): firmware/hardware revision, uptime and reset reason, WiFi/RSSI/drops, internal heap/DMA, PSRAM, task stack headroom, FFat usage, GPS/NMEA, timezone and subsystem status (also available at `/api/diag` in the web panel) |
+| FACTORY RESET | Erases all settings, WiFi details, APRS messages and satellite alarms stored in NVS, plus MESH messages/nodes, the logbook, weather history, the 24-picture SSTV gallery and map storage in FFat; asks for confirmation. Back up the logbook (DOWNLOAD ADIF), settings backup and SSTV pictures from the web panel first |
 
 ### WIFI
 
@@ -109,7 +111,7 @@ The device stores up to three networks with their passwords. At start-up and whe
 
 ### WEB SETUP (web panel)
 
-For typing long texts from a phone or computer instead of the on-screen keyboard, and for backing up the settings. It is opened with the **WEB** button on the WIFI page.
+For typing long texts from a phone or computer instead of the on-screen keyboard, backing up settings, uploading custom repeater lists and updating firmware. It is opened with the **WEB** button on the WIFI page.
 
 <table><tr>
 <td align="center"><img src="img/manual/web-setup.png" width="240" alt="WEB SETUP page"><br>The page on the device</td>
@@ -120,11 +122,13 @@ For typing long texts from a phone or computer instead of the on-screen keyboard
 2. On a phone or computer on the same WiFi network, type that address into a browser and enter the PIN.
 3. Make your changes and press **SAVE TO DEVICE**. If one field is invalid nothing is saved and the page says why.
 
-- **Editable:** location, callsign, APRS beacon texts, quick recipients and quick texts, DMR talkgroups, your own repeaters, MESH server / user name / root topic / channel, and the sound settings.
-- **LOGBOOK:** add a contact, see the newest ones, **DOWNLOAD ADIF** (all contacts as `evboard-log.adi`), **LAST SSTV PICTURE** (the last SSTV picture, BMP) and **CLEAR LOGBOOK**. These act at once, without SAVE. See the [LOGBOOK section](#logbook).
-- **DOWNLOAD BACKUP / RESTORE BACKUP:** downloads the settings as `evboard-backup.json` and restores them from the same file.
+- **Editable:** location, timezone/DST, callsign, local ADS-B URL, APRS server/port and beacon texts, quick recipients and quick texts, DMR talkgroups, custom satellites and Doppler step, your own repeaters, MESH server / port / TLS / user name / root topic / channel (the channel key, PSK, is entered on the device only; the panel never shows it and the backup leaves it out), DX/POTA watchlist and the sound settings.
+- **LOGBOOK:** add a contact, see the newest ones, **DOWNLOAD ADIF** (all contacts as `evboard-log.adi`), **LAST SSTV PICTURE** (the newest received SSTV picture, BMP) and **CLEAR LOGBOOK**. These act at once, without SAVE. See the [LOGBOOK section](#logbook).
+- **CUSTOM REPEATER CSV:** uploads a custom or non-Turkey repeater CSV file (up to 256 KB, header starting with `city,...` and containing a `,rx,` column) to the device; **RESET DEFAULT** reverts to the default list.
+- **FIRMWARE UPDATE (OTA):** flashes a compiled `.bin` firmware file from a browser. For safety you must first tap the physical **ARM OTA** button on the device's `WEB SETUP` screen; it auto-disarms after 120 seconds if no upload starts.
+- **DOWNLOAD BACKUP / RESTORE BACKUP (`schema: 2`):** downloads the settings as `evboard-backup.json` and restores them from the same file (older `schema: 1` backups remain supported).
 - **Passwords** (WiFi, MQTT, DMR) are never shown in the panel, cannot be changed there and are not in the backup; they are entered only on the device's keyboard.
-- **Security:** the panel runs only while this page is open and stops when you leave it. The PIN changes every time, and five wrong attempts lock the panel (leave the page and open it again). The connection is plain HTTP; use it only on your own trusted network, not on shared ones.
+- **Security:** the panel runs only while this page is open and stops when you leave it. The PIN changes every time, five wrong attempts lock the panel (leave the page and open it again), and `Host`/`Origin` CSRF checks are enforced. The connection is plain HTTP; use it only on your own trusted network, not on shared ones.
 - While the page is open the other modes are paused and the screen does not turn off.
 
 ### SCREEN & LED
@@ -174,7 +178,7 @@ HOME > SETTINGS > SOUND. Needs a speaker on the board's speaker connector. Tappi
 
 ## 4. Aircraft radar
 
-Shows the aircraft around the location you chose. The data comes from two volunteer ADS-B networks (adsb.fi and adsb.lol).
+Shows the aircraft around the location you chose. The data comes from two volunteer ADS-B networks (adsb.fi and adsb.lol) and optionally a local LAN `dump1090` / `readsb` receiver (`LOCAL ADS-B`) via a streaming JSON parser.
 
 <table><tr>
 <td align="center"><img src="img/radar.png" width="240" alt="Radar"><br>Radar</td>
@@ -188,7 +192,7 @@ Shows the aircraft around the location you chose. The data comes from two volunt
 - **The route** comes from a volunteer-maintained database and can be wrong; a route that does not fit the aircraft's position and heading is not shown.
 
 - **Emergency squawk (version 5.11):** if an aircraft in range transmits 7500 (hijack), 7600 (radio failure) or 7700 (general emergency), the radar draws it in red, writes the code and callsign in the top left corner, sounds an alarm and the LED flashes red. The same aircraft rings once in 30 minutes; the alarm stops when you open the aircraft's page, when it leaves the list, or after 10 minutes. The setting is shared with the APRS emergency alarm: SETTINGS > SOUND > EMERGENCY ALARM.
-- **AIRPORT WEATHER (MENU, version 5.11):** first a list of the airports with METAR within 400 km of your location (version 5.12): ICAO code, name, distance, wind, temperature and flight category; the nearest 20, two pages of 10 (**PAGE**). The airport list is refreshed once a day (at once when your location changes), the reports every 10 minutes while the page is open. Tap a row for that airport's details; for an airport not on the list enter its four-letter ICAO code with **CODE** (e.g. EGLL). The details page shows the METAR and TAF (NOAA Aviation Weather Center, aviationweather.gov); there **STATION** enters another code and **BACK** returns to the list. The report is decoded: wind (G = gusts), visibility, weather, clouds, temperature and dew point, QNH, and the flight category at the top right (VFR / MVFR / IFR / LIFR, US limits). The raw TAF is shown below, split at its change groups. Refreshed every 10 minutes while the page is open; **UPDATE** at most once a minute. Not for flight planning.
+- **AIRPORT WEATHER (MENU, version 5.11):** first a list of the airports with METAR within 400 km of your location (version 5.12): ICAO code, name, distance, wind, temperature and flight category; the nearest 20, two pages of 10 (**PAGE**). The airport list is refreshed once a day (at once when your location changes), the reports every 10 minutes while the page is open. Tap a row for that airport's details; for an airport not on the list enter its four-letter ICAO code with **CODE** (e.g. EGLL). The details page shows the METAR and TAF (NOAA Aviation Weather Center, aviationweather.gov); there **STATION** enters another code and **BACK** returns to the list. The report is decoded: wind (G = gusts), visibility, RVR and wind shear (WS), weather, clouds, temperature and dew point, QNH, and the flight category at the top right (VFR / MVFR / IFR / LIFR, US limits). Use the `-` / `+` buttons on the **RWY** row to step the runway heading (in 10° increments) and read the headwind/tailwind and crosswind components. The raw TAF is shown below, split at its change groups. Refreshed every 10 minutes while the page is open; **UPDATE** at most once a minute. Not for flight planning.
 
 <table><tr>
 <td align="center"><img src="img/manual/radar-menu.png" width="240" alt="Radar menu"><br>MENU</td>
@@ -203,6 +207,8 @@ Shows the aircraft around the location you chose. The data comes from two volunt
 | LABELS | How long aircraft labels stay visible |
 | TRAILS | Trails behind the aircraft |
 | MOTION | Smooth movement between updates |
+| FILTER | Quick aircraft filter: ALL / MIL (military) / EMG (emergency) / LOW<10k / HI>10k |
+| LOCAL ADS-B | Local LAN `dump1090` / `readsb` JSON URL (e.g. `http://192.168.1.50/data/aircraft.json`); empty uses online feeds only |
 
 ## 5. APRS map
 
@@ -212,17 +218,18 @@ Shows the APRS stations around you on an OpenStreetMap map. If a callsign is set
 |---|---|
 | HOME | Back to the start screen |
 | `-` / `+` | Zoom out / zoom in |
+| `^ v < >` / `CENTER` | Touch map pan (edge arrows); when panned away, the yellow `CENTER` button recentres on your location |
 | MENU | APRS menu |
 | LIST | Station list |
 | Envelope | Messages; turns yellow when there are unread messages |
 
 <img src="img/manual/aprs-map.png" width="240" alt="Map view"><br>Map view. Map: © OpenStreetMap contributors.
 
-- **Tapping a station** opens its details (last heard, distance, speed, comment; for weather stations temperature, wind, humidity, pressure).
-- **Weather graph:** a weather station's page has a **GRAPH** button. It shows temperature, pressure and wind (gusts as dots) over the time the device has been listening, up to 24 hours. One point is kept every 10 minutes for up to 8 weather stations, only while APRS is connected (STAY CONNECTED keeps it going in the other modes). Since version 5.17 the history is stored on the device and survives power-off; the last 24 hours are kept. Points are added only while the clock is set (internet or GPS time). The file is written while the screen sleeps, or at least every two hours; up to the last two hours before a power cut can be lost. With fewer than two points the page says "Collecting data".
+- **Tapping a station** opens its details (last heard, distance, speed, comment; for weather stations temperature, wind, humidity, pressure, 1h / 24h / midnight rain). Positionless `_` weather packets are also applied to known stations.
+- **Weather graph:** a weather station's page has a **GRAPH** button. It shows temperature, pressure and wind (gusts as dots) over the time the device has been listening, up to 24 hours. One point is kept every 10 minutes for up to 8 weather stations, only while APRS is connected (STAY CONNECTED keeps it going in the other modes). The history is stored atomically (`.tmp` + `rename`) in FFat (`/wx.dat`) and survives power-off; the last 24 hours are kept. Points are added only while the clock is set (internet or GPS time). The file is written while the screen sleeps, or at least every two hours; up to the last two hours before a power cut can be lost. With fewer than two points the page says "Collecting data".
 
 <img src="img/manual/aprs-wx-graph.png" width="240" alt="Weather graph"><br>Weather graph
-- **Map tiles** are downloaded once and stored on the device. When storage fills up, the device makes room by deleting tiles outside your own location and the area you are currently viewing.
+- **Map tiles** are downloaded once and stored on the device. When storage fills up, the device makes room by deleting tiles outside your own location and the area you are currently viewing. Under DATA SAVER or an OSM rate limit (HTTP 429) a clear yellow banner is shown on the map.
 
 <table><tr>
 <td align="center"><img src="img/aprs-station-list.png" width="240" alt="Station list"><br>Station list</td>
@@ -242,7 +249,7 @@ If an APRS station sends its position with the Mic-E "Emergency" status (the eme
 
 ### APRS settings
 
-MENU > APRS SETTINGS.
+MENU > APRS SETTINGS (two pages; switch with `<` and `>`).
 
 <table><tr>
 <td align="center"><img src="img/manual/aprs-settings.png" width="240" alt="APRS settings"><br>APRS SETTINGS</td>
@@ -255,9 +262,11 @@ MENU > APRS SETTINGS.
 | MAP BRIGHTNESS | Brightness of the map |
 | CALLSIGN LABELS | Callsign next to each station |
 | KEEP STATIONS | How long a station that is no longer heard stays on the map |
-| CLEAR MESSAGES | Deletes stored messages; a second tap confirms |
-| CLEAR MAP CACHE | Deletes only the stored map tiles; the logbook, messages, weather history and SSTV picture are kept (5.18.1). If the storage cannot be opened it shows "STORAGE ERROR" and erases nothing (5.19.1); only FACTORY RESET formats it. Shows how full the storage is; a second tap confirms |
 | STAY CONNECTED | Keeps the APRS connection open in other modes (OFF / IN ALL MODES); details in the [MESH section](#8b-mesh-meshtastic) |
+| APRS SERVER | APRS-IS server host (default `rotate.aprs2.net`; reconnects on change) |
+| PORT | APRS-IS port number (default `14580`) |
+| CLEAR MESSAGES | Deletes APRS messages stored in NVS; a second tap confirms |
+| CLEAR MAP CACHE | Deletes only the map tiles stored in FFat; APRS messages (in NVS) as well as the logbook, MESH messages/nodes, weather history and the 24-picture SSTV gallery (stored atomically in FFat via `.tmp` + `rename`) are kept. If storage cannot be opened it shows "STORAGE ERROR" and erases nothing; only FACTORY RESET formats it. Shows how full the storage is; a second tap confirms |
 
 ### Position reporting (BEACON)
 
@@ -265,7 +274,7 @@ MENU > APRS SETTINGS.
 
 ## 6. APRS messages
 
-The envelope icon on the map, or MENU > MESSAGES. The last 35 messages are kept even when the device is switched off.
+The envelope icon on the map, or MENU > MESSAGES. The last 35 messages are stored in NVS and survive power-off.
 
 <table><tr>
 <td align="center"><img src="img/manual/aprs-messages.png" width="240" alt="Message list"><br>Message list</td>
@@ -297,7 +306,7 @@ After pressing NEW you choose the recipient first, then the text.
 - **Tapping a saved recipient** selects it. TYPE CALLSIGN lets you type one.
 - **Tapping a saved text** opens the keyboard with that text; OK sends it, or edit it first. TYPE TEXT opens an empty keyboard.
 - **Tapping an empty row** adds a new recipient or text. **X** deletes the row.
-- **Prefix:** a recipient can have a text that is put at the start of every message. For the APRS–WhatsApp gateway (WTSAPP) this has the form `@nickname ` (with a trailing space). See [wtsapp.org](https://wtsapp.org) for how the gateway works.
+- **Prefix:** a recipient can have a text that is put at the start of every message. For the APRS–WhatsApp gateway (WTSAPP) this has the form `@nickname ` (the trailing space is preserved). See [wtsapp.org](https://wtsapp.org) for how the gateway works.
 - A message is at most 64 characters (prefix included) and ASCII only.
 
 ## 7. DMR monitor
@@ -314,15 +323,16 @@ Shows who is talking right now on the talkgroups you selected on the BrandMeiste
 - **Choosing a group:** tap a row to listen to that row's talkgroup (the choice is stored). Audio always comes from one group, so two groups never mix.
 - **Paging:** the **<** and **>** buttons above the list.
 - **GROUPS:** which groups appear in the list. With TURKEY (286…) on, every group starting with 286 is watched; up to five more group numbers can be entered.
-- **LISTEN** plays the audio of the listened talkgroup through the speaker. The device logs in to BrandMeister with your DMR ID and hotspot password (GROUPS > ACCOUNT); the voice arrives in DMR's own codec (AMBE+2) and is decoded on the device in software. **VOL- / VOL+** set the volume.
-- The decoder is open source (OpenDMR / mbelib-neo) and sounds a little more metallic than a radio. The device only listens; it does not transmit.
+- **LISTEN** plays the audio of the listened talkgroup through the speaker. The device logs in to BrandMeister with your DMR ID and hotspot password (GROUPS > ACCOUNT); the voice arrives in DMR's own codec (AMBE+2) and is decoded on the device in software (`mbelib-neo` full Golay C0+C1 error concealment and 8 → 16 kHz **11-tap half-band FIR** upsampling). **VOL- / VOL+** set the volume.
+- **REPLAY / STOP:** the last 12 seconds of the most recent heard call are buffered in PSRAM; tap **REPLAY** to play it back, or **STOP** to stop playback.
+- The decoder is open source (OpenDMR / `mbelib-neo`) and sounds a little more metallic than a radio. The device only listens; it does not transmit.
 - At the end of every call the serial monitor shows how long decoding took (`DMR ses: konusma cozuldu ...`); it must stay under 60 ms per packet. If the board is too slow the page says "decoding too slow".
 
 This mode downloads data continuously (about 25 MB per hour).
 
 ## 8. Satellites
 
-Shows the passes of eight amateur satellites (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) over your location for the next 48 hours. Orbit data is fetched from CelesTrak every 12 hours and stored on the device; the calculation runs on the device. On first start it can take from a few seconds to half a minute.
+Shows the passes of eight built-in amateur satellites (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) plus up to 2 custom NORAD `CATNR` satellites over your location for the next 48 hours. Orbit data is fetched from CelesTrak every 12 hours (or manually via the **REF TLE** button on the pass list) and stored on the device; the calculation runs on the device. On first start it can take from a few seconds to half a minute.
 
 <table><tr>
 <td align="center"><img src="img/manual/sat-passes.png" width="240" alt="Pass list"><br>Pass list</td>
@@ -330,19 +340,19 @@ Shows the passes of eight amateur satellites (ISS, SO-50, AO-91, PO-101, AO-123,
 <td align="center"><img src="img/manual/sat-pass.png" width="240" alt="Pass page"><br>Pass page</td>
 </tr></table>
 
-- **Pass list:** the passes of all satellites in one list, by time. Columns: satellite, day, rise time, maximum elevation, duration, time left. High passes (above 40°) are yellow; these are the easiest with a handheld radio.
+- **Pass list:** the passes of all satellites in one list, by time. Columns: satellite, day, rise time, maximum elevation, duration, time left (`IN PROGRESS` during an active pass) and Sunlit/Eclipse (`SUN` / `ECL`) badge. High passes (above 40°) are yellow; these are the easiest with a handheld radio. The **REF TLE** button at the bottom refreshes orbit data on demand.
 - **Tapping a row** opens that satellite's page: listen and send frequencies, tone, where the satellite is now and its next passes.
 - **Tapping a pass** opens the pass page.
   - Sky plot: the centre is straight overhead, the outer ring is the horizon, north is up. The filled dot is the rise, the hollow ring the set; during a pass the yellow dot is where the satellite is now.
-  - Rise, highest point and set, with times and directions.
+  - Rise, highest point and set, with times, directions and Sunlit/Eclipse (`SUN` / `ECL`) status.
   - Frequencies: before the pass, the Doppler-shifted values at rise and at set; during the pass, the frequency to tune right now.
-  - ALARM: arms an audible alert on the speaker for that pass (before the rise and at the rise). It is cleared when the device is switched off.
+  - **ALARM:** arms an audible alert on the speaker for that pass (before the rise and at the rise). Up to 6 alarms are saved persistently in NVS and survive power-off (shows "ALARMS FULL (6/6)" when full).
 
-**The DOPPLER button** (on the pass page) opens the step table. Handheld radios tune in 5 kHz steps, so the table lists at what time during the pass the listen and send frequencies move to which step; while the pass is under way the current row is yellow. At the top, the satellite's current direction (AZ, with compass point) and height above the horizon (EL) are shown large; that is where to point the antenna.
+**The DOPPLER button** (on the pass page) opens the step table. Depending on the configured step (`5 / 2.5 / 1 kHz` or 100 Hz `LINEAR` mode for linear transponders like RS-44 and FO-29), the table lists at what time during the pass the listen and send frequencies move to which step; while the pass is under way the current row is yellow. At the top, the satellite's current direction (AZ, with compass point) and height above the horizon (EL) are shown large; that is where to point the antenna.
 
 <img src="img/manual/sat-doppler.png" width="240" alt="Doppler step table">
 
-The device does not know whether a satellite is switched on at the moment; it only calculates where it is in the sky. Some satellites run on a schedule or only in sunlight; such notes are on the satellite page.
+The device does not know whether a satellite is switched on at the moment; it only calculates where it is in the sky and whether it is sunlit or in eclipse. Some satellites run on a schedule or only in sunlight; such notes are on the satellite page.
 
 ### Satellite settings
 
@@ -357,13 +367,15 @@ MENU > SATELLITE SETTINGS.
 |---|---|
 | LOWEST PASS SHOWN | Passes whose highest point stays below this elevation are not listed (5, 10, 20, 30°) |
 | ALARM | How many minutes before the rise the alert sounds (1, 2, 5) |
+| DOPPLER STEP | Doppler table step: `5 kHz` / `2.5 kHz` / `1 kHz` / `LINEAR` (100 Hz for SSB/CW linear transponders) |
 | SATELLITES | Which satellites to follow. RS-44 and FO-29 need an SSB/CW radio; turn them off if you use an FM handheld |
+| CUSTOM SAT 1 / 2 | NORAD catalogue number (`CATNR`) for up to 2 custom satellites (also editable in the web panel) |
 
 ## 8b. MESH (Meshtastic)
 
-Shows the traffic that Meshtastic nodes forward to an MQTT server and sends messages the same way; no extra hardware is needed. The default server is the TA Mesh community server (mqtt.tamesh.org).
+Shows the traffic that Meshtastic nodes forward to an MQTT server and sends messages the same way; no extra hardware is needed. The default server is the TA Mesh community server (`mqtt.tamesh.org`), and standard encrypted Meshtastic brokers (e.g. `mqtt.meshtastic.org`) are also supported.
 
-**Setup:** under MENU > MESH SETTINGS, enter the details from the network's membership page in the USER NAME and PASSWORD rows. SERVER, ROOT TOPIC and CHANNEL are pre-filled.
+**Setup:** under MENU > MESH SETTINGS (two pages), enter the details from the network's membership page in the USER NAME and PASSWORD rows (the TA Mesh server needs membership; a connection without an account is tried only on another server that you enter in the SERVER row yourself). SERVER, PORT (`1883`), TLS (`8883`), ROOT TOPIC, CHANNEL and PSK are configured here.
 
 <table><tr>
 <td align="center"><img src="img/manual/mesh-messages.png" width="240" alt="Mesh messages"><br>Messages</td>
@@ -377,7 +389,8 @@ Shows the traffic that Meshtastic nodes forward to an MQTT server and sends mess
 - **Main screen:** channel messages, newest first. Each row starts with the short names of the sender and the recipient (ALL: everyone). Tapping a message opens the full text.
 - **NODES:** the nodes heard, most recent first. Tapping one opens its details: position, distance from you, locator, battery, temperature, signal at the gateway.
 - **Status line at the top:** connection state, packet and node counts. If you see "login refused", check the user name and password.
-- **MAP:** nodes that report a position, on a map of Turkey. Tapping the map zooms into that area; tapping a node opens its details, tapping an edge scrolls the map.
+- **MAP:** nodes that report a position, on a map of Turkey (when your location is outside Turkey, automatically switches to a centred regional lat/lon grid map). Tapping the map zooms into that area; tapping a node opens its details, tapping an edge scrolls the map.
+- **Encryption (AES-CTR PSK), TLS and port:** under MESH SETTINGS, **PSK PRESET** toggles in one tap between unencrypted (`NONE`, TA Mesh) and the default Meshtastic key (`AQ==`); **PSK** accepts a custom 128-bit or 256-bit Base64 channel key. Turning **TLS** on switches to encrypted MQTT (auto-switching port 1883 ↔ 8883; customisable under **PORT**).
 - **WRITE TO CHANNEL:** writes a message to the channel (at most 64 characters). **REPLY (DIRECT)** on the message page writes to that node only. Your own messages appear as "ME" in the list.
 - **Did it arrive:** a message sent with REPLY (DIRECT) asks the recipient node for an acknowledgement. In the list its status replaces the name: **waiting**, **DELIVERED** (the recipient node confirmed), **NO ACK** (nothing within two minutes), **FAILED** (the network reported an error). The network sends no acknowledgement for messages to the channel (ALL); whether those reached the radio side cannot be seen from the device.
 
@@ -393,13 +406,13 @@ Shows the traffic that Meshtastic nodes forward to an MQTT server and sends mess
 
 <img src="img/manual/mesh-packets.png" width="240" alt="Packet log">
 
-- **Messages are kept:** the last 40 messages and 80 nodes are written to the device's file storage and come back after a power cycle. Writing happens while you change pages (at most once a minute); if you stay on one page, the screen is briefly redrawn every 10 minutes to save. Messages from the last few minutes can be lost if power is cut suddenly. FACTORY RESET erases this record too; since 5.18.1 CLEAR MAP CACHE does not.
-- **How sending works:** the device appears on the network as a virtual node with your callsign. A message goes to the MQTT server; whether it reaches the radio side depends on a gateway node forwarding it. To send, the channel name (MESH SETTINGS > CHANNEL) must match the network's.
-- Only traffic forwarded to MQTT is visible; the content of encrypted channels cannot be read.
+- **Messages and nodes are kept:** the last 40 messages and 80 nodes are written atomically (`.tmp` + `rename`) to FFat (`/mesh.dat`) and come back after a power cycle. Both messages and node updates are saved periodically. FACTORY RESET erases this record too; CLEAR MAP CACHE does not.
+- **How sending works:** the device appears on the network as a virtual node with your callsign. A message goes to the MQTT server; whether it reaches the radio side depends on a gateway node forwarding it. To send, the channel name (MESH SETTINGS > CHANNEL) and, on encrypted networks, the PSK key must match the network's.
+- Only traffic forwarded to MQTT is visible; encrypted channels cannot be read without the matching PSK key.
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. Nine tiles: four pages, a tools menu, the logbook, POTA spots, emergency frequencies and DX CLUSTER. The station clock has its own tile on the HOME screen.
+HOME > HAM RADIO. Nine tiles: four pages, a tools menu, the logbook, POTA / SOTA spots, emergency frequencies and DX CLUSTER. The station clock has its own tile on the HOME screen.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menu"><br>HAM RADIO</td>
@@ -444,7 +457,7 @@ Use:
 
 ### REPEATERS
 
-The list of repeaters in Turkey, nearest to your location first. The list is downloaded from [`Code/repeaters.csv`](../Code/repeaters.csv) in this repository, stored on the device and refreshed automatically once a week.
+Repeater list, nearest to your location first. The default Turkey list is downloaded from [`Code/repeaters.csv`](../Code/repeaters.csv) in this repository (637 validated entries), stored on the device and refreshed automatically once a week. You can also upload a custom or non-Turkey regional repeater CSV via the **CUSTOM REPEATER CSV** section in the web panel (up to 256 KB; **RESET DEFAULT** reverts to the default list).
 
 <table><tr>
 <td align="center"><img src="img/manual/rpt-list.png" width="240" alt="Repeater list"><br>List</td>
@@ -456,15 +469,15 @@ The list of repeaters in Turkey, nearest to your location first. The list is dow
 |---|---|
 | MAP | Map of Turkey |
 | BAND | Filter: all / VHF / UHF |
-| MODE | Filter: all / FM / digital / APRS / EchoLink |
+| MODE | Filter: all / FM / digital (incl. D-STAR) / APRS / EchoLink / CROSS |
 | UPDATE | Download the list now |
-| ADD | Add your own repeater |
+| ADD | Add your own repeater (`MY LIST`, up to 12 entries) |
 
-- **Tapping a row** opens the details: listen and send frequencies (as set on a handheld), shift, tone and tone direction, mode, DMR colour code / time slot / ID, status, operator, distance and bearing.
+- **Tapping a row** opens the details: listen and send frequencies (as set on a handheld), shift (up to 3 decimals), tone and tone direction, mode, DMR colour code / time slot / ID, repeater altitude (`alt`) when present, status, operator, distance and bearing.
 - **ON MAP** (on the detail page) opens the APRS map centred on that repeater.
-- **PATH** (on the detail page): the terrain profile and line of sight between you and the repeater. See below.
+- **PATH** (on the detail page): the terrain profile, line of sight and link budget between you and the repeater. See below.
 - **A distance marked `~`:** the list has no position for that repeater; the distance is to the provincial centre.
-- **ADD:** asks for a name, the listen frequency and the tone. The send frequency is calculated from the standard shift (VHF −0.6 MHz, UHF −7.6 MHz). A repeater you add is shown in blue and stays when the list is updated; DELETE on its detail page removes it.
+- **ADD (`MY LIST`):** asks for a name, the listen frequency and the tone. The send frequency is calculated from the standard shift (VHF −0.6 MHz, UHF −7.6 MHz). You can store up to **12** custom repeaters (shows "MY LIST FULL (12 / 12)" when full). A repeater you add is shown in blue and stays when the list is updated; DELETE on its detail page removes it.
 
 **Map:** tapping the map zooms into that area and shows province names. In the zoomed view, tapping a province lists only its repeaters; tapping an edge scrolls the map, and ZOOM OUT returns to the whole country. While a province filter is active in the list, BACK first removes the filter.
 
@@ -479,6 +492,7 @@ The repeater data is compiled from volunteer-maintained lists and has not been v
 
 - The yellow line is the line of sight between the two antennas. The blue dashes are the lower edge of 60% of the first Fresnel zone. Earth curvature is added with standard refraction (k = 4/3).
 - There are three results: **CLEAR LINE OF SIGHT**, **LINE OF SIGHT, FRESNEL ZONE CUT** (in sight, but the signal may be weaker) and **BLOCKED BY TERRAIN** (a red line marks the worst point).
+- The readout also displays the repeater altitude (from the CSV `alt` column or DEM terrain elevation), **free-space path loss (FSPL, dB)** and **estimated RX level (dBm)** assuming a 5 W / 0 dBi link budget.
 - **MY ANT** and **RPT ANT** change the antenna heights above ground: yours 1.5 / 2 / 5 / 10 / 20 m, the repeater's 5 / 10 / 15 / 30 / 50 m. The list has no mast heights, so the repeater value is an assumption. The choices are stored.
 - Terrain data: Copernicus DEM GLO-90 (90 m) through the [Open-Meteo](https://open-meteo.com) elevation service (CC BY 4.0). Trees and buildings are not in the model; treat the result as a rough guide, even more so for repeaters whose position may be a town centre.
 - The profile is downloaded once; looking at the same repeater from the same place again does not download it again.
@@ -490,9 +504,9 @@ The repeater data is compiled from volunteer-maintained lists and has not been v
 
 ### PROPAGATION
 
-Solar flux (10.7 cm), the planetary K index with a three-day chart, solar wind speed and the magnetic field (Bz, Bt). The data comes from NOAA SWPC and is refreshed every 30 minutes while the page is open. The comment lines at the bottom are rules of thumb based on these indicators, not a forecast.
+Solar flux (10.7 cm), the planetary K index with a three-day chart, solar wind speed and the magnetic field (Bz, Bt). The data comes from NOAA SWPC and is refreshed every 30 minutes while the page is open. Directly below the Kp chart is an **80m–10m Day/Night HF Band Condition Matrix** (colour-coded `POOR` / `FAIR` / `GOOD` badges derived from SFI, Kp and Bz). The bottom buttons are UPDATE, OPENINGS, AURORA, BACK. The band matrix and comments are rules of thumb based on these indicators, not a forecast.
 
-The **OPENINGS** button shows VHF/UHF openings (version 5.10). The source is TA3HX's [APRS-Agent](https://aprsagent.com) service, which reports paths where an igate hears a station on 144.800 directly from unusually far away compared with its own history (tropo, sporadic E). Each opening gives when it happened, the service's automated reading (e.g. tropo/medium), its distance and direction from you (e.g. 637 km SSE), the nearest province and the Maidenhead square, then the paths: sending station > igate that heard it, distance, and the two countries beside it (e.g. Turkey > Cyprus). A path reported again and again is shown once. Your home square is read, plus the neighbouring one if you are near its edge. **ALERT** (OFF / 300 / 1000 / ANY): a sound when a new opening is reported within that distance (quiet hours apply; the same path does not ring again within 7 days). With the alert on the feed is read every 30 minutes, with it off only while the page is open. If there was a nearby opening in the last three hours, the PROPAGATION tile under HAM RADIO says "VHF OPENING NOW" in yellow. The feed is used with TA3HX's permission.
+The **OPENINGS** button shows VHF/UHF openings (version 5.10). The source is TA3HX's [APRS-Agent](https://aprsagent.com) service, which reports paths where an igate hears a station on 144.800 directly from unusually far away compared with its own history (tropo, sporadic E). Each opening gives when it happened, the service's automated reading (e.g. tropo/medium), its distance and direction from you (e.g. 637 km SSE), the nearest province and the Maidenhead square, then the paths: sending station > igate that heard it, distance, and the two countries beside it (e.g. Turkey > Cyprus). A path reported again and again is shown once. Your home square and, if you are near its edge, the neighbouring square are fetched and merged together (keeping the newest 12 events). **ALERT** (OFF / 300 / 1000 / ANY): a sound when a new opening is reported within that distance (quiet hours apply; the same path does not ring again within 7 days). With the alert on the feed is read every 30 minutes, with it off only while the page is open. If there was a nearby opening in the last three hours, the PROPAGATION tile under HAM RADIO says "VHF OPENING NOW" in yellow. The feed is used with TA3HX's permission.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Propagation"><br>PROPAGATION</td>
@@ -502,10 +516,10 @@ The **OPENINGS** button shows VHF/UHF openings (version 5.10). The source is TA3
 The **AURORA** button (version 5.17) shows the aurora situation. The data is NOAA SWPC's 1-minute Kp estimate, refreshed every 10 minutes while the page is open.
 
 - **OVAL REACHES:** the equatorward edge of the auroral oval, as a geomagnetic latitude. It follows the NOAA G scale: about 60° at Kp 5, 50° at Kp 7, 40° at Kp 9.
-- In the strip, green is the oval and yellow the VHF aurora zone (up to about 1100 km south of the oval); the white triangle is your geomagnetic latitude. Turkey is at about 35–39° geomagnetic.
-- The result: **NO AURORA AT YOUR LATITUDE**, **VHF AURORA POSSIBLE** (6 m and 2 m, beam north, CW or SSB; signals sound rough and hissy) or **AURORA MAY BE VISIBLE** (look north from a dark place).
+- In the strip, green is the oval and yellow the VHF aurora zone (up to about 1100 km equatorward of the oval); the white triangle is your geomagnetic latitude. Turkey is at about 35–39° geomagnetic.
+- The result: **NO AURORA AT YOUR LATITUDE**, **VHF AURORA POSSIBLE** (6 m and 2 m, beam poleward — north in the Northern Hemisphere, south in the Southern Hemisphere — CW or SSB; signals sound rough and hissy) or **AURORA MAY BE VISIBLE** (look north from a dark place, or south in the Southern Hemisphere).
 - Below it, the Kp needed for VHF aurora and for a visible aurora where you are. In Turkey VHF aurora needs Kp 7–8 and seeing it needs Kp 9 or more, which happens only in very large storms.
-- **ALERT** (OFF / VHF / SEEN): a sound when the level reaches that point (quiet hours apply, at most every three hours). With the alert on, Kp is read in the background every 15 minutes.
+- **ALERT** (OFF / VHF / SEEN): a sound when the level reaches that point (quiet hours apply, at most every three hours; however, an upgrade from `VHF` to `SEEN` alerts immediately even within the cooldown). With the alert on, Kp is read in the background every 15 minutes.
 - A rough guide, not a forecast.
 
 <table><tr>
@@ -525,39 +539,41 @@ Offline calculators and reference cards.
 - **GRID & BEARING:** shows your own locator. Enter a 4 or 6 character locator (e.g. JO62, KM68ab) in the TARGET LOCATOR row to get the short-path and long-path distance and bearing to the centre of that square, and the bearing from there back to you. Bearings are true, not magnetic.
 - **ANTENNA & RF CALCULATOR:** three inputs. FREQUENCY gives the wavelength and the lengths of a half-wave dipole, quarter-wave and 5/8-wave verticals (shortened by 5 % for end effect; cut long and trim for best SWR). POWER gives dBm and dBW. SWR gives return loss, the percentage of power reflected and the mismatch loss.
 - **PHONETIC ALPHABET, Q CODES, RST REPORT:** the ITU/NATO spelling alphabet, the common Q codes and the RST table. `<` and `>` move between the cards.
-- **PREFIX LOOKUP:** type a callsign or just a prefix to see which country it belongs to and the prefix block (e.g. TA1ABC: Turkey, block TA - TC). An SSID and endings such as /P or /MM are ignored; DL/TA1ABC is read as DL. The table is built from the ITU call sign series plus some regions amateurs count separately (Scotland, Canary Islands, Hawaii, Asiatic Russia and others). It is a guide: special event calls and DXCC exceptions are not covered.
-- **MORSE:** trainer, encoder and decoder on one page; the sounds need a speaker. SPEED (10 - 25 WPM) and TONE (500 - 800 Hz) apply to everything that is played. The volume is the one under HOME > SETTINGS > SOUND; with MUTED nothing plays.
-  - **Trainer:** choose PRACTICE (letters, digits, both, callsigns, words and Q codes). **NEW** plays a new random text and shows question marks; write down what you hear, then tap **SHOW** to see the text with its dots and dashes. **REPEAT** plays the same text again.
+- **PREFIX LOOKUP:** type a callsign or just a prefix to see which country it belongs to and the prefix block (e.g. TA1ABC: Turkey, block TA - TC). An SSID and endings such as /P, /MM, /LH, /POTA, /SOTA or /YL are ignored; DL/TA1ABC is read as DL. The table is built from the ITU call sign series plus some regions amateurs count separately (Scotland, Canary Islands, Hawaii, Asiatic Russia and others). It is a guide: special event calls and DXCC exceptions are not covered.
+- **MORSE:** trainer, encoder and decoder on one page; the sounds need a speaker. SPEED (10 - 25 WPM), **FARNSWORTH** (effective speed that widens character/word gaps while keeping crisp character speed) and TONE (500 - 800 Hz) apply to everything that is played. The volume is the one under HOME > SETTINGS > SOUND; with MUTED nothing plays.
+  - **Trainer:** choose PRACTICE (letters, digits, both, callsigns, words and Q codes, or **KOCH METHOD**). In KOCH METHOD, **KOCH LEVEL (`L1..L40`)** sets how many Koch characters are included. **NEW** plays a new random text and shows question marks; write down what you hear, then tap **SHOW** to see the text with its dots and dashes. **REPEAT** plays the same text again.
   - **ENCODER: PLAY A TEXT:** type up to 60 characters (letters, digits and / ? . , =); the text is played as Morse code and shown with its dots and dashes. REPEAT plays it again.
-  - **DECODER: MICROPHONE:** listens with the microphone on the board and writes what it hears. Hold the board near the radio's speaker. It follows tones between about 350 and 1750 Hz at 8 to 40 WPM and learns the speed by itself, so the first letters may be wrong. The bar shows the tone level and turns yellow while a tone is heard; the number on the right is the estimated speed. **GAIN** steps the microphone gain (18 / 24 / 30 / 36 dB): raise it if the bar hardly moves, lower it if it stays yellow in a quiet room. **TEST** plays CQ TEST through the speaker so you can check the whole chain. **CLEAR** empties the text. `*` marks a character that was not recognised. Hand-sent Morse with uneven timing, speech and noise on the same frequency reduce the accuracy.
-- **DTMF (version 5.11):** a 16-key DTMF pad (0-9, * #, A-D). Tapping a key plays its two tones on the speaker for 150 ms and writes it on the SENT line; hold the board to the radio's microphone to send repeater or EchoLink commands. The microphone listens at the same time: keys it hears are written on the HEARD line (tones of at least 50 ms). The bar is the row tone level. **GAIN** is the microphone gain (shared with the Morse decoder), **CLEAR** empties both lines.
+  - **DECODER: MICROPHONE:** listens with the microphone on the board and writes what it hears. Hold the board near the radio's speaker. It follows tones across 9 Goertzel bins spanning **450 – 1650 Hz** at 8 to 40 WPM and learns mark and gap timings separately, so the first letters may be wrong. A live **pitch/tuning bar** and **peak SNR (dB)** meter help tune the radio into the sweet spot; the number on the right is the estimated speed. **GAIN** steps the microphone gain (18 / 24 / 30 / 36 dB): raise it if the bar hardly moves, lower it if it stays yellow in a quiet room. **TEST** plays CQ TEST through the speaker so you can check the whole chain. **CLEAR** empties the text. `*` marks a character that was not recognised. Hand-sent Morse with uneven timing, speech and noise on the same frequency reduce the accuracy.
+- **DTMF (version 5.11):** a 16-key DTMF pad (0-9, * #, A-D). Tapping a key plays its two tones on the speaker for 150 ms and writes it on the SENT line (the microphone is briefly muted during playback to prevent self-loopback); hold the board to the radio's microphone to send repeater or EchoLink commands. While listening, keys heard by the microphone are written on the HEARD line (tones of at least 50 ms). The bar is the row tone level. **GAIN** is the microphone gain (shared with the Morse decoder), **CLEAR** empties both lines.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-dtmf.png" width="240" alt="DTMF"><br>DTMF</td>
 <td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Tools"><br>TOOLS</td>
 </tr></table>
 
-**SSTV (version 5.18, sending and gallery 5.19):** three tabs: RECEIVE, GALLERY, SEND.
+**SSTV (version 5.18, sending and gallery 5.19, 10 modes + manual RX 5.20.0):** three tabs: RECEIVE, GALLERY, SEND.
 
 *RECEIVE* — decodes slow-scan TV pictures from the board's microphone. Hold the radio's speaker close to the board's microphone.
 
-- The mode is taken from the VIS code at the start of the picture: Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180. Pictures from the ISS are usually PD 120, PD 180 or Robot 36.
-- The picture is drawn line by line as it arrives. The sync pulse of every line is tracked, so the slant caused by slightly different sound card clocks corrects itself.
+- The mode is taken automatically (`AUTO`) from the VIS code at the start of the picture: Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180. Pictures from the ISS are usually PD 120, PD 180 or Robot 36.
+- **MODE** and **FORCE START (left strip):** if the VIS code is buried in noise or QSB, pick the mode manually and tap **FORCE START** to begin decoding immediately.
+- The picture is drawn line by line as it arrives. Each line's sync pulse is tracked and intra-line timing is scaled to remove slant automatically; if needed, use **SL+ / SL-** on the right strip for manual ±0.2% slant trim (tap the readout to reset).
 - The gauge at the bottom is the current audio frequency (1100–2300 Hz; 1200 sync, 1500 black, 2300 white).
 - A finished picture (or one cut short when the signal stops) is added to the gallery as received.
 - **GAIN** is the microphone gain (shared with Morse and DTMF), **RESTART** drops a picture in progress and waits for a new one.
 - The receiver listens only while the RECEIVE tab is open.
 
-*GALLERY* — received (green frame) and to-send (yellow frame) pictures, newest first, 12 per page. Up to 12 received and 12 to-send pictures are kept; when full, the oldest of that kind goes. Tap one to see it large with its mode, time and how often it was sent. **SEND** takes it to the SEND tab, **DELETE** (two taps) erases it.
+*GALLERY* — received (green frame) and to-send (yellow frame) pictures, newest first, 12 per page. Up to 12 received and 12 to-send (24 total) pictures are stored in FFat; when full, the oldest of that kind goes. Tap one to see it large with its mode, time and how often it was sent. **SEND** takes it to the SEND tab, **DELETE** (two taps) erases it.
 
 *SEND* — plays the chosen picture as SSTV on the board's audio output; the radio goes on air with VOX (or you hold PTT; the board cannot press PTT).
 
-- **MODE:** Robot 36, Martin M1, Martin M2, Scottie S1, Scottie S2, PD 120, PD 180. Its length is shown below.
-- **SPEAKER / CABLE:** SPEAKER is for holding the board's speaker to the radio's microphone. CABLE is for a cable from the board's audio output to the radio's microphone input: the sound is very low; depending on the radio an attenuator may still be needed.
+- **MODE:** all 10 modes are supported — Robot 36, **Robot 72**, Martin M1, Martin M2, Scottie S1, Scottie S2, **Scottie DX**, **PD 90**, PD 120, PD 180. Its length is shown below.
+- **SPEAKER / CABLE:** SPEAKER is for holding the board's speaker to the radio's microphone. CABLE is for a cable from the board's audio output to the radio's microphone input: the output is very low and background alerts are locked out during countdown and TX. **Safety note:** because the board drives a Class-D BTL speaker amplifier, do not connect it directly to a transceiver mic input — use an audio isolation transformer and attenuator.
 - **LEVEL 1–5:** output level. Find the lowest level that opens VOX without over-deviating.
 - **ID ON / OFF:** your callsign and locator are written at the bottom of the picture. Keep it on for identification.
+- **CW ID ON / OFF:** when on, sends your callsign in Morse code (~18 WPM, 800 Hz) right after the picture finishes.
 - **PICTURE:** switches between CQ CARD (callsign, locator, date), TEST BARS and the picture chosen in the gallery.
-- **START:** a 3-second countdown (for the radio's VOX and for you), then short tones that open VOX, the VIS code and the picture. The top line shows the time left. **STOP** ends it. Leaving the SSTV pages also stops sending.
+- **START:** a 3-second countdown (for the radio's VOX and for you), then short tones that open VOX, the VIS code, the picture and optionally the CW ID. The top line shows the time left. **STOP** ends it. Leaving the SSTV pages also stops sending.
 - A gallery picture that was sent is marked "sent N".
 
 *Web panel* — with HOME > SETTINGS > WIFI > WEB open, the browser has an **SSTV PICTURES** section:
@@ -587,7 +603,7 @@ Offline calculators and reference cards.
 
 ### LOGBOOK
 
-A small logbook for your contacts (QSOs): up to 500, stored on the device.
+A small logbook for your contacts (QSOs): up to 500, stored atomically (`.tmp` + `rename`) in FFat (`/qso.dat`).
 
 <table><tr>
 <td align="center"><img src="img/manual/log-list.png" width="240" alt="Logbook"><br>LOGBOOK</td>
@@ -596,40 +612,46 @@ A small logbook for your contacts (QSOs): up to 500, stored on the device.
 
 1. After a contact tap **NEW** and type the other station's callsign.
 2. The contact is saved at once with the current time (UTC). Frequency and mode are taken from the previous contact, reports start as 59 (599 for CW and RTTY).
-3. On the CONTACT page correct what differs: FREQUENCY, MODE (each tap steps through FM, SSB, CW, AM, DMR, C4FM, DSTAR, FT8, FT4, RTTY), REPORT SENT, REPORT RECEIVED, NOTE.
+3. On the CONTACT page correct what differs: **TIME** (UTC date/time, editable in `YYYYMMDD HHMM` format), FREQUENCY, MODE (each tap steps through FM, SSB, CW, AM, DMR, C4FM, DSTAR, FT8, FT4, RTTY), REPORT SENT, REPORT RECEIVED, NOTE. Every edit (including MODE) is saved atomically right away.
 
+- **FIND / CLR:** **FIND** on the top bar filters contacts by callsign substring; **CLR** clears the search.
+- **DUPE:** if the same callsign was already worked on the same band and mode, it is highlighted in yellow in the list and flagged with a **DUPE** badge on the CONTACT page.
+- **STATS / LIST:** shows total QSOs, unique callsigns, unique countries/prefixes, plus band and mode breakdown bars.
 - The CONTACT page shows the country of the callsign under the rows (from the PREFIX LOOKUP table).
 - The list shows the newest contact first; **<** and **>** turn the pages, tapping a row opens the contact.
 - **DELETE** asks for a second tap within 4 seconds.
-- The time of a contact cannot be edited. If the device had no clock yet (no internet since power-on) the contact is stored without a time.
-- **Getting the log out:** HOME > SETTINGS > WIFI > WEB, then **DOWNLOAD ADIF** in the browser. The file can be imported into logging programs and services that accept ADIF. It contains callsign, date, time, band, frequency, mode, reports, the note as comment, your callsign and your position at the time of the contact (MY_GRIDSQUARE, MY_LAT, MY_LON). The position comes from the GPS when it has a fix, otherwise from the location setting; the contact page shows it at the bottom, e.g. "from KN70vp (GPS)". Contacts logged before 5.16 did not store a position, so only today's locator is written for them.
+- If the device had no clock yet (no internet/GPS since power-on) the contact is stored without a time; you can enter the UTC date/time later on the CONTACT page via **TIME**.
+- **Getting the log out (ADIF 3.1.4):** HOME > SETTINGS > WIFI > WEB, then **DOWNLOAD ADIF** in the browser. The file can be imported into ADIF 3.1.4 logging programs and services (LoTW, QRZ, Club Log, etc.). It contains callsign, date, time, band (incl. `2190m`, `630m`, `33cm`, `9cm`), frequency, mode (with `D-STAR` submode), reports, the note as comment, `SIG` and `SIG_INFO` tags for POTA/SOTA contacts, your full `STATION_CALLSIGN`, and your position at the time of the contact (`MY_GRIDSQUARE`, `MY_LAT`, `MY_LON`). The position comes from the GPS when it has a fix, otherwise from the location setting; the contact page shows it at the bottom, e.g. "from KN70vp (GPS)". Contacts logged before 5.16 did not store a position, so only today's locator is written for them.
 - When the logbook is full (500) new contacts are refused; download the ADIF file and use CLEAR LOGBOOK on the web page.
 - ADIF files cannot be imported into the device, and the logbook is not part of the settings backup.
 
 ### EMERGENCY
 
-HOME > HAM RADIO > EMERGENCY. Disaster and emergency health radio frequencies for reference.
+HOME > HAM RADIO > EMERGENCY. Emergency and disaster radio frequency reference in two tabs:
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-emergency.png" width="240" alt="Emergency frequencies"><br>EMERGENCY</td>
 </tr></table>
 
-- **Wide area coverage system, link:** 435.125 / 440.125 and 435.150 / 440.150 MHz.
-- **Disaster, VHF for all agencies:** TX 147.875, RX 147.375, simplex 147.875 MHz.
-- **Emergency health system, VHF:** five channels between 168.000 and 168.850 MHz with their tones.
-- Source: Republic of Turkey Ministry of Health (table from a ministry presentation). TX and RX are as seen by the agency radio; the TONE column is as written in the source.
-- These are not amateur frequencies. Use them for listening; transmitting on them needs the agency's authorisation. Check the source for changes before relying on them.
+- **TR HEALTH (Turkish Ministry of Health):**
+  - Wide area coverage system, link: 435.125 / 440.125 and 435.150 / 440.150 MHz.
+  - Disaster, VHF for all agencies: TX 147.875, RX 147.375, simplex 147.875 MHz.
+  - Emergency health system, VHF: five channels between 168.000 and 168.850 MHz with standard decimal CTCSS tones (`103.5, 107.2, 110.9, 100.0, 94.8 Hz`).
+  - Source: Republic of Turkey Ministry of Health. TX and RX are as seen by the agency radio. These are not amateur frequencies; use them for listening reference only.
+- **IARU / INTL:** IARU Region 1 HF Centres of Activity (`3760 / 7110 / 14300 / 18160 / 21360 kHz`), amateur VHF/UHF calling frequencies (`145.500 / 433.500 MHz`), Marine Ch 16 (`156.800 MHz`) and Aviation Distress (`121.500 MHz`).
+- Check current regulations and official sources for changes before relying on them.
 
 ### DX CLUSTER
 
-HOME > HAM RADIO > DX CLUSTER. Live spots from a DX cluster: who, on which frequency, heard by whom. Newest on top.
+HOME > HAM RADIO > DX CLUSTER. Live spots from a DX cluster: who, on which frequency (up to 10.5 GHz, incl. 23 cm / 13 cm / QO-100), heard by whom. Newest on top.
 
 - Your callsign must be set in SETTINGS; the cluster login uses it. The page only reads; it never sends spots.
 - The default cluster is `dxmaps.com:7300`, readable without registration. **HOST** sets another cluster (`host:port`); empty returns to the default.
 - **RBN ON / OFF:** Reverse Beacon Network skimmer spots (heard automatically by CW, RTTY and FT8 decoders). The cluster sends them after `set/skimmer`; the device does not connect to the RBN servers directly. RBN rows are dimmer and marked "RBN". A station heard again within 1 kHz updates its row instead of adding a new one.
-- **BANDS:** band filter (2200 m … 6 m, 2 m, 70 cm). **MODES:** CW / PHONE / DIGI. The mode comes from a word in the comment (FT8, CW, SSB…), otherwise from the band plan segment.
+- **WATCH:** edits a callsign/prefix alert watchlist stored in NVS (comma/space-separated; also editable in the web panel). Matching stations are highlighted in gold/yellow with a **WATCH** badge and play a short chime on both DX CLUSTER and POTA/SOTA.
+- **BANDS:** band filter (2200 m … 6 m, 2 m, 70 cm). **MODES:** CW / PHONE / DIGI. The mode comes from a word in the comment (FT8, CW, SSB, FM, DMR…), otherwise from the band plan segment.
 - The colour at the left of a row is the frequency's band plan segment (same colours as BAND PLAN). Frequencies in kHz, times in UTC.
-- **Tapping a row:** details. Country (from the prefix table), frequency, band and mode, band plan segment, comment, the spotter and their country, how many times it was heard. **LOG QSO** writes the call, frequency and mode to the logbook.
+- **Tapping a row:** details. Country (from the prefix table), frequency, band and mode, band plan segment, comment, the spotter and their country, how many times it was heard. **LOG QSO** logs a snapshot of the selected spot into the logbook (unaffected by new incoming spots).
 - The connection is open only while these pages are shown. If it drops or fails, it is retried after 30 seconds.
 
 <table><tr>
@@ -639,20 +661,21 @@ HOME > HAM RADIO > DX CLUSTER. Live spots from a DX cluster: who, on which frequ
 
 ## 9b. POTA
 
-HOME > HAM RADIO > POTA. Shows who is on the air from a park right now (Parks on the Air), newest spot first.
+HOME > HAM RADIO > POTA. Shows who is on the air right now from parks (**POTA**, Parks on the Air), newest spot first. The **SOTA** (Summits on the Air) tab is ready but stays off until SOTA gives permission to use its data: the button reads `SOTA (OFF)`, a tap shows why, and sota.org.uk is never contacted.
 
 <table><tr>
 <td align="center"><img src="img/manual/pota-list.png" width="240" alt="POTA spots"><br>POTA SPOTS</td>
 <td align="center"><img src="img/manual/pota-spot.png" width="240" alt="A spot"><br>A spot</td>
 </tr></table>
 
-- Each row: frequency, mode, activator and region; below it the park reference and name, the age of the spot and the distance from your location.
+- **POTA / SOTA tabs:** park spots come from `pota.app`. The SOTA tab is off until permission is given.
+- Each row: frequency, mode, activator and region; below it the park/summit reference and name, the age of the spot and the distance from your location. Spots matching your DX Cluster **WATCH** list are highlighted.
 - **FILTER** steps through ALL, NEAR (within 3000 km), CW, SSB (all phone modes) and DIGI; the button shows the current choice. `<` and `>` turn the pages.
-- Tapping a row opens the spot: country of the callsign, park, locator, distance and bearing, who spotted it and the comment.
-- **LOG IT** writes the contact into the logbook with the activator's callsign, frequency, mode and the park as note; correct the reports there.
-- Spots whose comment says QRT (the activator has stopped) are not shown.
-- The list comes from pota.app and is downloaded only while this page is open, every 3 minutes (every 10 minutes on a DATA SAVER network). One download is about 40 kB or more. Needs WiFi and the clock.
-- Park names are shown in plain Latin letters; other letters are dropped.
+- Tapping a row opens the spot: country of the callsign, park/summit, locator, distance and bearing, who spotted it and the comment.
+- **LOG IT** writes the contact into the logbook with the activator's callsign, frequency, mode and `POTA <ref>` or `SOTA <ref>` as note (automatically exported as ADIF `<SIG>` and `<SIG_INFO>` tags); correct the reports there.
+- Spots whose comment has QRT as a word (the activator has stopped: "QRT", "qrt 2-fer") are not shown; those followed by a time or minutes ("QRT in 15 min", "QRT 1800z") are kept.
+- Lists are downloaded only while this page is open, every 3 minutes (every 10 minutes on a DATA SAVER network). Needs WiFi and the clock.
+- Park and summit names are shown in plain Latin letters; other letters are dropped.
 
 ## 9c. GPS
 

@@ -5,9 +5,7 @@ Adana,Merkez,Rüzgarlı Tepesi,YM5KAD,APRS,VHF,144.8000,144.8000,,,37.07750,35.2
 Adana,Merkez,Şehir Merkezi,TB5CPW-1,APRS,VHF,144.8000,144.8000,,,37.00240,35.32000,A,126,,,,active,,T7A,
 Adana,Merkez,Çukurova CURAD - Şehir Merkezi,,FM,VHF,145.7000,145.1000,88.5,TX+RX,37.01222,35.30608,A,31,,,,active,CURAD,T7A,
 Adana,Merkez,Rüzgarlı Tepe,,FM,VHF,145.7000,145.1000,88.5,TX+RX,37.07750,35.21100,A,270,,,,active,,T7A,
-Adana,,Rüzgarlı Tepesi,,FM,VHF,145.7000,145.1000,88.5,TX+RX,,,,,,,,active,,T,
 Adana,Ceyhan,Davudi Dağı TRT,,FM,VHF,145.7250,145.1250,88.5,TX,36.83171,35.64277,A,600,,,,disputed,TRT,7A,
-Adana,,,,FM,VHF,145.7875,145.1875,88.5,TX,,,,,,,,active,,T,
 Adana,Merkez,Akdeniz Radyo Amatörleri Derneği TA5GMZ,TA5GMZ,FM,VHF,145.7875,145.1875,88.5,TX,36.98091,35.33557,A,20,,,,active,Akdeniz Radyo Amatörleri Derneği,T7A,
 Adana,Ceyhan,Akdeniz Radyo Amatörleri Derneği TB5THG,TB5THG,ECHOLINK,UHF,433.3000,433.3000,71.9,TX,37.02876,35.81243,A,,,,,active,Akdeniz Radyo Amatörleri Derneği,T7A,
 Adana,Merkez,Akdeniz Radyo Amatörleri Derneği TA5GMZ,TA5GMZ,ECHOLINK,UHF,433.4000,433.4000,88.5,TX,37.00764,35.33211,A,,,,,active,Akdeniz Radyo Amatörleri Derneği,T7A,
@@ -24,7 +22,7 @@ Adana,,Şehir Merkezi,,FM,UHF,439.2750,431.6750,88.5,TX,,,,,,,,active,,T,
 Adana,,Çukurova,,NXDN,UHF,439.2875,431.6875,,,37.53300,35.27260,B,,,,,active,CURAD,T,
 Adana,Merkez,Çukurova CURAD - Süleyman Demirel - Dijital NXDN,,FM+NXDN,UHF,439.2875,431.6875,,,37.05326,35.27262,A,123,,,,active,CURAD,7A,
 Adana,Merkez,Rüzgarlı Tepe,,FM,UHF,439.2875,431.6875,88.5,TX+RX,37.07750,35.21100,A,270,,,,active,,T7A,
-Adana,Rüzgarlı Tepe,Rüzgarlı Tepe (ATRADER),YM5KDL-RATRADE,FM,UHF,439.3125,431.7125,88.5,TX+RX,37.07729,35.21115,A,270,,,,active,ATRADER,7A,
+Adana,Rüzgarlı Tepe,Rüzgarlı Tepe (ATRADER),YM5KDL-R,FM,UHF,439.3125,431.7125,88.5,TX+RX,37.07729,35.21115,A,270,,,,active,ATRADER,7A,
 Adana,Çukurova,Belediye Evleri,,FM,UHF,439.3875,431.7875,88.5,TX+RX,37.04399,35.25911,A,115,,,,active,ATAKD,T7A,
 Adana,Kozan,Ferhatlı,,FM,UHF,439.4125,431.8125,88.5,TX,37.48688,35.88638,A,650,,,,active,TRAC,T7A,
 Adıyaman,Merkez,Ali Dağı,,FM,UHF,439.2750,431.6750,88.5,TX,37.76555,38.27880,A,680,,,,active,,T7A,
@@ -39,7 +37,7 @@ Aksaray,Merkez,Aksaray AKRAD,YM5KKE,FM+DMR,UHF,439.1625,431.5625,131.8,TX+RX,38.
 Aksaray,Merkez,Şehir Merkezi,YM5KKE-R,ECHOLINK,UHF,439.1625,431.5625,131.8,TX+RX,38.37347,34.05430,A,1230,,,,active,,T7A,tx differs: T=431.2025 / A=439.1625 / 7=431.5625; tone 88.5 in 2026-12-06 list
 Aksaray,,YM5KKE-R,,ECHOLINK,UHF,439.3750,439.3750,88.5,TX,38.37000,34.04000,C,,,,,active,,K,approximate position (city centre)
 Amasya,Merzıfon,Tavşan Dağı,YM6MER,APRS,VHF,144.8000,144.8000,,,40.94500,35.42500,A,1780,,,,active,,T7A,
-Amasya,,Taşova,,CROSS,VHF,145.4000,,88.5,TX+RX,40.76060,36.32250,B,,,,,active,,T,Gönderme alanındaki özgün değer: 145.-200
+Amasya,,Taşova,,CROSS,VHF,145.4000,,88.5,TX+RX,40.76060,36.32250,B,,,,,active,,T,TX frequency malformed in source T (unverified)
 Amasya,Merkez,Lokman Tepe,,FM,VHF,145.6250,145.0250,67,TX,40.62497,35.89279,A,1096,,,,active,,T7A,
 Amasya,Merzıfon,Tavşan Dağı,,FM,VHF,145.6500,145.0500,88.5,TX,40.94500,35.42500,A,1780,,,,active,TRAC,T7A,
 Amasya,,Merzifon,TA6ATA-L,ECHOLINK,UHF,433.4000,433.4000,,,40.73200,35.31700,A,,,,,active,,T7A,
@@ -128,17 +126,14 @@ Bartın,Merkez,Aprs,MERKEZ,APRS,VHF,144.8000,144.8000,,,41.60400,32.37500,A,201,
 Bartın,Merkez,YM2KV-R EchoLink,YM2KV-R,ECHOLINK,VHF,144.9500,144.9500,88.5,TX,41.65140,32.34720,B,,,,,active,,T7A,
 Bartın,Amasra,BAKTRAD Amasra,,CROSS,VHF,145.6000,433.4750,,,41.73017,32.38572,B,190,,,,active,,7,
 Bartın,Merkez,BAKTRAD İnkum,,CROSS,VHF,145.6000,433.4500,,,41.65324,32.22066,B,190,,,,active,,7,
-Bartın,Merkez,Baktrad Vhf Röle,,FM,VHF,145.6000,145.0000,88.5,,41.65140,32.34720,C,190,,,,active,,7,
-Bartın,,Merkez / Orduyeri Mah.,,FM,VHF,145.6000,145.0000,88.5,TX,41.65140,32.34720,C,155,,,,active,,A,
-Bartın,,Şehir Merkezi,,FM,VHF,145.6000,145.0000,88.5,TX,41.65140,32.34720,B,,,,,active,,T,
+Bartın,Merkez,BAKTRAD / Orduyeri Mah.,,FM,VHF,145.6000,145.0000,88.5,TX,41.65140,32.34720,B,190,,,,active,BAKTRAD,T7A,
 Bartın,Merkez,Aladağ Mevkii,,FM,VHF,145.7500,145.1500,88.5,TX,41.63500,32.31900,A,127,,,,active,,T7A,
-Bartın,,İnkumu,,CROSS,UHF,433.4500,,88.5,TX,41.65324,32.22066,B,115,,,,active,,A,cross-band partner 145.6000
-Bartın,,,AMASRA,CROSS,UHF,433.4750,,88.5,TX,41.73017,32.38571,B,50,,,,active,,A,cross-band partner 145.6000
+Bartın,,İnkumu,,CROSS,UHF,433.4500,145.6000,88.5,TX,41.65324,32.22066,B,115,,,,active,,A,cross-band partner 145.6000
+Bartın,Amasra,Amasra,,CROSS,UHF,433.4750,145.6000,88.5,TX,41.73017,32.38571,B,50,,,,active,,A,cross-band partner 145.6000
 Bartın,,,,DMR,UHF,439.2000,431.6000,,,41.63390,32.30742,B,,,1/2,286030,active,TRAC,T,
 Bartın,,Şehir Merkezi,,FM+DMR,UHF,439.2000,431.6000,88.5,TX+RX,41.65140,32.34720,C,150,,1/2,,active,,A,
-Bartın,,Şehir Merkezi,,FM,UHF,439.2000,431.6000,88.5,TX+RX,41.65140,32.34720,B,,,,,active,,T,
 Bartın,Merkez,TRAC Bartın DMR Röle,YM2KBS,DMR,UHF,439.2000,431.6000,,,41.65140,32.34720,C,201,1,,,active,,7,
-Bartın,Merkez,TRAC Bartın UHF Röle,,FM,UHF,439.2000,431.6000,88.5,,41.65140,32.34720,C,201,,,,active,,7,
+Bartın,Merkez,TRAC Bartın UHF Röle,,FM,UHF,439.2000,431.6000,88.5,TX+RX,41.65140,32.34720,B,201,,,,active,TRAC,T7,
 Bilecik,Bozüyük,Çamlıca Tepesi,YM2KBO,APRS,VHF,144.8000,144.8000,,,39.92400,29.92100,B,1319,,,,active,,T7A,
 Bilecik,Bozüyük,Çamyayla Tepesi,,FM,VHF,145.7250,145.1250,100,TX,39.92400,29.92100,B,1319,,,,active,,T7A,
 Bilecik,Merkez,Kömürsu Yaylası,,FM,VHF,145.7250,145.1250,114.8,TX,39.87200,29.72750,A,1895,,,,active,,T7A,
@@ -156,7 +151,6 @@ Bolu,Merkez,Pirahmetler AKRAD,YM2KBL,FM+DMR,UHF,439.1625,431.5625,131.8,TX+RX,40
 Bolu,Merkez,Kartalkaya (BOLRAD),,FM,UHF,439.4000,431.8000,88.5,TX,40.59050,31.80460,A,2034,,,,active,BOLRAD,T7A,
 Burdur,Merkez,Eğlence Tepe,YM4BUR,APRS,VHF,144.8000,144.8000,,,37.55430,30.40350,A,1590,,,,active,,T7A,
 Burdur,Bucak,Kartal Tepe / Katrancık Dağı,,FM,VHF,145.7750,145.1750,88.5,TX,37.43800,30.29200,A,1475,,,,active,,T7A,
-Burdur,,Katrancık Dağı,,FM,VHF,145.7750,145.1750,88.5,TX,,,,,,,,active,,T,
 Burdur,Bucak,Katrancık Dağı,,FM,UHF,439.1500,431.5500,88.5,TX,37.43800,30.29200,A,1475,,,,active,,T7A,
 Burdur,Merkez,Burdur TRAC,,FM,UHF,439.2000,431.6000,88.5,TX,37.71834,30.28233,A,961,,,,active,TRAC,T7A,
 Bursa,,Cennetkaya,YM3BUR,APRS,VHF,144.8000,144.8000,,,40.10250,29.12250,A,1954,,,,active,,T7A,
@@ -246,9 +240,7 @@ Düzce,Merkez,Hatipli-Ketenciler,,FM,VHF,145.7500,145.1500,82.5,TX,40.91860,31.1
 Düzce,Merkez,Kaplandede,,FM,VHF,145.7500,145.1500,88.5,TX,40.95100,31.06400,A,1159,,,,active,,T7A,tone differs: A=88.5 / 7=88.5 / T=82.5
 Düzce,Merkez,Beyköy Çınardüzü,,FM,UHF,439.1500,431.5500,88.5,TX+RX,40.74642,31.17983,A,884,,,,active,GÜCÜMRAD,TA,
 Düzce,Merkez,Aktarla Mevkii,,FM,UHF,439.1750,431.5750,88.5,TX,40.74950,31.15250,A,700,,,,active,,T7A,
-Edirne,,Şehir Merkezi,,FM,VHF,145.7750,145.1750,88.5,TX,41.68580,26.51970,B,94,,,,passive,,A,
-Edirne,,Şehir Merkezi,,FM,VHF,145.7750,145.1750,88.5,,41.67700,26.55570,B,64,,,,active,,7,
-Edirne,,Şehir Merkezi,,FM,VHF,145.7750,145.1750,88.5,TX,,,,,,,,active,,T,
+Edirne,,Şehir Merkezi,,FM,VHF,145.7750,145.1750,88.5,TX,41.67700,26.55570,B,64,,,,active,,T7A,status passive in source A
 Edirne,,Şehir Merkezi,,FM,UHF,439.4125,431.8125,77,TX,41.68580,26.51970,B,,,,,active,,A,
 Elazığ,Merkez,Şehir Merkezi,YM8KEI,APRS,VHF,144.8000,144.8000,,,38.68800,39.20800,A,1169,,,,active,,T7A,
 Elazığ,Merkez,Hasan Dağı,,FM,VHF,145.7250,145.1250,88.5,TX,38.61300,38.88500,A,2118,,,,active,TRAC,T7A,
@@ -264,9 +256,7 @@ Erzurum,Merkez,Doğu Anadolu Gözlemevi,,FM,VHF,145.7000,145.1000,88.5,TX+RX,39.
 Erzurum,,Palandöken,,FM,VHF,145.7750,145.1750,88.5,TX,39.84906,41.28809,B,3000,,,,disputed,TRAC,TA,positions differ by 9 km; off-air in 2026-12-06 list
 Erzurum,Merkez,Palandöken,,FM,UHF,439.4250,431.8250,88.5,TX,39.78000,41.22700,A,3156,,,,active,TRAC,T7A,
 Eskişehir,,Boz Tepe,YM2ESK,APRS,VHF,144.8000,144.8000,,,39.89100,30.56800,C,1463,,,,active,TRAC,T7A,
-Eskişehir,,Şehir Merkezi,,FM,VHF,145.6000,145.0000,88.5,TX,39.89100,30.56800,C,,,,,active,,A,
-Eskişehir,,Şehir Merkezi,,FM,VHF,145.6000,145.0000,88.5,,39.89100,30.56800,C,1463,,,,active,,7,
-Eskişehir,,Şehir Merkezi,,FM,VHF,145.6000,145.0000,88.5,TX,39.89100,30.56800,C,,,,,active,,T,
+Eskişehir,,Şehir Merkezi,,FM,VHF,145.6000,145.0000,88.5,TX,39.89100,30.56800,C,1463,,,,active,,T7A,
 Eskişehir,,Bozdağ,,FM,VHF,145.7000,145.1000,88.5,TX,39.89100,30.56900,A,1421,,,,active,,T7A,
 Eskişehir,Odunpazarı,Bozdağ,,FM,UHF,439.2000,431.6000,88.5,TX,39.89100,30.56800,C,1463,,,,active,,T7A,
 Eskişehir,Odunpazarı,ESTRAD Bozdağ,,FM,UHF,439.2750,431.6750,67,TX+RX,39.77429,30.51746,A,795,,,,active,ESTRAD,T7A,
@@ -323,7 +313,7 @@ Isparta,Merkez,Gökçay Mevkii,,FM,UHF,439.4250,431.8250,88.5,,37.74400,30.53700
 İstanbul,Adalar,Adalar AKRAD VHF,,FM,VHF,145.7375,145.1375,110.9,,40.87420,29.12930,C,5,,,,active,,7,
 İstanbul,,Esenler ANARAD,,FM,VHF,145.7750,145.1750,67,TX+RX,41.03993,28.89552,B,,,,,passive,ANARAD,A,
 İstanbul,Gazıosmanpaşa,Kayışdağı ANARAD,,FM,VHF,145.7750,145.1750,67,TX+RX,40.97050,29.16600,A,115,,,,active,ANARAD,T7A,tone differs: T=67 / A=67 / 7=87
-İstanbul,Kayışdağı,,KAYISDAGITRAC,C4FM,UHF,431.5500,423.9500,88.5,,40.98470,29.13770,C,128,,,,active,,7,
+İstanbul,Kayışdağı,Kayışdağı TRAC,,C4FM,UHF,431.5500,423.9500,88.5,,40.98470,29.13770,C,128,,,,active,TRAC,7,
 İstanbul,Kayışdağı,Kayışdağı ANARAD UHF,,FM,UHF,431.7750,424.1750,67,,40.98470,29.13770,C,128,,,,active,,7,
 İstanbul,Merkez,TA1ABI-R EchoLink,TA1ABI-R,ECHOLINK,UHF,433.4000,433.4000,88.5,TX+RX,41.00040,29.00040,A,,,,,active,,T7A,
 İstanbul,Kayışdağ,Kayışdağı TRAC,YM2KK,FM+C4FM,UHF,439.1500,431.5500,88.5,TX+RX,40.97050,29.16500,A,413,,,,active,TRAC,T7A,
@@ -353,7 +343,6 @@ Isparta,Merkez,Gökçay Mevkii,,FM,UHF,439.4250,431.8250,88.5,,37.74400,30.53700
 İzmir,,Çatalkaya,YM3IZM,APRS,VHF,144.8000,144.8000,,,38.31300,27.04400,A,34,,,,active,,T7A,
 İzmir,,Karaburun,YM3IZM-1,APRS,VHF,144.8000,144.8000,,,38.56300,26.54300,A,79,,,,active,,T7A,
 İzmir,Merkez,TA3GL-L EchoLink,TA3GL-L,ECHOLINK,VHF,144.9750,144.9750,,,38.40000,27.15000,A,,,,,active,,T7A,
-İzmir,,,,FM,VHF,145.6750,145.0750,88.5,TX,,,,,,,,active,TRAC,T,
 İzmir,Merkez,İzmir TRAC,,FM,VHF,145.6750,145.0750,88.5,TX+RX,38.47900,27.12500,A,3,,,,active,TRAC,T7A,
 İzmir,Merkez,İzmir TAFHAD,,FM,VHF,145.7000,145.1000,88.5,TX,38.42370,27.14280,A,8,,,,active,TAFHAD,T7A,
 İzmir,Menemen,TA3URS-L EchoLink,TA3URS-L,ECHOLINK,UHF,433.3000,433.3000,,,38.40000,27.15000,A,,,,,active,,T7A,
@@ -462,7 +451,6 @@ Konya,,Sille / Kontrad,,FM,VHF,145.6000,145.0000,88.5,TX+RX,37.97900,32.37500,A,
 Konya,Kulu,Karacadağ,,FM,VHF,145.6250,145.0250,88.5,TX,39.17700,32.87900,A,1713,,,,active,TRAC,T7A,
 Konya,,Ağlayançal / Kon-RF,,FM,VHF,145.6750,145.0750,67,TX,37.97898,32.38300,A,1875,,,,active,KON RF,T7A,
 Konya,Ereğli,Aydos Mevkii / Yellice,,FM,VHF,145.7000,145.1000,88.5,TX,37.34600,34.36000,A,3430,,,,active,,T7A,
-Konya,,Yellice,,FM,VHF,145.7000,145.1000,88.5,TX,,,,,,,,active,,T,
 Konya,,Ağlayançal,,FM,VHF,145.7250,145.1250,88.5,TX+RX,37.98000,32.38500,A,1897,,,,active,TRAC,T7A,
 Konya,Halkapınar,Aydos Dağı,,FM,VHF,145.7875,145.1875,88.5,TX,37.34614,34.35936,A,3291,,,,active,,T7A,tone differs: A=67 / 7=88.5 / T=88.5
 Konya,,Ağlayançal,KON-RF,FM,UHF,439.1500,431.5500,88.5,TX,37.97898,32.38300,A,1875,,,,active,KON RF,T7A,
@@ -494,26 +482,24 @@ Manisa,,Spil Dağı,,FM,UHF,439.4000,431.8000,88.5,TX,38.56700,27.45500,A,1480,,
 Manisa,,Sivri Tepesi,,FM,UHF,439.4125,431.8125,67,TX+RX,39.26540,27.71705,A,711,,,,active,TRAC,T7A,
 Manisa,,Durasıllı,,FM,UHF,439.4250,431.8250,77,TX,38.51900,28.25050,A,102,,,,active,,T7A,
 Manisa,,Sipil (DMR / analog mix),,FM,UHF,439.3000,431.7000,110.9,TX,38.62000,27.43000,C,,,,,active,,K,approximate position (city centre)
-Mersin,,,,APRS,VHF,144.8000,144.8000,,,,,,,,,,active,,T,
 Mersin,,,SORGUN,APRS,VHF,144.8000,144.8000,,,36.85400,34.12500,B,1620,,,,active,,A,
 Mersin,,İnsu,,APRS,VHF,144.8000,144.8000,,,36.64600,34.37600,B,,,,,active,,T,
 Mersin,Merkez,Kırtıl,YM5KSA,APRS,VHF,144.8000,144.8000,,,36.31591,33.72967,A,594,,,,active,,T7A,
 Mersin,Merkez,Sorgun Aprs,,APRS,VHF,144.8000,144.8000,,,36.79780,34.62980,B,9,,,,active,,7,
 Mersin,Yavca,Yavca Aprs,YAVCA,APRS,VHF,144.8000,144.8000,,,36.77100,34.37600,A,1162,,,,active,,T7A,
-Mersin,Toroslar,Gözne,,CROSS,VHF,145.6000,,88.5,TX,36.98360,34.55140,B,,,,,active,,A,cross-band partner 439.4000
+Mersin,Toroslar,Gözne,,CROSS,VHF,145.6000,439.4000,88.5,TX,36.98360,34.55140,B,,,,,active,,A,cross-band partner 439.4000
 Mersin,Yavca,Yavca / Merat,,FM,VHF,145.6000,145.0000,88.5,TX,36.77100,34.37500,B,1162,,,,active,,T7A,positions differ by 27 km
 Mersin,,Mukaddem Mevkii,,FM,VHF,145.6250,145.0250,88.5,TX+RX,36.35400,33.95800,A,150,,,,active,,TA,
 Mersin,Merkez,Mukaddem Mvk,,FM,VHF,145.6250,145.0250,88.5,,36.79780,34.62980,B,9,,,,active,,7,
 Mersin,İnsuyu,İnsu Köyü,,FM,VHF,145.6750,145.0750,88.5,TX,36.85400,34.54200,A,236,,,,active,,T7A,tone differs: T=88.5 / A=82.5 / 7=88.5
-Mersin,,Arpaçbahşiş,TA5AAX,APRS,UHF,432.5000,432.5000,,,36.64600,34.37500,B,100,,,,active,,A,
-Mersin,Arçapbahşış,İnsu Köyü,TA5AAX-1,APRS,UHF,432.5000,432.5000,,,36.64600,34.37500,A,8,,,,active,,7A,
+Mersin,Arpaçbahşiş,İnsu Köyü,TA5AAX-1,APRS,UHF,432.5000,432.5000,,,36.64600,34.37500,A,8,,,,active,,7A,also listed as TA5AAX
 Mersin,İnsuyu,Insu Ky Aprs,,APRS,UHF,432.5000,432.5000,,,36.85400,34.54200,B,236,,,,active,,7,
 Mersin,Merkez,,TB5SIM-L,ECHOLINK,UHF,432.8500,432.8500,,,36.39600,33.95800,A,,,,,active,,T7A,
 Mersin,Merkez,,TA5SBG-L,ECHOLINK,UHF,433.4000,433.4000,,,36.39600,33.95900,A,,,,,active,,T7A,
 Mersin,,Mukaddem,,FM,UHF,439.1500,431.6000,103.5,TX+RX,,,,,,,,active,,T,
 Mersin,,İnsu,,DMR,UHF,439.1750,431.5750,,,36.88081,34.50626,B,,,2,286330,active,,T,
 Mersin,İnsuyu,İnsu Köyü,,FM+C4FM,UHF,439.1750,431.5750,88.5,TX,36.85400,34.54300,A,236,,,,active,,T7A,DG-ID 33
-Mersin,,Susanoğlu,,FM,UHF,439.2125,431.6125,88.5,TX,36.43800,34.04200,B,24,,,,active,,T7A,positions differ by 5 km; Kaynak koordinatını kontrol edin. Enlem 35° K altında.
+Mersin,,Susanoğlu,,FM,UHF,439.2125,431.6125,88.5,TX,36.43800,34.04200,B,24,,,,active,,T7A,positions differ by 5 km; Kaynak koordinatını kontrol edin. Enlem 35 deg K altında.
 Mersin,,İnsu,,DIGITAL,UHF,439.2375,431.6375,,,,,,,,2,,active,,T,
 Mersin,Toroslar,Gözne,,CROSS,UHF,439.4000,145.6000,,,36.99780,34.57360,B,1080,,,,active,,7,
 Mersin,,Kocahamzalı Köyü,,FM,UHF,439.4000,431.8000,88.5,TX,36.85400,34.45800,B,1000,,,,disputed,,TA,off-air in 2026-12-06 list
@@ -528,13 +514,13 @@ Muğla,,Bodrum,YM4KAN,APRS,VHF,144.8000,144.8000,,,37.04000,27.40100,A,47,,,,act
 Muğla,Bodrum,Muğla,BODRUM,APRS,VHF,144.8000,144.8000,,,37.04000,27.40000,A,47,,,,active,,T7A,
 Muğla,,Bodrum,TA4AYW-L,ECHOLINK,VHF,144.9750,144.9750,88.5,TX,37.04000,27.40000,A,,,,,active,,T7A,
 Muğla,Kayabaşı Tepesı / Bodrum,Kayabaşı Tepesi,,FM,VHF,145.6000,145.0000,88.5,TX+RX,37.07800,27.38700,A,375,,,,active,,T7A,
-Muğla,Babadað / Fethıye,Babadağ Mevkii,,FM,VHF,145.6750,145.0750,88.5,TX,36.52100,29.20800,A,1965,,,,active,,T7A,
+Muğla,Babadağ / Fethiye,Babadağ Mevkii,,FM,VHF,145.6750,145.0750,88.5,TX,36.52100,29.20800,A,1965,,,,active,,T7A,
 Muğla,,Kurdu Tepesi,,FM,VHF,145.7250,145.1250,88.5,TX,37.18800,28.45800,A,1600,,,,active,,T7A,
 Muğla,Datça,Radar Tepesi - TRAC,,FM,UHF,439.1500,431.5500,123,TX,36.72650,27.54920,A,895,,,,active,TRAC,T7A,
 Muğla,Kayabaşı Tepesı / Bodrum,Kayabaşı Tepesi,,FM,UHF,439.1750,431.5750,67,TX,37.05682,27.41432,A,375,,,,active,,T7A,
 Muğla,Nurıbaba Tepesı / Dalaman,Nuribaba Tepesi,,FM,UHF,439.1750,431.5750,88.5,TX,36.85400,28.87500,A,850,,,,active,,T7A,
 Muğla,Marmarıs,Marmaris Su Deposu,,FM,UHF,439.2000,431.6000,123,TX,36.85630,28.25450,A,72,,,,active,TRAC,T7A,
-Muğla,Babadað / Fethıye,Babadağ Mevkii,,FM+DIGITAL,UHF,439.3750,431.7750,123,TX,36.52100,29.20900,A,1965,,1/2,,active,FARAD,T7A,
+Muğla,Babadağ / Fethiye,Babadağ Mevkii,,FM+DIGITAL,UHF,439.3750,431.7750,123,TX,36.52100,29.20900,A,1965,,1/2,,active,FARAD,T7A,
 Muğla,Dıkmentepe / Fethıye,Dikmentepe,,FM,UHF,439.3750,431.7750,88.5,TX,36.81300,29.04200,A,1100,,,,active,,T7A,
 Muğla,,Palamut Dağı,,FM,UHF,439.3750,431.7750,67,TX,36.75555,28.21639,A,854,,,,active,,T7A,
 Muğla,,Merkez,,FM,UHF,439.5750,431.9750,,,37.21530,28.36360,C,,,,,active,,,source not named in 2026-12-06 list; approximate position (city centre)
@@ -543,7 +529,6 @@ Nevşehir,Merkez,Oylu Dağı,,FM+DMR,UHF,439.1750,431.5750,88.5,TX,38.60500,34.7
 Nevşehir,Merkez,YM5KNV Nevşehir DMR,YM5KNV,DMR,UHF,439.1750,431.5750,,,38.72351,34.71942,B,1022,1,1/2,,active,TRAC,T7,
 Niğde,Merkez,Göbekli Dağ,,FM,UHF,439.4000,431.8000,88.5,TX,37.90584,34.69373,A,1786,,,,active,TRAC,T7A,
 Ordu,Merkez,Karagöl Tepe,YM7KGL,APRS,VHF,144.8000,144.8000,,,40.52100,38.12550,A,2461,,,,active,,T7A,
-Ordu,,Karagöl Tepesi,,APRS,VHF,144.8000,144.8000,,,40.52100,38.12550,B,,,,,active,,T,
 Ordu,Merkez,Sakarat TRT,YM7ORD,APRS,VHF,144.8000,144.8000,,,41.06300,37.79200,B,604,,,,active,TRT,7A,positions differ by 17 km
 Ordu,Merkez,Şehir Merkezi,YM7KO,APRS,VHF,144.8000,144.8000,,,40.97900,37.95800,A,4,,,,active,,T7A,
 Ordu,Merkez,Yoroz Tepe,YM7KOR,APRS,VHF,144.8000,144.8000,,,40.93800,38.04210,A,375,,,,active,,T7A,
@@ -603,12 +588,11 @@ Sivas,Merkez,Meraküm Tepe,,FM,VHF,145.7000,145.1000,88.5,TX+RX,39.77100,36.9580
 Sivas,Merkez,Meraküm Tepe,,FM,VHF,145.7750,145.1750,127.3,TX,39.77100,36.95900,A,1522,,,,active,,T7A,
 Sivas,Merkez,Meraküm AKRAD,YM7KSV,FM+DMR,UHF,439.1750,431.5750,88.5,TX+RX,39.77100,36.96000,A,1650,1,1/2,286581,active,AKRAD,T7AK,EchoLink YM7KSV-R
 Sivas,Merkez,Meraküm Tepesi 2,,FM,UHF,439.4000,431.8000,88.5,TX,39.77100,36.96100,A,1500,,,,active,TRAC,T7A,
-Tekirdağ,,Çorlu,YM1VCC-R,ECHOLINK,,,,,,,,,,,,,active,,T,Dinleme alanındaki özgün değer: YM1VCC-R Gönderme alanındaki özgün değer: YM1VCC-R
 Tekirdağ,,Işıklar Tepe,YM1KT,APRS,VHF,144.8000,144.8000,,,40.78550,27.29700,A,800,,,,active,,T7A,
 Tekirdağ,,Şehir Merkezi,TA1EE-2,APRS,VHF,144.8000,144.8000,,,40.98630,27.55240,A,53,,,,active,,T7A,
 Tekirdağ,Işıklar Tepesı,Işıklar Tepesi TRAC,,FM,VHF,145.6000,145.0000,77,TX,40.78550,27.29700,A,800,,,,active,TRAC,T7AR,
 Tekirdağ,Merkez,Tekirdağ,YM1KRM,FM+DMR,UHF,439.1625,431.5625,131.8,TX+RX,40.99424,27.45926,A,143,1,2,286591,active,AKRAD,T7AK,AKRAD gives the site as Süleymanpaşa
-Tekirdağ,Çorlu,Ali Osman Çelebi Bulvarı,YM1VCC-R,FM,UHF,439.2500,431.6500,141.3,TX+RX,41.15056,27.77642,B,,,,,active,EGERAD,TA,
+Tekirdağ,Çorlu,Ali Osman Çelebi Bulvarı,YM1VCC-R,FM,UHF,439.2500,431.6500,141.3,TX+RX,41.15056,27.77642,B,,,,,active,EGERAD,TA,EchoLink
 Tekirdağ,Çorlu,Çorlu ANARAD,,FM,UHF,439.3750,431.7750,74.4,TX+RX,41.14600,27.79200,A,220,,,,active,ANARAD,T7A,
 Tekirdağ,Kapaklı,Kapaklı TRAC,,FM+DIGITAL,UHF,439.4125,431.8125,77,TX,41.32443,27.97736,A,190,,,,active,TRAC,T7A,tone differs: T=77 / A=67 / 7=77
 Tekirdağ,Şehır Merkezı,TRAC Şehir Merkezi,,FM,UHF,439.4250,431.8250,77,TX+RX,40.98630,27.55240,A,222,,,,active,TRAC,T7AR,

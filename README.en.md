@@ -7,7 +7,7 @@ A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](http
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Available in Turkey: e-komponent</a></sub>
 </p>
 
-[Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
+**v5.20.1** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
 
 ## Screenshots
 
@@ -80,38 +80,40 @@ Apart from the APRS map, these images come from the host simulation: the same dr
 
 **Aircraft radar**
 - Shows aircraft around a location of your choice on a radar screen with a rotating sweep.
-- Merges data from two volunteer ADS-B networks (adsb.fi and adsb.lol).
+- Merges data from volunteer ADS-B networks (adsb.fi and adsb.lol) or a local LAN `dump1090` / `readsb` receiver (`LOCAL ADS-B`) using a streaming JSON parser.
+- Quick filters (`ALL / MIL / EMG / LOW<10k / HI>10k`) and aircraft list sorted by distance.
 - Tap an aircraft for details: type, registration, altitude, speed, track, squawk, wind and route.
 - Sound and LED alarm for aircraft squawking 7500 / 7600 / 7700.
-- Airport weather: list of nearby airports (400 km), decoded METAR / TAF with flight category (NOAA Aviation Weather Center).
+- Airport weather: list of nearby airports (400 km), decoded METAR / TAF, runway crosswind/headwind readout (`RWY`) and flight category (NOAA Aviation Weather Center).
 - Trails, smooth motion between updates, and aircraft that drop out of the data are kept for 90 seconds at an estimated position.
-- Aircraft list sorted by distance.
 
 **APRS**
-- Nearby APRS stations on an OpenStreetMap map (live, via APRS-IS).
-- Station details: last heard, distance, speed, comment; for weather stations temperature, wind, humidity, pressure.
+- Nearby APRS stations on an OpenStreetMap map (live, via a configurable APRS-IS server/port) with touch map pan (`^ v < >`, `CENTER`).
+- Station details: last heard, distance, speed, comment; for weather stations temperature, wind, humidity, pressure, 1h / 24h / midnight rain and positionless `_` WX packets.
 - Station list sorted by distance or by last heard.
 - Optional position beacon and status text. Off by default.
-- Messaging: send, receive, acknowledgements and retries; quick stations and quick texts; messages are stored on the device.
-- Temperature, pressure and wind graph for weather stations (over the time the device has been listening, up to 24 hours).
+- Messaging: send, receive, acknowledgements and retries; quick stations (preserving trailing space for WTSAPP prefixes) and quick texts; the last 35 messages are stored in NVS.
+- Temperature, pressure and wind graph for weather stations (up to 24 hours, persisted atomically on the device).
 - Emergency alarm: a packet with the Mic-E "Emergency" status turns the screen on, flashes the LED red and sounds the speaker.
 
 **DMR monitor**
 - Shows who is talking right now, and who talked recently, on the BrandMeister talkgroups you choose.
-- You can listen to the calls (LISTEN; needs your DMR ID and hotspot password, the voice is decoded on the device).
+- You can listen to the calls (LISTEN; needs your DMR ID and hotspot password, decoded on the device with `mbelib-neo` Golay C0+C1 error concealment and 11-tap half-band FIR upsampling).
+- 12-second **REPLAY** buffer to play back the last heard call.
 
 **Satellites**
-- Passes of eight amateur satellites (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) over your location for the next 48 hours, in one list ordered by time.
+- Passes of eight built-in amateur satellites (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, FO-29) plus 2 custom NORAD `CATNR` slots over your location for the next 48 hours, in one list ordered by time.
 - Satellite page: listen and transmit frequencies, tone, where the satellite is right now and its upcoming passes.
-- Pass page: track across the sky, rise / peak / set times and directions, frequencies corrected for Doppler.
-- Optional alarm on the speaker before a pass.
-- Doppler table: which frequency to tune at which time during the pass, in 5 kHz steps.
-- Orbit propagation (SGP4) runs on the device; orbit data is refreshed every 12 hours and stored on the device.
+- Pass page: track across the sky, rise / peak / set times and directions, Sunlit/Eclipse (`SUN` / `ECL`) status, and frequencies corrected for Doppler.
+- Optional alarm on the speaker before a pass (up to 6 alarms persisted in NVS).
+- Doppler table: selectable `5 / 2.5 / 1 kHz` steps plus 100 Hz `LINEAR` mode for linear transponders such as RS-44 and FO-29.
+- Orbit propagation (SGP4) runs on the device; orbit data is refreshed every 12 hours (or on demand via `REF TLE`) and stored on the device.
 
 **MESH (Meshtastic)**
 - Follows a Meshtastic network through its MQTT server: channel messages, nodes (list and map), position, battery and signal information. Sends messages the same way. No extra hardware needed.
-- The default server is the Turkish TA Mesh community server; user name and password come from the network's membership page.
-- Optional position sharing (approximate or exact), a packet log; messages and nodes are stored on the device.
+- AES-128/256-CTR channel PSK encryption/decryption (`NONE`, default `AQ==`, or custom Base64 key), optional TLS (`8883`), custom port; connecting without an account (anonymous) to a server you choose yourself (the TA Mesh server needs membership). The channel key (PSK) is entered on the device only; the web panel never shows it and the backup leaves it out.
+- The default server is the Turkish TA Mesh community server; also works with standard encrypted Meshtastic brokers (e.g. `mqtt.meshtastic.org`). Automatically switches to a regional coordinate grid map outside Turkey.
+- Optional position sharing (approximate or exact), a packet log; messages and nodes are stored atomically on the device.
 - Delivery state for direct messages (DELIVERED / NO ACK).
 - With STAY CONNECTED, APRS and MESH remain connected in other modes; new messages are announced on screen, by the LED and with the chosen tone.
 
@@ -119,22 +121,23 @@ Apart from the APRS map, these images come from the host simulation: the same dr
 - Station clock: UTC and local time, locator, sunrise and sunset, day/night world map.
 - NCDXF/IARU beacons: which one is on the air on which band right now, with distance and bearing.
 - Band plan: the IARU Region 1 plan for 2200 m – 10 m and 6 m (QRP, FT8, emergency centres); the Turkish VHF and UHF plan with segments, repeater and simplex channels and calling frequencies.
-- Repeaters in Turkey: nearest-first list, band and mode filters, province map, frequency / shift / tone details, line of sight to a repeater (terrain profile, Fresnel zone). The list is downloaded from `Code/repeaters.csv` in this repository; you can also add your own repeaters on the device.
-- Propagation indicators: solar flux, Kp, solar wind (NOAA SWPC); VHF/UHF openings with an alert (APRS-Agent by TA3HX); the auroral oval with a VHF aurora and visible aurora alert (1-minute Kp).
-- Tools: distance and bearing to a locator, antenna and RF calculator, phonetic alphabet, Q codes, RST, prefix-to-country lookup; Morse trainer, encoder (speaker) and decoder (on-board microphone); DTMF keypad and decoder; SSTV receiver and transmitter (Martin, Scottie, Robot, PD; receives from the microphone, sends on the speaker or a cable with VOX), a picture gallery; picture upload and send requests from the web panel.
-- DX CLUSTER: live spots from a telnet DX cluster, optional RBN skimmer spots; band and mode filters, country, band plan segment, one tap to log the contact.
-- POTA spots: who is on the air from a park right now; filter, distance, and one tap to log the contact.
-- Logbook: up to 500 contacts (QSOs); downloaded as an ADIF file from the web panel.
-- Emergency frequencies (EMERGENCY): disaster and health radio frequencies from the Turkish Ministry of Health table (a listening reference).
+- Repeaters: nearest-first list (`Code/repeaters.csv`, 637 validated entries) or a custom regional CSV uploaded via the web panel; band and mode filters (incl. `CROSS`), province map, frequency / shift / tone details, up to 12 user repeaters (`MY LIST`), line of sight to a repeater (terrain profile, Fresnel zone, repeater altitude, FSPL dB and estimated RX dBm).
+- Propagation indicators: solar flux, Kp, solar wind (NOAA SWPC) and an **80m–10m Day/Night HF Band Condition Matrix**; merged 2-grid VHF/UHF openings with alerts (APRS-Agent by TA3HX); auroral oval with Southern Hemisphere support, VHF aurora and `VHF -> SEEN` visible aurora alerts.
+- Tools: distance and bearing to a locator, antenna and RF calculator, phonetic alphabet, Q codes, RST, prefix-to-country lookup; Morse trainer with **Farnsworth** spacing and **Koch method (`L1..L40`)**, encoder (speaker) and 450–1650 Hz decoder with live pitch/SNR tuning bar (microphone); DTMF keypad and decoder; **10-mode SSTV** receiver and transmitter (Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180; manual RX mode/`FORCE START`/slant trim, optional `CW ID` tail, 24-picture gallery, picture upload and send requests from the web panel).
+- DX CLUSTER: live spots from a telnet DX cluster (up to 10.5 GHz), optional RBN skimmer spots; band and mode filters, **WATCH** callsign/prefix alert watchlist, country, band plan segment, one tap to log the contact.
+- POTA spots: operators on the air from parks; filter, distance, `WATCH` highlight, and one tap to log the contact. The SOTA tab is ready but stays off until SOTA gives permission to use its data (`SOTA (OFF)`, no connection to sota.org.uk).
+- Logbook: up to 500 contacts (QSOs); immediate atomic saves, UTC date/time edit, `FIND` search, `DUPE` warning, `STATS` summary, and ADIF 3.1.4 export (`D-STAR`, `2190m`/`630m`, POTA/SOTA `SIG`/`SIG_INFO`) from the web panel.
+- Emergency frequencies (EMERGENCY): Turkish Ministry of Health disaster and health radio frequencies (standard decimal CTCSS tones) plus a new **IARU / INTL** tab (IARU R1 HF CoA, VHF/UHF calling, Marine Ch 16, Aviation 121.5 MHz — listening reference only).
 
 **General**
 - Starts on a tiled HOME screen: five modes, HAM RADIO, the station clock, GPS and the common settings.
-- Everything is set up on the touch screen: WiFi network and password, location, callsign, units, screen rotation.
+- Everything is set up on the touch screen: WiFi network and password, location, callsign, units, **timezone / DST (`TIMEZONE`)**, screen rotation.
+- Live system diagnostics page (`HOME > SETTINGS > SYS INFO` and `/api/diag`): heap/DMA, PSRAM, task stack headroom, FFat usage, WiFi and GPS/NMEA status.
 - WiFi: three networks are stored with their passwords and the one in range is joined automatically; per-network location and data saver options.
-- Web panel: for typing long texts from a phone or computer, backing up the settings and downloading the logbook; opened with the PIN on the screen, never shows passwords.
-- Automatic screen-off, and status and message indication with the on-board RGB LED.
+- Web panel: for typing long texts from a phone or computer, backing up settings (`schema: 2`), uploading custom repeater CSVs, downloading the logbook, and updating firmware from a browser (**Web OTA**, gated by physical **ARM OTA** confirmation on the board); opened with the on-screen PIN, never shows passwords.
+- Automatic screen-off, automatic speaker PA muting, and status and message indication with the on-board RGB LED.
 - Sound settings: volume, separate message tones for APRS and MESH, satellite and emergency alarms, key click, quiet hours.
-- GPS: position, locator and time from a GPS module wired to the board (header J5, IO19).
+- GPS: position, locator and time from a GPS module wired to the board (header J5, IO19). Location can follow GPS automatically, clock syncs from GPS when offline, sky map (satellites and SNR), and per-QSO location in the logbook.
 - Settings are stored on the device; HOME > SETTINGS > FACTORY RESET erases them all.
 
 ## Hardware
@@ -142,8 +145,8 @@ Apart from the APRS map, these images come from the host simulation: the same dr
 | Part | Status |
 |---|---|
 | ESP32-S3-LCD-EV-Board, main board v1.4 or v1.5 | Required |
-| SUB2 display board (480×480, touch) | All features |
-| SUB3 display board (800×480) | Radar screen only; no touch features, not tested on hardware |
+| SUB2 display board (480×480, FT5x06 touch) | All features |
+| SUB3 display board (800×480, GT1151 touch) | GT1151 touch and full menu/mode navigation (5.20, 14 MHz PCLK); compiled only, never tried on a board |
 | Speaker (on the board's speaker output) | Optional; DMR audio, alert and message sounds, Morse and DTMF |
 | GPS module (NEO-6M / NEO-7M / NEO-M8N) | Optional; header J5, the module's TX to IO19 |
 
@@ -153,10 +156,10 @@ Board revision and display type are detected at start-up.
 
 ### 1. Arduino IDE
 
-- **ESP32 board package** (Espressif). Compiled with 3.x and 4.0.0.
+- **ESP32 board package** (Espressif). Compiled with 4.0.0; `sketch.yaml` / CI use 3.3.13.
 - **Libraries** (from the Library Manager):
-  - LovyanGFX (lovyan03)
-  - ArduinoJson (Benoit Blanchon)
+  - LovyanGFX (lovyan03, `1.3.1`)
+  - ArduinoJson (Benoit Blanchon, `7.4.3`)
 
 ### 2. Folder layout
 
@@ -166,10 +169,14 @@ Arduino needs the sketch in a folder with the same name:
 EVBoard_AirRadar/
 ├── EVBoard_AirRadar.ino
 └── src/
-    └── ambe/          (DMR voice decoder, GPL-2.0)
+    ├── ambe/              (DMR voice decoder, mbelib-neo, GPL-2.0-or-later)
+    ├── audio_dsp.h        (11-tap FIR upsampler & DMR replay buffer)
+    ├── ham_extras.h       (HF band matrix, FSPL, Koch/Farnsworth, prefix/watchlist)
+    ├── mesh_crypto.h      (Meshtastic AES-128/256-CTR PSK)
+    └── storage_atomic.h   (atomic .tmp + rename & CRC32 helpers)
 ```
 
-The `src/ambe` folder is the DMR voice decoder; copy it together with the sketch. The Arduino IDE compiles it by itself.
+Copy the entire `src/` folder together with the sketch; the Arduino IDE compiles it automatically.
 
 ### 3. Tools menu
 
@@ -182,11 +189,28 @@ The `src/ambe` folder is the DMR voice decoder; copy it together with the sketch
 | Partition Scheme | 16M Flash (3MB APP/9.9MB FATFS) |
 | USB CDC On Boot | Disabled |
 
-If "ESP32 Dev Module" is selected the build stops with a `Bus_RGB` error; pick the S3 board. The partition scheme matters because map tiles are cached in the FATFS partition.
+If "ESP32 Dev Module" is selected the build stops with a `Bus_RGB` error; pick the S3 board. The partition scheme matters because map tiles, logbook and the SSTV gallery are stored in the FATFS partition.
 
-### 4. Upload
+### 4. Reproducible builds & validation (CLI / PlatformIO / CI)
 
-Connect the board through its UART port and upload. On first start the screen lists WiFi networks; pick yours and type the password on the on-screen keyboard.
+- **Arduino CLI (`sketch.yaml`):** compile with pinned core (`esp32:esp32 3.3.13`) and library versions:
+  ```bash
+  cp sketch.yaml EVBoard_AirRadar/sketch.yaml
+  arduino-cli compile --profile sub2 EVBoard_AirRadar   # or --profile sub3
+  ```
+- **PlatformIO (`platformio.ini`):** uses `pioarduino/platform-espressif32` (Arduino-ESP32 `3.3.13` / ESP-IDF `5.5`):
+  ```bash
+  pio run -e sub2   # or -e sub3
+  ```
+- **GitHub Actions CI (`.github/workflows/build.yml`):** compiles both `sub2` and `sub3` profiles and validates `Code/repeaters.csv` on every push/PR.
+- **Repeater list validator (`scripts/validate_repeaters.py`):**
+  ```bash
+  python3 scripts/validate_repeaters.py
+  ```
+
+### 5. Upload
+
+Connect the board through its UART port and upload (after initial flashing, subsequent updates can also be uploaded over WiFi via Web OTA after tapping **ARM OTA** under `HOME > SETTINGS > WIFI > WEB`). On first start the screen lists WiFi networks; pick yours and type the password on the on-screen keyboard.
 
 ## Usage
 
@@ -226,37 +250,39 @@ This project uses data from the services below. Each has its own terms; followin
 | [DXMAPS DX cluster](https://dxmaps.com/dxcluster.html) | DX CLUSTER spots and RBN skimmer spots | Telnet, read-only without registration; the device sends no spots. Another cluster can be chosen |
 | [Natural Earth](https://www.naturalearthdata.com) | Land outlines of the world map, province borders of Turkey | Public domain |
 | [NOAA SWPC](https://www.swpc.noaa.gov) | Solar flux, Kp, solar wind | Public data; the file format changed in March 2026, the device reads both |
-| Repeater list (`Code/repeaters.csv`) | Repeaters in Turkey | Compiled from the Telsizcilik.com, TA73, Amatör Telsizcilik, AKRAD and TRAC pages; volunteer-maintained information, not verified on the air |
+| Repeater list (`Code/repeaters.csv`) | Repeaters in Turkey | Compiled from the Telsizcilik.com, TA73, Amatör Telsizcilik, AKRAD and TRAC pages; validated with `scripts/validate_repeaters.py` (637 entries), not verified on the air |
 | [AMSAT](https://www.amsat.org/fm-satellite-frequency-summary/) | Satellite frequencies | Typed into the code (November 2026); frequencies and operating schedules change |
 | [POTA](https://pota.app) | Stations on the air from parks | Every 3 minutes (10 with data saver), only while the page is open |
+| [SOTA](https://www.sota.org.uk) | Stations on the air from summits (`api2.sota.org.uk`) | **Off:** never contacted until SOTA gives permission (`SOTA_API_ALLOWED 0`) |
 | [APRS-Agent](https://aprsagent.com) (TA3HX) | VHF/UHF propagation openings | Used with TA3HX's permission; every 30 minutes |
 | [NOAA Aviation Weather Center](https://aviationweather.gov) | METAR / TAF | Public data; every 10 minutes while the page is open. Not for flight planning |
-| Turkish Ministry of Health frequency table | Emergency frequencies page | Values copied as given; a listening reference only |
+| Turkish Ministry of Health frequency table | Emergency frequencies page | With standard decimal CTCSS tones; a listening reference only |
 
 ## Security and privacy
 
 - **Use only your own callsign.** The APRS-IS passcode is computed from the callsign, so the device can transmit under any callsign typed into it. The licence holder is responsible.
 - **Beaconing is public and archived.** It is off by default; when on, the position is sent with 1–2 km of ambiguity.
-- **Passwords are stored on the device unencrypted** (the WiFi password and, if entered, the BrandMeister hotspot password).
+- **Passwords are stored on the device unencrypted** (the WiFi password and, if entered, the BrandMeister hotspot / MQTT password).
 - **Server certificates are not verified** on encrypted connections.
-- **When sending SSTV, the transmission is your responsibility.** The board plays the audio; the radio goes on air with VOX or your PTT. Keep ID ON for identification. A send request left from the web panel does not start by itself; it is confirmed with START on the device.
+- **Web OTA and web panel:** the panel is protected by `Host`/`Origin` CSRF checks and a one-time 6-digit PIN; Web OTA firmware upload is refused unless physically confirmed with **ARM OTA** on the device screen (auto-disarms after 120 s).
+- **When sending SSTV, the transmission is your responsibility.** The board plays the audio; the radio goes on air with VOX or your PTT. Keep `ID ON` and optionally `CW ID ON` for identification; background alerts are locked out during countdown and TX. A send request left from the web panel does not start by itself; it is confirmed with START on the device.
 
 ## Known limits
 
-- **Coverage depends on volunteer receivers.** An aircraft or station visible on commercial services may not appear here.
+- **Coverage depends on volunteer receivers.** An aircraft or station visible on commercial services may not appear here (you can add a local `dump1090`/`readsb` receiver).
 - **Route information can be wrong.** Records that contradict the aircraft's position and heading are hidden, but a wrong record that looks plausible can still be shown.
-- **DMR audio is decoded in software.** LISTEN plays the AMBE+2 voice from BrandMeister with an open-source decoder on the device (OpenDMR / mbelib-neo); it sounds a little more metallic than a radio. On DMR the device only listens; talking needs extra hardware (see Planned).
-- **The APRS station list and armed satellite alarms are lost at power-off.** APRS messages (the last 35), MESH messages (the last 40), the logbook and weather station graphs (the last 24 hours) are kept.
-- **The device does not know whether a satellite is switched on;** it only computes where it is in the sky. Some satellites work on a schedule or only in sunlight.
-- **The satellite list is fixed** (eight satellites); frequencies are written into the code.
+- **DMR audio is decoded in software.** LISTEN plays the AMBE+2 voice from BrandMeister with an open-source decoder on the device (OpenDMR / `mbelib-neo`, Golay C0+C1 error concealment + 11-tap FIR upsampling); it sounds a little more metallic than a radio. On DMR the device only listens; talking needs extra hardware (see Planned).
+- **The APRS station list is lost at power-off.** APRS messages (the last 35) and armed satellite alarms (up to 6) are stored in NVS; MESH messages (the last 40) and nodes (80), the logbook (500 QSOs), weather station graphs (the last 24 hours) and the 24-picture SSTV gallery are stored atomically (`.tmp` + `rename`) in FFat.
+- **The device does not know whether a satellite is switched on;** it only computes where it is in the sky and whether it is sunlit or in eclipse. Some satellites work on a schedule or only in sunlight.
+- **The built-in satellite list has eight satellites** (frequencies written into the code), plus 2 custom NORAD `CATNR` slots.
 - **Message text** is limited to 64 characters, ASCII only.
 - **DMR mode downloads continuously** (roughly 25 MB per hour).
-- **The board cannot press PTT when sending SSTV:** the radio's VOX or a manual PTT is needed. The CABLE output is very low; depending on the radio an attenuator may still be needed.
-- **Map storage, the logbook, messages, weather history and SSTV pictures share one partition.** Since 5.18.1 CLEAR MAP CACHE deletes only the map tiles; if the storage cannot be opened nothing is erased (5.19.1). Only FACTORY RESET formats it. Back up important records from the web panel.
+- **The board cannot press PTT when sending SSTV:** the radio's VOX or a manual PTT is needed. Because the board drives a Class-D BTL speaker amplifier, use an audio isolation transformer and attenuator when connecting via `CABLE`.
+- **Map storage, the logbook, MESH records, weather history and the 24-picture SSTV gallery share the FFat partition** (APRS messages live in NVS). Since 5.18.1 CLEAR MAP CACHE deletes only the map tiles; if the storage cannot be opened nothing is erased (5.19.1). Only FACTORY RESET formats it. Back up important records from the web panel.
 
 ## How it was tested
 
-The code was tested with scripted scenarios in a host simulation that stands in for the board's hardware and the network services, and compiled with the ESP32-S3 toolchain. The APRS packet parser was compared with the open-source `aprslib` library. The satellite orbit code was compared with the `sgp4` and `skyfield` libraries. All features were confirmed in use on an ESP32-S3 EV Board v1.5; only the SSTV sending and web gallery of 5.19 have so far been tested in the simulation (the sent audio was decoded back by our own receiver in every mode).
+The code runs in a PC simulation that stands in for the hardware and the network services: in 5.20.1 all 976 checks pass (touch flows, storage files and recovery after a power cut, the CW / DTMF / SSTV decoders, the AMBE+2 decoder against a reference decode made on the PC, the web panel). It compiles cleanly with the ESP32-S3 toolchain (board package 4.0.0, with the Arduino IDE's automatic prototype rule). The APRS packet parser was compared with `aprslib`, satellite orbits with `sgp4` and `skyfield`; the repeater list is checked with `scripts/validate_repeaters.py`. Features up to 5.19.1 were confirmed on an ESP32-S3 EV Board v1.5. **The 5.20 additions (web OTA, SUB3 touch, SSTV additions, MESH encryption, the new storage format and so on) were tested only in simulation and by compiling; they have not been tried on the board yet.** The `sketch.yaml`, PlatformIO and GitHub Actions files were added but not run before the first push.
 
 ## Planned
 
@@ -290,13 +316,13 @@ Software comes first; extra hardware is left for last. The order may change; thi
 - CelesTrak (T.S. Kelso) and AMSAT; the SGP4 method as published by Vallado et al.
 - APRS-IS server operators
 - The BrandMeister team; the `callrec` and `pyspot_rx` projects (the Open Terminal protocol was learned from them)
-- [OpenDMR](https://github.com/MW0MWZ/OpenDMR) (MW0MWZ) and the mbelib and OP25 developers: the DMR voice decoder
+- [OpenDMR](https://github.com/MW0MWZ/OpenDMR) (MW0MWZ) and the `mbelib-neo` / `mbelib` and PFFFT developers: the DMR voice decoder (uses `mbelib-neo`'s built-in `ecc.c` Golay C0+C1; duplicate G4KLX `cgolay24128` tables removed)
 - [APRS-Agent](https://aprsagent.com) (TA3HX): VHF/UHF propagation opening data and permission to use it
 - POTA, NOAA SWPC and NOAA Aviation Weather Center: open data services
 
 ## License
 
-GNU GPL v2.0 (`LICENSE`). Since version 5.8 the project includes the GPL-licensed DMR voice decoder (`EVBoard_AirRadar/src/ambe`, [OpenDMR](https://github.com/MW0MWZ/OpenDMR): mbelib-neo and OP25 code), so the whole project is distributed under GPL v2.0. Earlier versions were published under the MIT license.
+**GNU GPL v3.0 (`GPL-3.0-or-later`, `LICENSE`).** Since `v5.20.0`, the project is distributed under **GNU GPL v3.0 (`GPL-3.0-or-later`)** for full compatibility with GPLv3+ upstream adaptations (`mircemk`), GPLv3 band-plan data (`TA3UFS`), and the `GPL-2.0-or-later` DMR voice decoder (`EVBoard_AirRadar/src/ambe`, [OpenDMR](https://github.com/MW0MWZ/OpenDMR) / `mbelib-neo`, using its built-in `ecc.c` Golay C0+C1). Versions 5.8–5.19.1 were distributed under GPL v2.0, and earlier versions under the MIT license.
 
 The decoder source is provided for educational purposes; the AMBE+2 method may be covered by patents in some countries. Check the rules where you live before using it.
 

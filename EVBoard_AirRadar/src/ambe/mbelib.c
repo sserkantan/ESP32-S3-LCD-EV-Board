@@ -72,6 +72,12 @@ mbe_get_fft_plan(void) {
     return mbe_fft_plan_instance;
 }
 
+/* EVBoard AirRadar: FFT planini onceden kurar; bellek yoksa 0 doner */
+int
+mbe_prepareFftPlan(void) {
+    return mbe_get_fft_plan() != NULL;
+}
+
 /* EVBoard AirRadar: FFT planini birakir (bir sonraki cozmede yeniden kurulur) */
 void
 mbe_releaseFftPlan(void) {
@@ -1009,6 +1015,9 @@ mbe_synthesizeSpeechf(float* aout_buf, mbe_parms* cur_mp, mbe_parms* prev_mp, in
     mbe_fft_plan* plan = mbe_get_fft_plan();
     if (plan) {
         mbe_synthesizeUnvoicedFFTWithNoise(aout_buf, cur_mp, prev_mp, plan, noise_buffer);
+    } else {
+        /* Graceful fallback when FFT plan allocation fails: keep voiced output and clear WOLA history */
+        memset(cur_mp->previousUw, 0, sizeof(cur_mp->previousUw));
     }
 }
 

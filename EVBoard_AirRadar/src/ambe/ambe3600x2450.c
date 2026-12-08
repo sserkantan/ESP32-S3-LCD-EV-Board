@@ -42,7 +42,7 @@ struct ambe2450_dct_cache {
 /* EVBoard AirRadar: the 23 kB table lives in PSRAM (internal RAM is short on the board). */
 #if defined(ESP_PLATFORM)
 #include "esp_heap_caps.h"
-#define AMBE2450_CACHE_ALLOC(n) heap_caps_calloc(1, (n), MALLOC_CAP_SPIRAM)
+#define AMBE2450_CACHE_ALLOC(n) heap_caps_calloc(1, (n), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
 #else
 #include <stdlib.h>
 #define AMBE2450_CACHE_ALLOC(n) calloc(1, (n))
@@ -69,6 +69,11 @@ ambe2450_prepare(void) {
  */
 static struct ambe2450_dct_cache*
 ambe2450_get_dct_cache(void) {
+    if (ambe2450_cache_p == NULL) {
+        if (!ambe2450_prepare()) {
+            return NULL;
+        }
+    }
     if (ambe2450_cache.inited) {
         return &ambe2450_cache;
     }
@@ -382,6 +387,9 @@ mbe_decodeAmbe2450Parms(char* ambe_d, mbe_parms* cur_mp, mbe_parms* prev_mp) {
 
     // compute Ri (using cached cosine coefficients)
     struct ambe2450_dct_cache* cache = ambe2450_get_dct_cache();
+    if (!cache) {
+        return (2);
+    }
     for (i = 1; i <= 8; i++) {
         sum = 0;
         for (m = 1; m <= 8; m++) {

@@ -1,0 +1,82 @@
+name: Build & Validate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-repeaters:
+    name: Validate repeaters.csv
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate Code/repeaters.csv
+        run: python3 scripts/validate_repeaters.py
+
+  build-firmware:
+    name: Compile EVBoard_AirRadar (${{ matrix.profile }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: sub2
+            extra_flags: ""
+          - profile: sub3
+            extra_flags: "-DFORCE_SUBBOARD=3"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+        with:
+          version: "1.6.0"
+
+      - name: Cache Arduino CLI packages & libraries
+        uses: actions/cache@v4
+        with:
+          path: ~/.arduino15
+          key: arduino-cli-${{ runner.os }}-${{ hashFiles('sketch.yaml', 'EVBoard_AirRadar/sketch.yaml') }}
+          restore-keys: |
+            arduino-cli-${{ runner.os }}-
+
+      - name: Verify sketch.yaml parity
+        run: diff -u sketch.yaml EVBoard_AirRadar/sketch.yaml
+
+      - name: Compile sketch (${{ matrix.profile }})
+        run: |
+          if [ -n "${{ matrix.extra_flags }}" ]; then
+            arduino-cli compile \
+              --profile "${{ matrix.profile }}" \
+              --build-property "compiler.cpp.extra_flags=${{ matrix.extra_flags }}" \
+              --warnings default \
+              --output-dir "build/${{ matrix.profile }}" \
+              EVBoard_AirRadar
+          else
+            arduino-cli compile \
+              --profile "${{ matrix.profile }}" \
+              --warnings default \
+              --output-dir "build/${{ matrix.profile }}" \
+              EVBoard_AirRadar
+          fi
+
+      - name: Upload compiled firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: EVBoard_AirRadar-${{ matrix.profile }}
+          path: |
+            build/${{ matrix.profile }}/*.bin
+            build/${{ matrix.profile }}/*.elf
+          retention-days: 14

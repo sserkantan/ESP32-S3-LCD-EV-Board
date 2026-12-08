@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v5.20.1 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v5.22.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -271,6 +271,21 @@ MENU > APRS SETTINGS (iki sayfa; `<` ve `>` ile geçilir).
 
 Varsayılan olarak **kapalıdır**. Açarsanız konumunuz APRS ağına gönderilir; bu bilgi herkese açıktır ve arşivlenir. Konum varsayılan olarak 1–2 km belirsizlikle gönderilir. Sayfada simge, gönderme aralığı, yorum ve durum yazısı ayarlanır; SEND NOW ile elle gönderilir.
 
+### RF DECODER: internetsiz APRS (sürüm 5.22)
+
+APRS haritasında MENU > **RF DECODER (AFSK)**. Telsizinizi 144.800 MHz FM'e ayarlayıp hoparlörünü kartın mikrofonuna yaklaştırın; kart 1200 baud AFSK paket sesini çözer ve duyduğu APRS paketlerini listeler. İnternet gerekmez.
+
+- Her satırda gönderen, yol (kullanılmış aktarıcı `*` ile), konum bildiriyorsa size uzaklığı, yaşı ve paketin metni. Son altı paket görünür.
+- Konum bildiren istasyonlar APRS haritasına ve istasyon listesine de eklenir.
+- Üstteki çubuk ses düzeyidir. Sarıya dönüyorsa ses fazla: telsizin sesini kısın ya da **GAIN** ile mikrofon kazancını düşürün. Çubuk hiç kıpırdamıyorsa sesi açın.
+- **damaged** sayacı, ses duyulduğu halde sağlama toplamı tutmayan paketleri sayar; sürekli artıyorsa ses düzeyini ve telsizin susturucusunu (squelch açık olsun) deneyin.
+- Yalnızca dinler: kart hiçbir şey göndermez, duyduklarını APRS-IS'e aktarmaz, mesajlara onay yollamaz.
+- Hoparlör yerine telsizin kulaklık çıkışından kabloyla beslemek daha temiz sonuç verir; kartın mikrofon girişine uygun düzeyi siz ayarlamalısınız.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-rf.png" width="240" alt="APRS RF çözücü"><br>RF DECODER</td>
+</tr></table>
+
 ## 6. APRS mesajları
 
 Haritadaki zarf simgesi ya da MENU > MESSAGES. Son 35 mesaj cihazın NVS belleğinde saklanır ve kapanınca silinmez.
@@ -523,6 +538,20 @@ Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, g�
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-aurora.png" width="240" alt="Aurora"><br>AURORA</td>
+</tr></table>
+
+**VHF DX** düğmesi (sürüm 5.21) 6 m ve 2 m'de olağan dışı yayılımı (Sporadik-E, tropo) üç ayrı işaretten izler:
+
+- **Bant kutuları (canlı sinyaller):** [PSK Reporter](https://pskreporter.info)'a bildirilen FT8/FT4 ve benzeri duyumlardan, bulunduğunuz lokatör karesi ile 8 komşusundan gönderilen ya da oralarda duyulanlar. Son 15 dakikada uzak duyum (6 m'de 500 km, 2 m'de 300 km üstü) yoksa **QUIET**, varsa **ACTIVE**, en az dört duyum ve üç ayrı uzak istasyon varsa **OPEN**. Altında en uzun yol ve olası türü yazar (`tropo?`, `Es?`); bu yalnızca uzaklığa göre bir tahmindir. Meteor saçılması (MSK144) ve 2 m'de 3000 km'den uzun yollar (aydan yansıma) sayılmaz.
+- **TROPO INDEX:** Open-Meteo hava tahmininden, konumunuzun üstündeki havanın radyo dalgalarını ne kadar büktüğü (kırılma indisinin yükseklikle değişimi). 0–2 **NORMAL**, 2–4 **SLIGHT LIFT**, 4–7 **ENHANCED**, 7 ve üstü **DUCTING** (kanal). Çubuklar önümüzdeki 72 saati 3 saatlik adımlarla gösterir; beyaz çerçeve şimdiki dilimdir. Bu bir tahmin haritası değildir: yalnızca sizin noktanızı hesaplar ve hava modelinin dikey çözünürlüğü kaba olduğu için ince, keskin terselmeleri zayıf gösterir. Bölgesel harita için [Hepburn'ün tropo tahminine](https://dxinfocentre.com/tropo.html) bakın (haritaları başka yerde yayımlamaya izin vermediği için cihazda yoktur).
+- **APRS direct:** APRS bağlantısı açıksa, bir istasyonun paketi aktarıcı kullanmadan 200 km'den uzak bir geçide düştüğünde sayılır; 144.800'de tropo olduğunun işaretidir. Balon ve uçak paketleri sayılmaz.
+- **Liste:** bölgenize gelen ya da bölgenizden duyulan, 150 km'den uzun son altı duyum: bant, mod, gönderen ve lokatörü, duyan ve lokatörü, sinyal (dB), uzaklık, olası tür, yaşı.
+- **ALERT ON:** bir bant OPEN olunca ses çalar (bant başına en çok 30 dakikada bir, sessiz saatlere uyar). Açıkken cihaz başka sayfalarda da PSK Reporter'a bağlı kalır; DATA SAVER işaretli ağda yalnızca sayfa açıkken bağlanır. **UPDATE** tropo tahminini yeniler (kendiliğinden 3 saatte bir).
+- Bölgenizde 6 m / 2 m dijital mod dinleyen istasyon yoksa kutular boş kalır; bu, bandın kapalı olduğunu kanıtlamaz. WiFi ve saat gerekir.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-vhfdx.png" width="240" alt="VHF DX"><br>VHF DX: 6 m açık</td>
+<td align="center"><img src="img/manual/ham-vhfdx-duct.png" width="240" alt="Tropo"><br>Tropo göstergesi yüksek</td>
 </tr></table>
 
 ### TOOLS

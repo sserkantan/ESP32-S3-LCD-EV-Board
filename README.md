@@ -7,7 +7,7 @@
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Türkiye'de satış: e-komponent</a></sub>
 </p>
 
-**v5.20.1** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
+**v5.22.0** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
 
 ## Ekran görüntüleri
 
@@ -123,6 +123,8 @@ APRS haritası dışındaki görüntüler bilgisayardaki simülasyondan alındı
 - Bant planı: 2200 m – 10 m ve 6 m için IARU Bölge 1 planı (QRP, FT8, acil durum merkezleri); Türkiye VHF ve UHF planı bölümler, röle ve simplex kanalları, çağrı frekanslarıyla.
 - Röleler: konuma en yakından başlayan liste (`Code/repeaters.csv`, 637 doğrulanmış kayıt) ya da web panelinden yüklenen özel bölge CSV'si; bant ve mod süzgeçleri (`CROSS` dahil), il haritası, frekans / kayma / ton ayrıntısı, 12 kayda kadar kendi röleniz (`MY LIST`), röleye görüş hattı (arazi profili, Fresnel bölgesi, röle yüksekliği, FSPL dB ve tahmini RX dBm).
 - Yayılım göstergeleri: güneş akısı, Kp, güneş rüzgârı (NOAA SWPC) ve **80m–10m Gece/Gündüz HF Bant Koşul Matrisi**; birleştirilmiş 2 kareli VHF/UHF açılışları ve sesli uyarı (APRS-Agent, TA3HX); aurora ovali, Güney Yarımküre desteği, VHF aurora ve `VHF -> SEEN` görülebilir aurora uyarısı.
+- APRS RF çözücü (5.22): telsizin hoparlöründen gelen 1200 baud AFSK sesini mikrofondan çözer; internet olmadan APRS paketlerini listeler ve haritaya ekler. Yalnızca dinler.
+- VHF DX (5.21): 6 m ve 2 m'de Sporadik-E / tropo takibi. PSK Reporter'dan bölgenize ait canlı duyumlar (QUIET / ACTIVE / OPEN), Open-Meteo tahmininden tropo göstergesi ve 72 saatlik grafik, APRS'te aktarıcısız uzak duyumlar; bant açılınca sesli uyarı.
 - Araçlar: lokatora mesafe ve yön, anten ve RF hesaplayıcı, fonetik alfabe, Q kodları, RST, önekten ülke bulma; **Farnsworth** aralıklı ve **Koch (`L1..L40`)** yöntemli Mors çalıştırıcı, kodlayıcı (hoparlör) ve 450–1650 Hz canlı ton/SNR çubuklu çözücü (mikrofon); DTMF tuş takımı ve çözücü; **10 modlu SSTV** alıcı ve verici (Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180; elle RX mod/`FORCE START`/eğiklik ayarı, isteğe bağlı `CW ID` kuyruğu, 24 resimli galeri, web panelinden resim yükleme ve gönderim isteği).
 - DX CLUSTER: telnet DX kümesinden canlı spotlar (10,5 GHz'e kadar), isteğe bağlı RBN skimmer spotları; bant ve mod süzgeci, **WATCH** çağrı işareti/önek uyarı listesi, ülke, bant planı bölümü, tek dokunuşla deftere yazma.
 - POTA spotları: parklardan yayında olanlar; süzgeç, uzaklık, `WATCH` vurgusu ve tek dokunuşla deftere yazma. SOTA sekmesi hazır ama SOTA yönetiminden veri izni gelene kadar kapalıdır (`SOTA (OFF)`, sota.org.uk'a bağlanılmaz).
@@ -168,6 +170,11 @@ Arduino, dosyanın kendi adını taşıyan bir klasörde durmasını ister:
 ```
 EVBoard_AirRadar/
 ├── EVBoard_AirRadar.ino
+├── 55_mors_dtmf.ino      (Morse trainer and decoder, DTMF keypad and decoder)
+├── 57_aprs_rf.ino        (APRS RF decoder: 1200 baud AFSK / AX.25 from the microphone)
+├── 60_sstv.ino           (SSTV module: receiver, gallery, transmit, screens)
+├── 70_vhfdx.ino          (VHF DX module: PSK Reporter MQTT, tropo index, APRS direct)
+├── 80_web.ino            (web panel and web OTA)
 └── src/
     ├── ambe/              (DMR voice decoder, mbelib-neo, GPL-2.0-or-later)
     ├── audio_dsp.h        (11-tap FIR upsampler & DMR replay buffer)
@@ -176,7 +183,7 @@ EVBoard_AirRadar/
     └── storage_atomic.h   (atomic .tmp + rename & CRC32 helpers)
 ```
 
-`src/` klasörünün tamamını sketch ile birlikte kopyalayın; Arduino IDE onu kendiliğinden derler.
+`src/` klasörünün tamamını ve klasördeki öteki `.ino` dosyalarını sketch ile birlikte kopyalayın; Arduino IDE onları kendiliğinden derler.
 
 ### 3. Tools menüsü
 
@@ -246,7 +253,8 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 | [CelesTrak](https://celestrak.org) | Uydu yörünge verisi | Aynı veri sık sık istenmemeli; cihaz 12 saatte bir ister, hata alırsa 6 saat bekler |
 | [TA3UFS bant planı](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) | Türkiye VHF/UHF bant planı | v2024.02.28, GPLv3; yalnızca frekans bilgisi koda yazıldı. Bağlayıcı olan yürürlükteki mevzuattır |
 | [IARU Bölge 1](https://www.iaru-r1.org) | HF (2020) ve 50 MHz (VHF Handbook v10.03) bant planı | Yalnızca frekans bilgisi koda yazıldı. Tavsiyedir; BTK tahsisleri bağlayıcıdır |
-| [Open-Meteo](https://open-meteo.com) | Röleye görüş hattı için arazi yüksekliği (Copernicus DEM GLO-90) | Ticari olmayan kullanım ücretsiz, CC BY 4.0; profil başına tek istek |
+| [Open-Meteo](https://open-meteo.com) | Röleye görüş hattı için arazi yüksekliği (Copernicus DEM GLO-90); VHF DX tropo göstergesi için basınç seviyesi tahmini | Ticari olmayan kullanım ücretsiz, CC BY 4.0; profil başına tek istek, tropo için 3 saatte bir |
+| [PSK Reporter](https://pskreporter.info) (Philip Gladstone N1DQ), [MQTT akışı](https://mqtt.pskreporter.info) Tom Fanning M0LTE | VHF DX: 6 m ve 2 m duyum raporları | Yalnızca kendi lokatör karesi ve 8 komşusu, tek bağlantı; koparsa 2 dakikaya kadar artan aralıkla yeniden dener |
 | [DXMAPS DX cluster](https://dxmaps.com/dxcluster.html) | DX CLUSTER spotları, RBN skimmer spotları | Telnet, kayıtsız okuma; cihaz spot göndermez. Başka bir küme seçilebilir |
 | [Natural Earth](https://www.naturalearthdata.com) | Dünya haritasının kara sınırları, Türkiye il sınırları | Kamu malı |
 | [NOAA SWPC](https://www.swpc.noaa.gov) | Güneş akısı, Kp, güneş rüzgârı | Kamuya açık veri; dosya biçimi Mart 2026'da değişti, cihaz iki biçimi de okur |
@@ -282,7 +290,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 ## Nasıl sınandı
 
-Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı: 5.20.1'de 976 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) hatasız derlendi. APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.20.0 sürümü SUB2 (480×480) kartta denendi. **5.20.1 düzeltmeleri (kayıt kurtarma, Mors çözücü, POTA süzgeci vb.) ve SUB3 (800×480) dokunmatik desteği yalnızca simülasyonda ve derlemede sınandı; kartta henüz denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
+Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı: 5.22.0'da 1018 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) hatasız derlendi. APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.20.0 sürümü SUB2 (480×480) kartta denendi. **5.22 APRS RF çözücü (gerçek telsiz sesiyle de denenmedi), 5.21 VHF DX sayfası, 5.20.1 düzeltmeleri (kayıt kurtarma, Mors çözücü, POTA süzgeci vb.) ve SUB3 (800×480) dokunmatik desteği yalnızca simülasyonda ve derlemede sınandı; kartta henüz denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
 
 ## Yapılması planlananlar
 

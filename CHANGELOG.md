@@ -2,6 +2,25 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.22.0
+- **APRS RF çözücü** (APRS haritası > MENU > RF DECODER): telsizin hoparlöründen gelen 1200 baud AFSK paket sesini mikrofondan dinleyip AX.25 çerçevelerini çözer; internet olmadan APRS paketlerini listeler, konum bildirenleri haritaya ve istasyon listesine ekler. Yalnızca dinler: bir şey göndermez, APRS-IS'e aktarmaz, mesajlara onay yollamaz.
+  - Dört ayrı karşılaştırıcı aynı sesi farklı ton dengeleriyle çözer; hoparlör ve mikrofon yolunda zayıflayan tonla gelen paketler de okunur. Sağlama toplamı tutmayan paket gösterilmez.
+  - Simülasyonda üretilen sesle sınandı: temiz, gürültülü, tonlardan biri 7-10 dB zayıf, gönderen saati %1,5 hızlı ya da yavaş, tek biti bozuk. Gerçek telsiz sesiyle kartta henüz denenmedi.
+- Kod ayrı dosyada: `57_aprs_rf.ino`. APRS menüsü beş satır oldu.
+- Simülasyon: 1018 denetim geçti.
+
+## 5.21.0
+- **VHF DX** (HAM RADIO > PROPAGATION > VHF DX): 6 m ve 2 m'de Sporadik-E ve tropo takibi, üç ayrı işaretten.
+  - Canlı sinyaller: PSK Reporter'ın MQTT akışından (mqtt.pskreporter.info), yalnızca bulunduğunuz lokatör karesi ve 8 komşusu. Bant başına QUIET / ACTIVE / OPEN, en uzun yol ve olası türü; son duyumlar listesi. İşletenlerin kurallarına uygun: süzülmüş tek bağlantı, program adı ve çağrı işaretiyle kimlik, koparsa artan aralıkla yeniden deneme, ekranda kaynak gösterimi.
+  - Tropo göstergesi: Open-Meteo basınç seviyesi tahmininden kırılma indisi eğimi; şimdiki değer ve 72 saatlik çubuklar. Kaba bir göstergedir, tahmin haritası değildir.
+  - APRS doğrudan duyum: aktarıcısız, 200 km'den uzak bir geçide düşen paketler.
+  - ALERT ON: bant açılınca ses; açıkken arka planda bağlı kalır (DATA SAVER ağında yalnızca sayfada).
+- PROPAGATION sayfasının altı beş düğme oldu: UPDATE, OPENINGS, VHF DX, AURORA, BACK.
+- Kod modüllere ayrılmaya başladı (Arduino, sketch klasöründeki ek `.ino` dosyalarını kendiliğinden birleştirir): yeni `70_vhfdx.ino` ve ana dosyadan değiştirilmeden taşınan SSTV kodu `60_sstv.ino` (yaklaşık 1500 satır) web paneli / Web OTA kodu `80_web.ino` (yaklaşık 1270 satır) ve Mors / DTMF kodu `55_mors_dtmf.ino` (yaklaşık 760 satır). Karta yüklerken klasörün tamamı gerekir.
+- `AGENTS.md` eklendi: yapay zekâ yardımcıları için dosya haritası, birleştirme kuralı, projenin değişmez kuralları, derleme ve sürüm adımları (`CLAUDE.md` ona yönlendirir).
+- Hepburn tropo haritaları (yeniden yayımlamaya izin yok), Windy, DXMaps haritası ve iyonosonda verisi kullanım koşulları nedeniyle eklenmedi.
+- Simülasyon: 1005 denetim geçti. Kartta ve gerçek sunucularla henüz denenmedi.
+
 ## 5.20.1
 5.20.0 (başka bir yapay zekâ incelemesinin önerileriyle hazırlanan paket) bu sürümde denetlendi ve düzeltildi.
 - **Arduino IDE'de derlenmiyordu:** 12 işlevde varsayılan bağımsız değişken tanımın içindeydi; IDE'nin kendiliğinden ürettiği prototiplerle "default argument given" hatası veriyordu (biri de henüz tanımlanmamış `SSTV_H`'yi kullanıyordu). Varsayılan değerler dosyanın başındaki bildirimlere taşındı.

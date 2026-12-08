@@ -1,6 +1,6 @@
 # User manual
 
-For EVBoard AirRadar v5.20.1. Button and row names are written as they appear on the screen.
+For EVBoard AirRadar v5.22.0. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -272,6 +272,21 @@ MENU > APRS SETTINGS (two pages; switch with `<` and `>`).
 
 **Off** by default. If you turn it on, your position is sent to the APRS network; this information is public and archived. By default the position is sent with 1–2 km of ambiguity. The page sets the symbol, interval, comment and status text; SEND NOW sends once by hand.
 
+### RF DECODER: APRS without the internet (version 5.22)
+
+On the APRS map, MENU > **RF DECODER (AFSK)**. Tune your radio to 144.800 MHz FM and hold its speaker near the board's microphone; the board decodes the 1200 baud AFSK packet sound and lists the APRS packets it hears. No internet is needed.
+
+- Each row shows the sender, the path (a used digipeater is marked `*`), the distance to you if it reports a position, its age and the packet text. The last six packets are shown.
+- Stations that report a position also join the APRS map and station list.
+- The bar at the top is the sound level. If it turns yellow the sound is too loud: lower the radio's volume or reduce the microphone gain with **GAIN**. If it never moves, turn the volume up.
+- The **damaged** counter counts packets that were heard but failed the checksum; if it keeps rising, try another volume and keep the radio's squelch open.
+- Receive only: the board transmits nothing, does not pass what it hears to APRS-IS and does not acknowledge messages.
+- Feeding the sound by cable from the radio's headphone output gives a cleaner result than the speaker; setting a level that suits the board's microphone input is up to you.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-rf.png" width="240" alt="APRS RF decoder"><br>RF DECODER</td>
+</tr></table>
+
 ## 6. APRS messages
 
 The envelope icon on the map, or MENU > MESSAGES. The last 35 messages are stored in NVS and survive power-off.
@@ -524,6 +539,20 @@ The **AURORA** button (version 5.17) shows the aurora situation. The data is NOA
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-aurora.png" width="240" alt="Aurora"><br>AURORA</td>
+</tr></table>
+
+The **VHF DX** button (version 5.21) watches for unusual propagation on 6 m and 2 m (sporadic E, tropo) through three separate signs:
+
+- **Band boxes (live signals):** from the FT8/FT4 and similar reports sent to [PSK Reporter](https://pskreporter.info), those transmitted from or heard in your locator square and its 8 neighbours. With no far report in the last 15 minutes (over 500 km on 6 m, 300 km on 2 m) a band is **QUIET**, with some it is **ACTIVE**, and with at least four reports from three different distant stations it is **OPEN**. Below is the longest path and its likely kind (`tropo?`, `Es?`); that is a guess from the distance alone. Meteor scatter (MSK144) and paths over 3000 km on 2 m (moonbounce) are not counted.
+- **TROPO INDEX:** from the Open-Meteo weather forecast, how strongly the air above your location bends radio waves (the change of the refractive index with height). 0–2 **NORMAL**, 2–4 **SLIGHT LIFT**, 4–7 **ENHANCED**, 7 and above **DUCTING**. The bars show the next 72 hours in 3-hour steps; the white frame is now. This is not a forecast map: it covers your point only, and because the weather model is coarse in height it shows thin, sharp inversions weaker than they are. For a regional map see [Hepburn's tropo forecast](https://dxinfocentre.com/tropo.html) (its maps may not be republished, so they are not on the device).
+- **APRS direct:** while APRS is connected, a station's packet that reaches a gate more than 200 km away without any digipeater is counted; it is a sign of tropo on 144.800. Balloons and aircraft are left out.
+- **List:** the last six reports longer than 150 km into or out of your area: band, mode, sender and locator, receiver and locator, signal (dB), distance, likely kind, age.
+- **ALERT ON:** plays a sound when a band becomes OPEN (at most every 30 minutes per band, quiet hours apply). While on, the device stays connected to PSK Reporter on other pages too; on a DATA SAVER network it connects only while the page is open. **UPDATE** refreshes the tropo forecast (by itself every 3 hours).
+- If nobody near you monitors 6 m / 2 m digital modes the boxes stay empty; that does not prove the band is closed. Needs WiFi and the clock.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-vhfdx.png" width="240" alt="VHF DX"><br>VHF DX: 6 m open</td>
+<td align="center"><img src="img/manual/ham-vhfdx-duct.png" width="240" alt="Tropo"><br>High tropo index</td>
 </tr></table>
 
 ### TOOLS

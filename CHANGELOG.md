@@ -10,7 +10,7 @@ Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve 
 - **Zaman dilimi:** `applyTimezone` dizgiyi kendi üstüne kopyalıyordu (tanımsız davranış); bilgisayarda saat dilimi boşalıyor, ayar yedeği geri yüklenemiyordu. Düzeltildi.
 - **POTA:** "qrt 2-fer" gibi gerçekten bırakmış spotlar görünüyordu; QRT'den sonra saat ya da dakika gelmiyorsa spot gizlenir.
 - **Kurallar gereği:** SOTA verisi SOTA izni gelene kadar kapalı (`SOTA (OFF)`, hiç bağlanılmaz). MESH kanal anahtarı (PSK) web panelinden ve yedekten çıkarıldı, yalnızca cihazda girilir; ekranda da anahtarın parçası gösterilmez. Hesap girilmemişse TA Mesh sunucusuna anonim bağlanılmaz (anonim bağlantı yalnızca kullanıcının seçtiği başka sunucuda).
-- Simülasyon: 976 denetim geçti (5.20 yeniliklerine göre güncellendi, kayıt kurtarma, Farnsworth ve QRT denetimleri eklendi). Kartta denenmedi.
+- Simülasyon: 976 denetim geçti (5.20 yeniliklerine göre güncellendi, kayıt kurtarma, Farnsworth ve QRT denetimleri eklendi). 5.20.0 SUB2 kartta denendi; 5.20.1 düzeltmeleri henüz kartta denenmedi.
 
 ## 5.20.0
 - **Kritik ve yüksek öncelikli düzeltmeler:**

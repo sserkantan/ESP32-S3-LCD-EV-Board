@@ -1,0 +1,262 @@
+// =====================================================================================================
+// MODÜL: Kutulu menüler                                                               sürüm 5.24
+// HOME, HAM RADIO ve HAM TOOLS'taki 3 sütunlu simgeli kutu düzeni üç menüye daha uygulanır:
+//   PROPAGATION (SCR_PROP_MENU): INDICES, OPENINGS, VHF DX, AURORA; boş kutular yeni sayfalar içindir
+//   SETTINGS    (SCR_COMMON):    dokuz kutu; her kutunun altında o ayarın şimdiki değeri
+//   Mod menüsü  (SCR_MENU):      HOME, o modun ayarları, moda özgü sayfalar; BACK altta düğme
+// Değer gösteren ayar listeleri (APRS SETTINGS, SOUND...) satır düzeninde kalır: kutuda değer okunmaz.
+//
+// Ana dosyayla bağlantısı: drawCommon -> drawCommonTiles, drawCommonRow -> drawCommonTile,
+// SCR_COMMON dokunuşu -> commonTilesTap; drawMenu -> drawMenuTiles, SCR_MENU dokunuşu -> menuTileAt;
+// SCR_PROP_MENU -> drawPropMenu / propMenuTap. Kutu geometrisi HAM RADIO ile aynıdır (hamTileX/Y).
+// =====================================================================================================
+
+enum { TI_WIFI = 0, TI_PIN, TI_CALL, TI_UNITS, TI_TZ, TI_SCREEN, TI_THEME, TI_SOUND, TI_INFO,
+       TI_HOME, TI_GEAR, TI_MAIL, TI_WAVE, TI_LIST, TI_CLOUD, TI_SUN, TI_OPEN, TI_VHF, TI_AURORA, TI_ALL, TI_MOON };
+
+// Kutu simgeleri; (cx, cy) simgenin ortası
+static void tileIcon(int kind, int cx, int cy, uint16_t c) {
+  switch (kind) {
+    case TI_WIFI:                                       // yaylar ve nokta
+      for (int r = 8; r <= 22; r += 7) { lcd.drawArc(cx, cy + 12, r, r - 2, 225, 315, c); }
+      lcd.fillCircle(cx, cy + 12, 3, c);
+      break;
+    case TI_PIN:                                        // konum iğnesi
+      lcd.fillCircle(cx, cy - 6, 10, c);
+      lcd.fillTriangle(cx - 9, cy - 1, cx + 9, cy - 1, cx, cy + 17, c);
+      lcd.fillCircle(cx, cy - 6, 4, TFT_BLACK);
+      break;
+    case TI_CALL:                                       // kimlik kartı
+      lcd.drawRoundRect(cx - 22, cy - 14, 44, 28, 4, c);
+      lcd.fillCircle(cx - 11, cy - 3, 5, c);
+      lcd.fillRect(cx - 17, cy + 4, 12, 5, c);
+      lcd.drawFastHLine(cx + 1, cy - 6, 15, c); lcd.drawFastHLine(cx + 1, cy, 15, c); lcd.drawFastHLine(cx + 1, cy + 6, 10, c);
+      break;
+    case TI_UNITS:                                      // cetvel
+      lcd.drawRect(cx - 22, cy - 8, 44, 16, c);
+      for (int k = 0; k < 7; k++) lcd.drawFastVLine(cx - 18 + k * 6, cy - 8, (k & 1) ? 6 : 10, c);
+      break;
+    case TI_TZ:                                         // küre: meridyenler
+      lcd.drawCircle(cx, cy, 17, c);
+      lcd.drawEllipse(cx, cy, 8, 17, c);
+      lcd.drawFastHLine(cx - 17, cy, 34, c);
+      lcd.drawFastHLine(cx - 14, cy - 9, 28, c); lcd.drawFastHLine(cx - 14, cy + 9, 28, c);
+      break;
+    case TI_SCREEN:                                     // ekran ve ayağı
+      lcd.drawRoundRect(cx - 20, cy - 15, 40, 26, 3, c);
+      lcd.drawRect(cx - 19, cy - 14, 38, 24, c);
+      lcd.fillRect(cx - 3, cy + 11, 6, 5, c);
+      lcd.drawFastHLine(cx - 10, cy + 16, 20, c);
+      break;
+    case TI_THEME:                                      // yarısı dolu daire: gündüz / gece
+      lcd.drawCircle(cx, cy, 16, c);
+      lcd.fillArc(cx, cy, 16, 0, 90, 270, c);
+      for (int k = 0; k < 4; k++) { const float a = (-60 + k * 40) * DEG_TO_RAD; lcd.drawLine(cx + (int)(cosf(a) * 19), cy + (int)(sinf(a) * 19), cx + (int)(cosf(a) * 24), cy + (int)(sinf(a) * 24), c); }
+      break;
+    case TI_SOUND:                                      // hoparlör ve dalgalar
+      lcd.fillRect(cx - 18, cy - 5, 8, 10, c);
+      lcd.fillTriangle(cx - 10, cy - 5, cx - 10, cy + 5, cx + 2, cy + 14, c);
+      lcd.fillTriangle(cx - 10, cy - 5, cx + 2, cy - 14, cx + 2, cy + 14, c);
+      lcd.drawArc(cx + 2, cy, 10, 8, 310, 50, c);
+      lcd.drawArc(cx + 2, cy, 18, 16, 315, 45, c);
+      break;
+    case TI_INFO:                                       // daire içinde i
+      lcd.drawCircle(cx, cy, 17, c); lcd.drawCircle(cx, cy, 16, c);
+      lcd.fillCircle(cx, cy - 8, 2, c);
+      lcd.fillRect(cx - 2, cy - 3, 4, 13, c);
+      break;
+    case TI_HOME:                                       // ev
+      lcd.fillTriangle(cx - 20, cy - 2, cx + 20, cy - 2, cx, cy - 18, c);
+      lcd.drawRect(cx - 13, cy - 2, 26, 18, c);
+      lcd.fillRect(cx - 4, cy + 5, 8, 11, c);
+      break;
+    case TI_GEAR:                                       // dişli
+      lcd.fillCircle(cx, cy, 12, c);
+      for (int k = 0; k < 8; k++) { const float a = k * 45 * DEG_TO_RAD; lcd.fillCircle(cx + (int)lroundf(cosf(a) * 15), cy + (int)lroundf(sinf(a) * 15), 3, c); }
+      lcd.fillCircle(cx, cy, 5, TFT_BLACK);
+      break;
+    case TI_MAIL:                                       // zarf
+      lcd.drawRect(cx - 20, cy - 13, 40, 26, c);
+      lcd.drawLine(cx - 20, cy - 13, cx, cy + 2, c); lcd.drawLine(cx + 19, cy - 13, cx, cy + 2, c);
+      break;
+    case TI_WAVE:                                       // ses dalgası (AFSK)
+      for (int k = -20; k < 20; k++) lcd.drawLine(cx + k, cy + (int)lroundf(sinf(k * 0.45f) * (k < 0 ? 12 : 6)), cx + k + 1, cy + (int)lroundf(sinf((k + 1) * 0.45f) * (k + 1 < 0 ? 12 : 6)), c);
+      lcd.drawFastHLine(cx - 22, cy + 16, 44, c);
+      break;
+    case TI_LIST:                                       // liste
+      for (int k = 0; k < 4; k++) { lcd.fillRect(cx - 20, cy - 14 + k * 9, 4, 4, c); lcd.drawFastHLine(cx - 12, cy - 12 + k * 9, 32, c); }
+      break;
+    case TI_CLOUD:                                      // bulut (meydan hava raporu)
+      lcd.fillCircle(cx - 9, cy + 2, 8, c); lcd.fillCircle(cx + 1, cy - 5, 10, c); lcd.fillCircle(cx + 11, cy + 3, 7, c);
+      lcd.fillRect(cx - 9, cy + 2, 21, 9, c);
+      break;
+    case TI_SUN:                                        // güneş (SFI, Kp)
+      lcd.fillCircle(cx, cy, 9, c);
+      for (int k = 0; k < 8; k++) { const float a = k * 45 * DEG_TO_RAD; lcd.drawLine(cx + (int)(cosf(a) * 13), cy + (int)(sinf(a) * 13), cx + (int)(cosf(a) * 20), cy + (int)(sinf(a) * 20), c); }
+      break;
+    case TI_OPEN:                                       // iki istasyon ve aradaki yay (açılım)
+      lcd.fillCircle(cx - 18, cy + 10, 3, c); lcd.fillCircle(cx + 18, cy + 10, 3, c);
+      lcd.drawArc(cx, cy + 22, 24, 22, 210, 330, c);
+      lcd.drawArc(cx, cy + 22, 34, 32, 225, 315, c);
+      break;
+    case TI_VHF:                                        // yagi anten
+      lcd.drawFastHLine(cx - 20, cy, 40, c); lcd.drawFastHLine(cx - 20, cy + 1, 40, c);
+      for (int k = 0; k < 5; k++) lcd.drawFastVLine(cx - 18 + k * 9, cy - (14 - k * 2), 2 * (14 - k * 2), c);
+      break;
+    case TI_ALL:                                        // dört panel
+      for (int k = 0; k < 4; k++) lcd.drawRoundRect(cx - 20 + (k % 2) * 21, cy - 16 + (k / 2) * 17, 19, 15, 2, c);
+      lcd.fillRect(cx - 16, cy - 12, 11, 7, c);
+      break;
+    case TI_MOON:                                       // hilal
+      lcd.fillCircle(cx, cy, 16, c);
+      lcd.fillCircle(cx + 8, cy - 4, 14, TFT_BLACK);
+      break;
+    default:                                            // TI_AURORA: perdeler
+      for (int k = 0; k < 5; k++) { const int x = cx - 18 + k * 9; lcd.drawLine(x, cy - 14 + (k & 1) * 4, x + 3, cy + 14 - (k % 3) * 3, c); lcd.drawLine(x + 1, cy - 14 + (k & 1) * 4, x + 4, cy + 14 - (k % 3) * 3, c); }
+      lcd.drawArc(cx, cy + 34, 38, 36, 245, 295, c);
+      break;
+  }
+}
+
+// Bir kutu: çerçeve, simge, ad, alt satır. y0: ızgaranın üst kenarı (HAM_Y0 ya da mod menüsünde daha aşağı)
+static void tileBox(int i, int y0, int icon, const char* name, const char* hint, uint16_t hintCol, bool lit) {
+  const int x = hamTileX(i), y = y0 + (i / HAM_COLS) * HAM_DY;
+  lcd.fillRect(x, y, HAM_W, HAM_H, TFT_BLACK);
+  if (icon < 0) { lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenDim); return; }                 // boş kutu
+  const uint16_t c = lit ? (uint16_t)TFT_YELLOW : greenBright;
+  lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, c);
+  tileIcon(icon, x + HAM_W / 2, y + 34, c);
+  lcd.setTextDatum(middle_center);
+  lcd.setTextSize(2);
+  lcd.setTextColor(c, TFT_BLACK);
+  lcd.drawString(name, x + HAM_W / 2, y + 72);
+  lcd.setTextSize(1);
+  lcd.setTextColor(hintCol, TFT_BLACK);
+  lcd.drawString(hint, x + HAM_W / 2, y + 94);
+}
+
+static int tileAt(int x, int y, int y0, int count) {
+  for (int i = 0; i < count; i++) if (inRect(x, y, hamTileX(i), y0 + (i / HAM_COLS) * HAM_DY, HAM_W, HAM_H)) return i;
+  return -1;
+}
+
+// ---------- PROPAGATION ----------
+const int PM_ITEMS = 6;
+
+static void drawPropMenu() {
+  char h[32];
+  uiTitle("PROPAGATION");
+  const float kp = propKpCount > 0 ? propKp[propKpCount - 1] : NAN;
+  if (!isnan(propSfi) && !isnan(kp)) snprintf(h, sizeof(h), "SFI %.0f  Kp %.1f", propSfi, kp); else snprintf(h, sizeof(h), "SFI, Kp, HF bands");
+  tileBox(0, HAM_Y0, TI_ALL, "ALL VIEW", "everything on one page", green, false);
+  tileBox(1, HAM_Y0, TI_SUN, "INDICES", h, green, false);
+  const bool openNow = openRecentNear();
+  tileBox(2, HAM_Y0, TI_OPEN, "OPENINGS", openNow ? "opening near you" : "VHF / UHF, APRS paths", openNow ? (uint16_t)TFT_YELLOW : green, openNow);
+  const int lv = vhfLevel[0] > vhfLevel[1] ? vhfLevel[0] : vhfLevel[1];
+  if (lv > 0) snprintf(h, sizeof(h), "%s %s", vhfLevel[0] >= vhfLevel[1] ? "6 m" : "2 m", lv == 2 ? "OPEN" : "active"); else snprintf(h, sizeof(h), "6 m / 2 m, tropo");
+  tileBox(3, HAM_Y0, TI_VHF, "VHF DX", h, lv > 0 ? (uint16_t)TFT_YELLOW : green, lv == 2);
+  tileBox(4, HAM_Y0, TI_AURORA, "AURORA", "oval and Kp now", green, false);
+  moonTileHint(h, sizeof(h));                           // (79_yayilim_ozet.ino)
+  tileBox(5, HAM_Y0, TI_MOON, "MOON / EME", h, green, false);
+  for (int i = PM_ITEMS; i < 9; i++) tileBox(i, HAM_Y0, -1, "", "", green, false);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+}
+
+static void propMenuTap(int x, int y) {
+  if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { showScreen(SCR_HAM); return; }
+  switch (tileAt(x, y, HAM_Y0, PM_ITEMS)) {
+    case 0: showScreen(SCR_PROP_ALL);   break;
+    case 1: showScreen(SCR_HAM_PROP);   break;
+    case 2: showScreen(SCR_HAM_OPEN);   break;
+    case 3: showScreen(SCR_HAM_VHFDX);  break;
+    case 4: showScreen(SCR_HAM_AURORA); break;
+    case 5: showScreen(SCR_MOON);       break;
+    default: break;
+  }
+}
+
+// ---------- SETTINGS ----------
+// Kutular: 0..5 = CSET_WIFI..CSET_TOUCH (ortak ayar sırası), 6 THEME & CYCLE, 7 SOUND, 8 SYS INFO
+static void drawCommonTile(int i) {
+  char h[32];
+  switch (i) {
+    case 0:
+      if (WiFi.status() == WL_CONNECTED) { snprintf(h, sizeof(h), "%.22s", WiFi.SSID().c_str()); tileBox(i, HAM_Y0, TI_WIFI, "WIFI", h, green, false); }
+      else tileBox(i, HAM_Y0, TI_WIFI, "WIFI", "not connected", TFT_YELLOW, false);
+      break;
+    case 1: snprintf(h, sizeof(h), "%.22s", homeName); tileBox(i, HAM_Y0, TI_PIN, "LOCATION", h, green, false); break;
+    case 2: tileBox(i, HAM_Y0, TI_CALL, "CALLSIGN", cfgCall[0] ? cfgCall : "not set", cfgCall[0] ? green : (uint16_t)TFT_YELLOW, false); break;
+    case 3: tileBox(i, HAM_Y0, TI_UNITS, "UNITS", unitPreset() >= 0 ? UNIT_PRESET_NAME[unitPreset()] : "custom", green, false); break;
+    case 4: {
+      const int idx = tzPresetIndex();
+      if (idx >= 0) snprintf(h, sizeof(h), "%.22s", TZ_PRESETS[idx].label); else snprintf(h, sizeof(h), "%.14s", tzInfo);
+      tileBox(i, HAM_Y0, TI_TZ, "TIME ZONE", h, green, false);
+      break;
+    }
+    case 5:
+      if (SLEEP_MIN[sleepIdx] == 0) snprintf(h, sizeof(h), "screen always on"); else snprintf(h, sizeof(h), "screen off: %d min", (int)SLEEP_MIN[sleepIdx]);
+      tileBox(i, HAM_Y0, TI_SCREEN, "SCREEN/LED", h, green, false);
+      break;
+    case 6:
+      snprintf(h, sizeof(h), "%s%s", THEME_NAME[themeSel], CYC_SEC[cycIdx] ? ", cycle on" : "");
+      tileBox(i, HAM_Y0, TI_THEME, "THEME/CYCLE", h, green, false);
+      break;
+    case 7:
+      if (sndVol == 0) tileBox(i, HAM_Y0, TI_SOUND, "SOUND", "muted", TFT_YELLOW, false);
+      else { snprintf(h, sizeof(h), "volume %d of 6", (int)sndVol); tileBox(i, HAM_Y0, TI_SOUND, "SOUND", h, green, false); }
+      break;
+    default: snprintf(h, sizeof(h), "version %s", FW_VERSION); tileBox(i, HAM_Y0, TI_INFO, "SYS INFO", h, green, false); break;
+  }
+}
+
+static void drawCommonTiles() {
+  for (int i = 0; i < 9; i++) drawCommonTile(i);
+}
+
+static void commonTilesTap(int x, int y) {
+  const int i = tileAt(x, y, HAM_Y0, 9);
+  if (i < 0) return;
+  if (i <= 5) commonTap(i);                             // (UNITS ve TIME ZONE yerinde değişir, kutusu yeniden çizilir)
+  else if (i == 6) showScreen(SCR_THEME);
+  else if (i == 7) commonTap(CSET_SOUND);
+  else showScreen(SCR_SYSINFO);
+}
+
+// ---------- Mod menüsü ----------
+const int MT_Y0 = 142;                                  // WiFi durum satırlarının altı; iki sıra kutu (en çok altı)
+
+// menuItems() listesindeki i. öğe (MI_BACK hariç) i. kutudur; BACK alttaki düğmedir.
+static void drawMenuTiles() {
+  int ids[6];
+  char h[32];
+  const int n = menuItems(ids);
+  int t = 0;
+  for (int i = 0; i < n; i++) {
+    if (ids[i] == MI_BACK) continue;
+    switch (ids[i]) {
+      case MI_HOME:     tileBox(t, MT_Y0, TI_HOME, "HOME", "all modes", green, false); break;
+      case MI_SETTINGS: snprintf(h, sizeof(h), "%s settings", appMode == MODE_APRS ? "APRS" : appMode == MODE_DMR ? "DMR" : appMode == MODE_SAT ? "satellite" : appMode == MODE_MESH ? "MESH" : "radar");
+                        tileBox(t, MT_Y0, TI_GEAR, "SETTINGS", h, green, false); break;
+      case MI_MESSAGES: { const int u = msgUnread(); if (u > 0) snprintf(h, sizeof(h), "%d new", u); else snprintf(h, sizeof(h), "inbox and sent");
+                        tileBox(t, MT_Y0, TI_MAIL, "MESSAGES", h, u > 0 ? (uint16_t)TFT_YELLOW : green, u > 0); break; }
+      case MI_AFSK:     tileBox(t, MT_Y0, TI_WAVE, "RF DECODER", "AFSK from the radio", green, false); break;
+      case MI_PACKETS:  tileBox(t, MT_Y0, TI_LIST, "PACKET LOG", "what the mesh sends", green, false); break;
+      default:          tileBox(t, MT_Y0, TI_CLOUD, "AIRPORT WX", "METAR and TAF", green, false); break;
+    }
+    t++;
+  }
+  for (; t < 6; t++) tileBox(t, MT_Y0, -1, "", "", green, false);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+}
+
+// Dokunulan öğenin menuItems() listesindeki sırası (yoksa -1)
+static int menuTileAt(int x, int y) {
+  int ids[6];
+  const int n = menuItems(ids);
+  if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { for (int i = 0; i < n; i++) if (ids[i] == MI_BACK) return i; return -1; }
+  const int hit = tileAt(x, y, MT_Y0, 6);
+  if (hit < 0) return -1;
+  int t = 0;
+  for (int i = 0; i < n; i++) { if (ids[i] == MI_BACK) continue; if (t == hit) return i; t++; }
+  return -1;
+}

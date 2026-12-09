@@ -22,6 +22,9 @@ EVBoard_AirRadar/
 ├── 57_aprs_rf.ino         APRS RF çözücü: mikrofondan 1200 baud AFSK / AX.25 (yalnızca dinler)
 ├── 60_sstv.ino            SSTV alıcı, galeri, gönderme, ekranlar
 ├── 70_vhfdx.ino           VHF DX: PSK Reporter MQTT, tropo göstergesi, APRS doğrudan duyum
+├── 75_tema_dongu.ino      renk temaları (GREEN / AMBER / RED / AUTO NIGHT) ve otomatik sayfa döngüsü
+├── 78_kutu_menuler.ino    kutulu menüler: PROPAGATION (SCR_PROP_MENU), SETTINGS, mod menüleri; tileBox / tileIcon / tileAt
+├── 79_yayilim_ozet.ino    yayılım özeti ALL VIEW (SCR_PROP_ALL), Ay / EME (çevrimdışı hesap), gösterge açıklama kartları
 ├── 80_web.ino             web paneli (WEB_PAGE, HTTP sunucusu, /api/...), Web OTA
 └── src/
     ├── ambe/              DMR AMBE+2 ses çözücü (mbelib-neo uyarlaması), dmr_ambe.cpp bağlayıcı
@@ -65,7 +68,9 @@ Arduino, sketch klasöründeki `.ino` dosyalarını şu sırayla **tek dosya gib
 
 - **İşlevler** her yerden çağrılabilir: araç bütün işlevler için kendiliğinden prototip üretir.
 - **Değişkenler, sabitler ve türler** kullanılmadan önce tanımlanmış olmalıdır. Sekme dosyasındaki bir değişkeni ana dosya kullanıyorsa o tanım ana dosyanın başındaki ortak bloğa alınır. Sekme dosyası ana dosyadaki her şeyi görür.
-- Kendi tanımladığın `struct` türünü işlev imzasında kullanma (prototip türden önce üretilir); dizin ya da temel tür geçir, ya da türü ana dosyanın başına koy.
+- Kendi tanımladığın `struct` türünü işlev imzasında kullanma (prototip türden önce üretilir); dizin ya da temel tür geçir, sonucu dosya düzeyinde bir değişkene yaz (örnek: `moonCompute` -> `moonR`), ya da türü ana dosyanın başına koy.
+- Sekme dosyaları ada göre sıralı birleşir: bir sekme yalnızca kendinden ÖNCEKİ dosyaların değişkenlerini görür (işlevler her yönde çağrılabilir). Sonraki dosyadaki bir değere ihtiyaç varsa onu veren küçük bir işlev yaz (örnek: `moonTileHint`).
+- Tek satıra sığdırılmış işlev tanımı yazma (`static void f() { ... }`); bazı prototip üreteçleri atlıyor. Gövdeyi alt satıra aç.
 - Varsayılan bağımsız değişkeni tanıma yazma; dosyanın başındaki bildirimlere yaz ("Varsayılan bağımsız değişkenli işlevler" yorumunun altı).
 - Ana dosyayla modül arasındaki bağ yalnızca **işlev çağrısı** olsun. Örnek: `70_vhfdx.ino` için ana dosyada yalnızca `vhfJob` / `vhfWxJob` bayrakları, `SCR_HAM_VHFDX`, ve `vhfService`, `vhfConnect`, `vhfWxRun`, `drawVhfDx`, `vhfTap`, `vhfAprsLine` çağrıları vardır.
 - Kod taşırken satırları değiştirme; yalnızca yerini değiştir ve gereken tanımları başa al. Doğrulama: derleme ve bütün testler.
@@ -83,15 +88,16 @@ Arduino, sketch klasöründeki `.ino` dosyalarını şu sırayla **tek dosya gib
 - **Mikrofon:** örnekler ses görevinde `micProcess`'e gelir; hangi çözücünün alacağını `sstvOn` / `dtmfOn` / `afskOn` bayrakları belirler. Mikrofon kullanan yeni bir ekran eklersen `cwService` içindeki "bu ekranlarda mikrofonu kapatma" koşuluna ve ekran uykusunu engelleyen koşula da ekle.
 - **Ses:** SSTV gönderimi sırasında (`sstvTxOn || sstvTxCountMs`) başka hiçbir ses çalınmaz ve kodek kazancı değişmez. `sndBegin()` bunu denetler; atlama.
 - **`lcd.pushImage`** bayt sırası çevrilmiş RGB565 ister.
+- **Renkler tema süzgecinden geçer.** Arayüz rengi üretirken `lcd.color565(r,g,b)` yazma, `uiRgb(r,g,b)` yaz; `TFT_WHITE`, `TFT_YELLOW`, `TFT_CYAN` zaten süzgeçli tanımlardır ve hazır `green…` değişkenleri temaya göre kurulur. Renkleri dosya düzeyinde sabit dizilere koyma (tema değişince güncellenmez). Resim içeriği (SSTV) süzgeçten geçmez. Tema bloğu ana dosyada türlerden sonra, ilk işlev olarak durur: Arduino bütün prototipleri ilk işlevin önüne koyduğu için türlerden önceye işlev yazma.
 
 ### Yeni ekran eklemek için denetim listesi
 
 1. `enum` listesinin **sonuna** `SCR_…` ekle (sıra NVS'te ya da testlerde kullanılıyor olabilir).
-2. `drawXxx()` yaz: `uiTitle("…")`, içerik, `uiButton(…)`. Renkler: `green`, `greenBright`, `greenDim`, uyarı `TFT_YELLOW`.
+2. `drawXxx()` yaz: `uiTitle("…")`, içerik, `uiButton(…)`. Renkler: `green`, `greenBright`, `greenDim`, uyarı `TFT_YELLOW`, özel renk `uiRgb(…)`.
 3. `xxxTap(int x, int y)` yaz: `inRect(…)` ile düğmeler; BACK bir üst sayfaya `showScreen(…)`.
 4. `showScreen` içindeki çizim zincirine ve dokunma `switch`'ine birer satır ekle.
 5. Arka planda işi varsa `xxxService(now)` yaz ve `loop()` içine ekle.
-6. Sayfaya giriş düğmesini üst sayfaya ekle.
+6. Sayfaya girişi üst sayfaya ekle. Menüler kutu düzenindedir: yeni bir yayılım sayfası `drawPropMenu` / `propMenuTap`'e, moda özgü sayfa `menuItems` + `drawMenuTiles`'a kutu olarak eklenir (`tileBox`, simge `tileIcon`). Alt alta düğme sırası ekleme.
 7. Kılavuzlara (TR ve EN) bölüm, ekran görüntüsü, CHANGELOG, gerekiyorsa README veri kaynakları tablosu.
 
 ## 5. Değişmez kurallar
@@ -111,6 +117,7 @@ Bunlar proje sahibinin kararlarıdır; gerekçesini bilmesen de uy.
 - **RBN:** doğrudan RBN sunucularına bağlanma; kümenin `set/skimmer` komutunu kullan.
 - **TA Mesh** sunucusuna hesap girilmeden bağlanma. Anonim bağlantı yalnızca kullanıcının kendi yazdığı başka sunucuda.
 - **Hepburn tropo haritaları** yeniden yayımlanamaz; cihaza alma, yalnızca adres ver.
+- ALL VIEW sayfası yeni istek üretmez: alt sayfaların servisleri onu "sayfa açık" sayar ve kendi aralıklarını kullanır. Özet sayfalarına ayrı indirme ekleme.
 - Harita karoları (OSM), CelesTrak, adsb.fi, NOAA, pota.app, aviationweather.gov, Open-Meteo: mevcut istek aralıklarını sıklaştırma.
 
 **Radyo ve mevzuat**
@@ -131,7 +138,7 @@ Bunlar proje sahibinin kararlarıdır; gerekçesini bilmesen de uy.
 
 - **Depodaki derleme:** `arduino-cli compile --profile sub2 EVBoard_AirRadar` (SUB3 için `--profile sub3 --build-property "compiler.cpp.extra_flags=-DFORCE_SUBBOARD=3"`). Kart paketi `esp32:esp32 3.3.13`, LovyanGFX 1.3.1, ArduinoJson 7.4.3; bölümleme `app3M_fat9M_16MB`, PSRAM OPI.
 - **GitHub Actions** (`build.yml`) her gönderimde iki profili derler ve `scripts/validate_repeaters.py` çalıştırır. Gönderimden sonra sonucuna bak.
-- **Simülasyon:** davranış testleri (1018 denetim: dokunma akışları, kayıt dosyaları, çözücüler, ağ servislerinin taklitleri, web paneli) depoda değil, Claude'un çalışma ortamındadır. Simülasyonu olmayan bir yardımcı, değiştirdiği yeri en azından derlemeli ve neyi çalıştırıp sınamadığını açıkça yazmalıdır.
+- **Simülasyon:** davranış testleri (1090 denetim: dokunma akışları, kayıt dosyaları, çözücüler, ağ servislerinin taklitleri, web paneli) depoda değil, Claude'un çalışma ortamındadır. Simülasyonu olmayan bir yardımcı, değiştirdiği yeri en azından derlemeli ve neyi çalıştırıp sınamadığını açıkça yazmalıdır.
 - **Web sayfası:** `WEB_PAGE` içindeki JavaScript değişirse `node --check` ile sözdizimini denetle.
 - **Dürüst raporlama:** "derlendi", "simülasyonda geçti" ve "kartta denendi" ayrı şeylerdir. Hangisi yapıldıysa onu yaz. Yapmadığın bir doğrulamayı yapılmış gibi yazma.
 
@@ -144,10 +151,11 @@ Bunlar proje sahibinin kararlarıdır; gerekçesini bilmesen de uy.
 5. Bu dosya.
 6. Commit iletisi Türkçe, başında sürüm.
 
-## 8. Şu anki durum (5.22.0)
+## 8. Şu anki durum (5.25.0)
 
-- **Kartta doğrulananlar:** 5.19.1'e kadarki her şey; 5.20.0 SUB2 kartta denendi.
-- **Yalnızca simülasyon ve derleme:** 5.20.1 düzeltmeleri (kayıt kurtarma, Mors çözücü, POTA süzgeci), 5.21 VHF DX sayfası (gerçek PSK Reporter ve Open-Meteo sunucularıyla da denenmedi), 5.22 APRS RF çözücü (gerçek telsiz sesiyle de denenmedi), dosyaların sekmelere bölünmesi, SUB3.
-- **Süren iş:** ana dosyanın modüllere ayrılması. Ayrılanlar: Mors/DTMF, APRS RF, SSTV, VHF DX, web paneli. Sıradakiler: LOGBOOK, DX CLUSTER, GPS, HAM araçları, METAR; sonra röleler, yayılım, uydular, MESH, APRS, DMR, WiFi.
+- **Kartta doğrulananlar:** 5.22.0'a kadarki her şey SUB2 kartta denendi (2026-12-09, kullanıcı bildirimi): eski kayıtlar, bölünen modüller, VHF DX, APRS RF çözücü, 5.20.1 düzeltmeleri.
+- **Yalnızca simülasyon:** 5.23 temalar ve sayfa döngüsü, 5.24 kutulu menüler, 5.25 yayılım özeti / Ay / gösterge kartları.
+- **Yalnızca derleme:** SUB3 (800×480).
+- **Süren iş:** ana dosyanın modüllere ayrılması. Ayrılanlar: Mors/DTMF, APRS RF, SSTV, VHF DX, tema/döngü, web paneli. Sıradakiler: LOGBOOK, DX CLUSTER, GPS, HAM araçları, METAR; sonra röleler, yayılım, uydular, MESH, APRS, DMR, WiFi.
 - **Yapılacaklar** README'nin "Yapılması planlananlar" bölümündedir (DMR iyileştirmeleri, AFSK1200 APRS çözme, web defter düzenleme, ek donanım).
 - **VHF DX tropo göstergesi** kaba bir ilk sürümdür; eşikler gerçek açılımlarla karşılaştırılıp ayarlanacak.

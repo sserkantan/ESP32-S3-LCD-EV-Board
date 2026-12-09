@@ -7,7 +7,7 @@ A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](http
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Available in Turkey: e-komponent</a></sub>
 </p>
 
-**v5.22.0** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
+**v5.25.0** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
 
 ## Screenshots
 
@@ -123,6 +123,8 @@ Apart from the APRS map, these images come from the host simulation: the same dr
 - Band plan: the IARU Region 1 plan for 2200 m – 10 m and 6 m (QRP, FT8, emergency centres); the Turkish VHF and UHF plan with segments, repeater and simplex channels and calling frequencies.
 - Repeaters: nearest-first list (`Code/repeaters.csv`, 637 validated entries) or a custom regional CSV uploaded via the web panel; band and mode filters (incl. `CROSS`), province map, frequency / shift / tone details, up to 12 user repeaters (`MY LIST`), line of sight to a repeater (terrain profile, Fresnel zone, repeater altitude, FSPL dB and estimated RX dBm).
 - Propagation indicators: solar flux, Kp, solar wind (NOAA SWPC) and an **80m–10m Day/Night HF Band Condition Matrix**; merged 2-grid VHF/UHF openings with alerts (APRS-Agent by TA3HX); auroral oval with Southern Hemisphere support, VHF aurora and `VHF -> SEEN` visible aurora alerts.
+- Propagation overview and the Moon (5.25): ALL VIEW gathers every propagation page on one screen; Moon phase, direction, rise / set and EME path loss (calculated offline); cards that explain what SFI, Kp, Bz and the other indicators mean.
+- Colour themes and auto page cycle (5.23): GREEN / AMBER / RED (night) / AUTO NIGHT (turns red by itself at sunset); a station display that walks through the chosen pages every 15–60 seconds.
 - APRS RF decoder (5.22): decodes 1200 baud AFSK sound from the radio's speaker through the microphone; lists APRS packets and adds them to the map without the internet. Receive only.
 - VHF DX (5.21): sporadic E / tropo watch on 6 m and 2 m. Live reports for your area from PSK Reporter (QUIET / ACTIVE / OPEN), a tropo index and 72-hour chart from the Open-Meteo forecast, APRS packets heard far away without a digipeater; sound alert when a band opens.
 - Tools: distance and bearing to a locator, antenna and RF calculator, phonetic alphabet, Q codes, RST, prefix-to-country lookup; Morse trainer with **Farnsworth** spacing and **Koch method (`L1..L40`)**, encoder (speaker) and 450–1650 Hz decoder with live pitch/SNR tuning bar (microphone); DTMF keypad and decoder; **10-mode SSTV** receiver and transmitter (Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180; manual RX mode/`FORCE START`/slant trim, optional `CW ID` tail, 24-picture gallery, picture upload and send requests from the web panel).
@@ -174,6 +176,9 @@ EVBoard_AirRadar/
 ├── 57_aprs_rf.ino        (APRS RF decoder: 1200 baud AFSK / AX.25 from the microphone)
 ├── 60_sstv.ino           (SSTV module: receiver, gallery, transmit, screens)
 ├── 70_vhfdx.ino          (VHF DX module: PSK Reporter MQTT, tropo index, APRS direct)
+├── 75_tema_dongu.ino     (colour themes and auto page cycle)
+├── 78_kutu_menuler.ino   (tile menus: PROPAGATION, SETTINGS, mode menus)
+├── 79_yayilim_ozet.ino   (propagation ALL VIEW, Moon / EME, index cards)
 ├── 80_web.ino            (web panel and web OTA)
 └── src/
     ├── ambe/              (DMR voice decoder, mbelib-neo, GPL-2.0-or-later)
@@ -290,7 +295,7 @@ This project uses data from the services below. Each has its own terms; followin
 
 ## How it was tested
 
-The code runs in a PC simulation that stands in for the hardware and the network services: in 5.22.0 all 1018 checks pass (touch flows, storage files and recovery after a power cut, the CW / DTMF / SSTV decoders, the AMBE+2 decoder against a reference decode made on the PC, the web panel). It compiles cleanly with the ESP32-S3 toolchain (board package 4.0.0, with the Arduino IDE's automatic prototype rule). The APRS packet parser was compared with `aprslib`, satellite orbits with `sgp4` and `skyfield`; the repeater list is checked with `scripts/validate_repeaters.py`. Features up to 5.19.1 were confirmed on an ESP32-S3 EV Board v1.5. Version 5.20.0 was tried on the SUB2 (480×480) board. **The 5.22 APRS RF decoder (not tried with real radio sound either), the 5.21 VHF DX page, the 5.20.1 fixes (storage recovery, Morse decoder, POTA filter and so on) and SUB3 (800×480) touch support were tested only in simulation and by compiling; they have not been tried on a board yet.** GitHub Actions compiles the code with `arduino-cli` for SUB2 and SUB3 on every push.
+The code runs in a PC simulation that stands in for the hardware and the network services: in 5.25.0 all 1090 checks pass (touch flows, storage files and recovery after a power cut, the CW / DTMF / SSTV decoders, the AMBE+2 decoder against a reference decode made on the PC, the web panel). It compiles cleanly with the ESP32-S3 toolchain (board package 4.0.0, with the Arduino IDE's automatic prototype rule). The APRS packet parser was compared with `aprslib`, satellite orbits with `sgp4` and `skyfield`; the repeater list is checked with `scripts/validate_repeaters.py`. Features up to 5.19.1 were confirmed on an ESP32-S3 EV Board v1.5. Version 5.22.0 was tried on the SUB2 (480×480) board (2026-12-09): opening of older stored files, the split modules, VHF DX, the APRS RF decoder and the 5.20.1 fixes. **The 5.23 themes and page cycle the 5.24 tile menus and the 5.25 propagation overview / Moon page were tested only in simulation. SUB3 (800×480) touch support has only been compiled; it has not been tried on any board.** GitHub Actions compiles the code with `arduino-cli` for SUB2 and SUB3 on every push.
 
 ## Planned
 

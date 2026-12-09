@@ -1,6 +1,6 @@
 # User manual
 
-For EVBoard AirRadar v5.22.0. Button and row names are written as they appear on the screen.
+For EVBoard AirRadar v5.25.0. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -63,7 +63,7 @@ The bottom lines show WiFi status, date and time, location name, callsign and fi
 
 ## 3. Common settings
 
-HOME > SETTINGS.
+HOME > SETTINGS. The page is nine tiles (version 5.24); under each tile is the current value of that setting. The THEME/CYCLE tile opens the theme and page cycle page. BACK and RESET are the buttons at the bottom.
 
 <table><tr>
 <td align="center"><img src="img/manual/common-settings.png" width="240" alt="Common settings"><br>Common settings</td>
@@ -79,7 +79,7 @@ HOME > SETTINGS.
 | TIMEZONE | Local timezone and DST rule; built-in POSIX TZ presets (default `TRT-3`) or a custom TZ string from the web panel |
 | SCREEN & LED | Automatic screen-off, status LED, screen rotation, touch test (below) |
 | SOUND | Volume, message tones, key click, quiet hours (below) |
-| SYS INFO | Live system diagnostics page (button at the bottom): firmware/hardware revision, uptime and reset reason, WiFi/RSSI/drops, internal heap/DMA, PSRAM, task stack headroom, FFat usage, GPS/NMEA, timezone and subsystem status (also available at `/api/diag` in the web panel) |
+| SYS INFO | Live system diagnostics page: firmware/hardware revision, uptime and reset reason, WiFi/RSSI/drops, internal heap/DMA, PSRAM, task stack headroom, FFat usage, GPS/NMEA, timezone and subsystem status (also available at `/api/diag` in the web panel) |
 | FACTORY RESET | Erases all settings, WiFi details, APRS messages and satellite alarms stored in NVS, plus MESH messages/nodes, the logbook, weather history, the 24-picture SSTV gallery and map storage in FFat; asks for confirmation. Back up the logbook (DOWNLOAD ADIF), settings backup and SSTV pictures from the web panel first |
 
 ### WIFI
@@ -151,6 +151,23 @@ For typing long texts from a phone or computer instead of the on-screen keyboard
 - The screen does not turn off while the keyboard or the touch test is open.
 - The LED works with the screen on too. The blinking stops once you read the message.
 - **The backlight of this board cannot be switched off by software.** A turned-off screen glows faintly in the dark and the power saving is limited.
+
+#### THEME & CYCLE (version 5.23)
+
+The **THEME/CYCLE** tile on the SETTINGS page (the THEME & CYCLE button at the bottom of SCREEN & LED leads to the same place).
+
+- **COLOUR THEME:** GREEN (the original), AMBER, RED (NIGHT) or AUTO NIGHT. RED uses red tones that do not dazzle in the dark: text, the radar and the APRS map all turn red; warning and alarm colours are told apart by lighter tones. AUTO NIGHT switches to RED at sunset and back to GREEN at sunrise at your location (it stays GREEN while the clock is unknown). SSTV pictures keep their own colours.
+- **AUTO CYCLE:** OFF / 15 / 30 / 60 seconds. When on, the device walks by itself through the pages you pick with the buttons below: CLOCK, PROP, VHF DX, DXC, RADAR, APRS, SAT, MESH.
+  - The cycle starts from HOME or from a page that is in it. It never takes you away from another page such as settings, the keyboard or the logbook.
+  - Touching the screen or pressing BOOT pauses the cycle for 2 minutes.
+  - The RADAR, APRS, SAT and MESH steps change the mode: that mode's connection opens and the previous one's closes (APRS and MESH stay connected if their BACKGROUND setting is on). With only the HAM pages (the first four) the mode never changes.
+  - The cycle does not run while the screen is asleep, in DMR mode or during SSTV transmission.
+
+<table><tr>
+<td align="center"><img src="img/manual/theme-cycle.png" width="240" alt="Theme and cycle"><br>THEME & CYCLE</td>
+<td align="center"><img src="img/manual/theme-red.png" width="240" alt="Red theme"><br>RED (NIGHT)</td>
+<td align="center"><img src="img/manual/theme-radar-red.png" width="240" alt="Red radar"><br>Radar, red theme</td>
+</tr></table>
 
 ### SOUND
 
@@ -274,7 +291,7 @@ MENU > APRS SETTINGS (two pages; switch with `<` and `>`).
 
 ### RF DECODER: APRS without the internet (version 5.22)
 
-On the APRS map, MENU > **RF DECODER (AFSK)**. Tune your radio to 144.800 MHz FM and hold its speaker near the board's microphone; the board decodes the 1200 baud AFSK packet sound and lists the APRS packets it hears. No internet is needed.
+On the APRS map, MENU > the **RF DECODER** tile. Tune your radio to 144.800 MHz FM and hold its speaker near the board's microphone; the board decodes the 1200 baud AFSK packet sound and lists the APRS packets it hears. No internet is needed.
 
 - Each row shows the sender, the path (a used digipeater is marked `*`), the distance to you if it reports a position, its age and the packet text. The last six packets are shown.
 - Stations that report a position also join the APRS map and station list.
@@ -519,16 +536,34 @@ The repeater data is compiled from volunteer-maintained lists and has not been v
 
 ### PROPAGATION
 
-Solar flux (10.7 cm), the planetary K index with a three-day chart, solar wind speed and the magnetic field (Bz, Bt). The data comes from NOAA SWPC and is refreshed every 30 minutes while the page is open. Directly below the Kp chart is an **80m–10m Day/Night HF Band Condition Matrix** (colour-coded `POOR` / `FAIR` / `GOOD` badges derived from SFI, Kp and Bz). The bottom buttons are UPDATE, OPENINGS, AURORA, BACK. The band matrix and comments are rules of thumb based on these indicators, not a forecast.
-
-The **OPENINGS** button shows VHF/UHF openings (version 5.10). The source is TA3HX's [APRS-Agent](https://aprsagent.com) service, which reports paths where an igate hears a station on 144.800 directly from unusually far away compared with its own history (tropo, sporadic E). Each opening gives when it happened, the service's automated reading (e.g. tropo/medium), its distance and direction from you (e.g. 637 km SSE), the nearest province and the Maidenhead square, then the paths: sending station > igate that heard it, distance, and the two countries beside it (e.g. Turkey > Cyprus). A path reported again and again is shown once. Your home square and, if you are near its edge, the neighbouring square are fetched and merged together (keeping the newest 12 events). **ALERT** (OFF / 300 / 1000 / ANY): a sound when a new opening is reported within that distance (quiet hours apply; the same path does not ring again within 7 days). With the alert on the feed is read every 30 minutes, with it off only while the page is open. If there was a nearby opening in the last three hours, the PROPAGATION tile under HAM RADIO says "VHF OPENING NOW" in yellow. The feed is used with TA3HX's permission.
+The PROPAGATION tile first opens a page of six tiles: **ALL VIEW** (a summary of everything), **INDICES** (solar and geomagnetic indicators, the HF band table), **OPENINGS**, **VHF DX**, **AURORA** and **MOON / EME**. The small text under each tile shows the current state (for example `SFI 148  Kp 5.3`, `6 m OPEN`); the OPENINGS tile turns yellow when there is an opening near you. The empty tiles are for pages to come.
 
 <table><tr>
-<td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Propagation"><br>PROPAGATION</td>
+<td align="center"><img src="img/manual/prop-menu.png" width="240" alt="Propagation tiles"><br>PROPAGATION</td>
+</tr></table>
+
+**ALL VIEW** (version 5.25) sums up all propagation pages in six panels: the solar indicators (SFI, Kp, solar wind), the state of the eight HF bands for day or night as it is now, VHF DX (6 m / 2 m and the tropo index), openings, aurora and the Moon. Tapping a panel opens that page. While the page is open the data of the sub-pages refreshes at its usual intervals; it suits being left on as a station display (the PROP step of the auto cycle shows this page too).
+
+<table><tr>
+<td align="center"><img src="img/manual/prop-all.png" width="240" alt="Propagation overview"><br>ALL VIEW</td>
+<td align="center"><img src="img/manual/moon.png" width="240" alt="Moon and EME"><br>MOON / EME</td>
+<td align="center"><img src="img/manual/prop-info.png" width="240" alt="Index card"><br>Index card</td>
+</tr></table>
+
+**MOON / EME** (version 5.25): the Moon's phase and disc, the lit percentage, its age, days to full and new moon, its distance; its direction (AZ) and height (EL) from your location, the next rise and set (local time); the EME (moonbounce) path loss for 144 and 432 MHz. It is calculated on the device with no internet, from the time and your location only. Accuracy is about 0.3 degrees: it answers "is the Moon up, when does it rise", not where to aim a dish.
+
+**Index cards** (version 5.25): on the INDICES page tap the SFI or Kp box, or the WIND / Bz / Bt text. The card says what that indicator is and what its five ranges mean; the row the current value falls in is yellow.
+
+**INDICES:** Solar flux (10.7 cm), the planetary K index with a three-day chart, solar wind speed and the magnetic field (Bz, Bt). The data comes from NOAA SWPC and is refreshed every 30 minutes while the page is open. Directly below the Kp chart is an **80m–10m Day/Night HF Band Condition Matrix** (colour-coded `POOR` / `FAIR` / `GOOD` badges derived from SFI, Kp and Bz). The bottom buttons are UPDATE, OPENINGS, AURORA, BACK. The band matrix and comments are rules of thumb based on these indicators, not a forecast.
+
+The **OPENINGS** tile shows VHF/UHF openings (version 5.10). The source is TA3HX's [APRS-Agent](https://aprsagent.com) service, which reports paths where an igate hears a station on 144.800 directly from unusually far away compared with its own history (tropo, sporadic E). Each opening gives when it happened, the service's automated reading (e.g. tropo/medium), its distance and direction from you (e.g. 637 km SSE), the nearest province and the Maidenhead square, then the paths: sending station > igate that heard it, distance, and the two countries beside it (e.g. Turkey > Cyprus). A path reported again and again is shown once. Your home square and, if you are near its edge, the neighbouring square are fetched and merged together (keeping the newest 12 events). **ALERT** (OFF / 300 / 1000 / ANY): a sound when a new opening is reported within that distance (quiet hours apply; the same path does not ring again within 7 days). With the alert on the feed is read every 30 minutes, with it off only while the page is open. If there was a nearby opening in the last three hours, the PROPAGATION tile under HAM RADIO says "VHF OPENING NOW" in yellow. The feed is used with TA3HX's permission.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Propagation indices"><br>INDICES</td>
 <td align="center"><img src="img/manual/ham-openings.png" width="240" alt="Openings"><br>OPENINGS</td>
 </tr></table>
 
-The **AURORA** button (version 5.17) shows the aurora situation. The data is NOAA SWPC's 1-minute Kp estimate, refreshed every 10 minutes while the page is open.
+The **AURORA** tile (version 5.17) shows the aurora situation. The data is NOAA SWPC's 1-minute Kp estimate, refreshed every 10 minutes while the page is open.
 
 - **OVAL REACHES:** the equatorward edge of the auroral oval, as a geomagnetic latitude. It follows the NOAA G scale: about 60° at Kp 5, 50° at Kp 7, 40° at Kp 9.
 - In the strip, green is the oval and yellow the VHF aurora zone (up to about 1100 km equatorward of the oval); the white triangle is your geomagnetic latitude. Turkey is at about 35–39° geomagnetic.
@@ -541,7 +576,7 @@ The **AURORA** button (version 5.17) shows the aurora situation. The data is NOA
 <td align="center"><img src="img/manual/ham-aurora.png" width="240" alt="Aurora"><br>AURORA</td>
 </tr></table>
 
-The **VHF DX** button (version 5.21) watches for unusual propagation on 6 m and 2 m (sporadic E, tropo) through three separate signs:
+The **VHF DX** tile (version 5.21) watches for unusual propagation on 6 m and 2 m (sporadic E, tropo) through three separate signs:
 
 - **Band boxes (live signals):** from the FT8/FT4 and similar reports sent to [PSK Reporter](https://pskreporter.info), those transmitted from or heard in your locator square and its 8 neighbours. With no far report in the last 15 minutes (over 500 km on 6 m, 300 km on 2 m) a band is **QUIET**, with some it is **ACTIVE**, and with at least four reports from three different distant stations it is **OPEN**. Below is the longest path and its likely kind (`tropo?`, `Es?`); that is a guess from the distance alone. Meteor scatter (MSK144) and paths over 3000 km on 2 m (moonbounce) are not counted.
 - **TROPO INDEX:** from the Open-Meteo weather forecast, how strongly the air above your location bends radio waves (the change of the refractive index with height). 0–2 **NORMAL**, 2–4 **SLIGHT LIFT**, 4–7 **ENHANCED**, 7 and above **DUCTING**. The bars show the next 72 hours in 3-hour steps; the white frame is now. This is not a forecast map: it covers your point only, and because the weather model is coarse in height it shows thin, sharp inversions weaker than they are. For a regional map see [Hepburn's tropo forecast](https://dxinfocentre.com/tropo.html) (its maps may not be republished, so they are not on the device).

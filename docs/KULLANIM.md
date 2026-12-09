@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-EVBoard AirRadar v5.22.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+EVBoard AirRadar v5.25.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -63,7 +63,7 @@ Altta WiFi durumu, tarih ve saat, konum adı, çağrı işareti ve yazılım sü
 
 ## 3. Ortak ayarlar
 
-HOME > SETTINGS.
+HOME > SETTINGS. Sayfa dokuz kutudur (sürüm 5.24); her kutunun altında o ayarın şimdiki değeri yazar. THEME/CYCLE kutusu tema ve sayfa döngüsü sayfasını açar. Altta BACK ve RESET düğmeleri vardır.
 
 <table><tr>
 <td align="center"><img src="img/manual/common-settings.png" width="240" alt="Ortak ayarlar"><br>Ortak ayarlar</td>
@@ -79,7 +79,7 @@ HOME > SETTINGS.
 | TIMEZONE | Yerel saat dilimi ve yaz saati (DST) kuralı; hazır POSIX TZ seçenekleri (varsayılan `TRT-3`) ya da web panelinden özel TZ dizesi |
 | SCREEN & LED | Ekranın kendiliğinden kapanması, durum LED'i, ekran yönü, dokunmatik testi (aşağıda) |
 | SOUND | Ses düzeyi, mesaj sesleri, dokunma sesi, sessiz saatler (aşağıda) |
-| SYS INFO | Canlı sistem tanı sayfası (alttaki düğme): yazılım/donanım sürümü, çalışma süresi ve sıfırlama nedeni, WiFi/RSSI/kopma, iç bellek/DMA, PSRAM, görev yığın payı, FFat doluluğu, GPS/NMEA, zaman dilimi ve alt sistem durumu (web panelinde `/api/diag` olarak da sunulur) |
+| SYS INFO | Canlı sistem tanı sayfası: yazılım/donanım sürümü, çalışma süresi ve sıfırlama nedeni, WiFi/RSSI/kopma, iç bellek/DMA, PSRAM, görev yığın payı, FFat doluluğu, GPS/NMEA, zaman dilimi ve alt sistem durumu (web panelinde `/api/diag` olarak da sunulur) |
 | FACTORY RESET | Bütün ayarları, WiFi bilgisini, NVS'teki APRS mesajları ile uydu uyarılarını ve FFat bölümündeki MESH mesaj/düğümlerini, görüşme defterini, hava geçmişini, 24 resimli SSTV galerisini ve harita belleğini siler; onay ister. Önce web panelinden defteri (DOWNLOAD ADIF), ayar yedeğini ve SSTV resimlerini yedekleyin |
 
 ### WIFI
@@ -151,6 +151,23 @@ Uzun metinleri ekran klavyesi yerine telefondan ya da bilgisayardan girmek, ayar
 - Klavye ve dokunmatik testi açıkken ekran kapanmaz.
 - LED ekran açıkken de çalışır. Mesajı okuyunca yanıp sönme durur.
 - **Bu kartta ekranın arka ışığı yazılımla kapatılamaz.** Kapalı ekran karanlıkta hafifçe parlar ve güç tasarrufu sınırlıdır.
+
+#### THEME & CYCLE (sürüm 5.23)
+
+SETTINGS sayfasındaki **THEME/CYCLE** kutusu (SCREEN & LED sayfasının altındaki THEME & CYCLE düğmesi de aynı yere gider).
+
+- **COLOUR THEME:** GREEN (özgün), AMBER, RED (NIGHT) ya da AUTO NIGHT. RED karanlıkta göz kamaştırmayan kırmızı tonlardır: yazılar, radar ve APRS haritası dahil bütün arayüz kırmızıya döner; uyarı ve alarm renkleri daha açık tonlarla ayırt edilir. AUTO NIGHT, konumunuzda güneş batınca RED'e, doğunca GREEN'e kendiliğinden geçer (saat bilinmiyorsa GREEN kalır). SSTV resimleri kendi renklerinde kalır.
+- **AUTO CYCLE:** OFF / 15 / 30 / 60 saniye. Açıkken cihaz, altındaki düğmelerle seçtiğiniz sayfalar arasında kendiliğinden dolaşır: CLOCK, PROP, VHF DX, DXC, RADAR, APRS, SAT, MESH.
+  - Döngü HOME'dan ya da döngüdeki bir sayfadan başlar. Ayar, klavye, defter gibi başka bir sayfadaysanız sizi oradan almaz.
+  - Ekrana dokunmak ya da BOOT'a basmak döngüyü 2 dakika duraklatır.
+  - RADAR, APRS, SAT ve MESH adımları modu değiştirir: o modun bağlantısı açılır, öncekininki kapanır (APRS ve MESH'te BACKGROUND ayarı açıksa bağlantı sürer). Yalnızca HAM sayfalarını (ilk dört) seçerseniz mod değişmez.
+  - Ekran uykudayken, DMR modunda ve SSTV gönderirken döngü çalışmaz.
+
+<table><tr>
+<td align="center"><img src="img/manual/theme-cycle.png" width="240" alt="Tema ve döngü"><br>THEME & CYCLE</td>
+<td align="center"><img src="img/manual/theme-red.png" width="240" alt="Kırmızı tema"><br>RED (NIGHT)</td>
+<td align="center"><img src="img/manual/theme-radar-red.png" width="240" alt="Kırmızı radar"><br>Radar, kırmızı tema</td>
+</tr></table>
 
 ### SOUND
 
@@ -273,7 +290,7 @@ Varsayılan olarak **kapalıdır**. Açarsanız konumunuz APRS ağına gönderil
 
 ### RF DECODER: internetsiz APRS (sürüm 5.22)
 
-APRS haritasında MENU > **RF DECODER (AFSK)**. Telsizinizi 144.800 MHz FM'e ayarlayıp hoparlörünü kartın mikrofonuna yaklaştırın; kart 1200 baud AFSK paket sesini çözer ve duyduğu APRS paketlerini listeler. İnternet gerekmez.
+APRS haritasında MENU > **RF DECODER** kutusu. Telsizinizi 144.800 MHz FM'e ayarlayıp hoparlörünü kartın mikrofonuna yaklaştırın; kart 1200 baud AFSK paket sesini çözer ve duyduğu APRS paketlerini listeler. İnternet gerekmez.
 
 - Her satırda gönderen, yol (kullanılmış aktarıcı `*` ile), konum bildiriyorsa size uzaklığı, yaşı ve paketin metni. Son altı paket görünür.
 - Konum bildiren istasyonlar APRS haritasına ve istasyon listesine de eklenir.
@@ -518,16 +535,34 @@ Röle bilgisi gönüllülerin tuttuğu listelerden derlenmiştir ve sahada doğr
 
 ### PROPAGATION
 
-Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, güneş rüzgârı hızı ve manyetik alan (Bz, Bt). Veri NOAA SWPC'den gelir, sayfa açıkken 30 dakikada bir yenilenir. Kp grafiğinin hemen altında SFI, Kp ve Bz değerlerinden türetilen **80m–10m Gece/Gündüz HF Bant Koşul Matrisi** (`POOR` / `FAIR` / `GOOD` renkli etiketlerle) yer alır. Alttaki düğmeler: UPDATE, OPENINGS, AURORA, BACK. Bant matrisi ve yorumlar bu göstergelere dayanan genel kurallardır, kesin tahmin değildir.
-
-**OPENINGS** düğmesi VHF/UHF açılışlarını gösterir (sürüm 5.10). Kaynak, TA3HX'in [APRS-Agent](https://aprsagent.com) servisidir; servis, bir igate'in 144.800'de bir istasyonu kendi geçmişine göre olağandışı uzaktan doğrudan duyduğu yolları (tropo, sporadik-E) yayınlar. Her olayda ne zaman olduğu, servisin otomatik yorumu (ör. tropo/medium), olayın size uzaklığı ve yönü (ör. 637 km SSE), yakınındaki il ve Maidenhead karesi, sonra yollar yazar: gönderen istasyon > onu duyan igate, mesafe ve yanında ikisinin ülkesi (ör. Turkey > Cyprus). Aynı yol tekrar tekrar bildirildiyse bir kez gösterilir. Evinizin karesi ve kare sınırına yakınsanız komşu kare birlikte okunup birleştirilir (en yeni 12 olay tutulur). **ALERT** (OFF / 300 / 1000 / ANY): bu uzaklık içinde yeni bir açılış bildirilince sesli uyarı (sessiz saatlere uyar; aynı yol 7 gün içinde bir daha ötmez). Uyarı açıkken akış 30 dakikada bir okunur, kapalıyken yalnızca sayfa açıkken. Son üç saatte yakın bir açılış varsa HAM RADIO'daki PROPAGATION kutusunda sarı "VHF OPENING NOW" yazar. Akışın kullanımı için TA3HX'ten izin alınmıştır.
+PROPAGATION kutusu önce altı kutulu bir seçim sayfası açar: **ALL VIEW** (hepsinin özeti), **INDICES** (güneş ve jeomanyetik göstergeler, HF bant tablosu), **OPENINGS**, **VHF DX**, **AURORA** ve **MOON / EME**. Kutuların altındaki küçük yazı o anki durumu gösterir (ör. `SFI 148  Kp 5.3`, `6 m OPEN`); yakınınızda açılış varsa OPENINGS kutusu sarı olur. Boş kutular ileride eklenecek sayfalar içindir.
 
 <table><tr>
-<td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Yayılım"><br>PROPAGATION</td>
+<td align="center"><img src="img/manual/prop-menu.png" width="240" alt="Yayılım kutuları"><br>PROPAGATION</td>
+</tr></table>
+
+**ALL VIEW** (sürüm 5.25) bütün yayılım sayfalarını altı panelde özetler: güneş göstergeleri (SFI, Kp, güneş rüzgârı), o an gündüz ya da gece oluşuna göre sekiz HF bandının durumu, VHF DX (6 m / 2 m ve tropo göstergesi), açılışlar, aurora ve Ay. Bir panele dokununca o sayfa açılır. Sayfa açıkken alt sayfaların verileri kendi olağan aralıklarıyla yenilenir; istasyon ekranı olarak bırakmak için uygundur (otomatik döngünün PROP adımı da bu sayfayı gösterir).
+
+<table><tr>
+<td align="center"><img src="img/manual/prop-all.png" width="240" alt="Yayılım özeti"><br>ALL VIEW</td>
+<td align="center"><img src="img/manual/moon.png" width="240" alt="Ay ve EME"><br>MOON / EME</td>
+<td align="center"><img src="img/manual/prop-info.png" width="240" alt="Gösterge açıklaması"><br>Gösterge açıklaması</td>
+</tr></table>
+
+**MOON / EME** (sürüm 5.25): Ay evresi ve diski, aydınlanma yüzdesi, yaşı, dolunaya ve yeni aya kalan gün, uzaklığı; konumunuzdan yönü (AZ) ve yüksekliği (EL), bir sonraki doğuş ve batış saati (yerel saat); 144 ve 432 MHz için EME (aydan yansıma) yol kaybı. Hesap cihazda yapılır, internet gerekmez; yalnızca saat ve konum ister. Doğruluk yaklaşık 0,3 derecedir: "Ay yukarıda mı, ne zaman doğacak" sorusu içindir, çanak anten yönlendirmeye yetmez.
+
+**Gösterge açıklamaları** (sürüm 5.25): INDICES sayfasında SFI ya da Kp kutusuna, veya WIND / Bz / Bt yazısına dokunun. Açılan kart o göstergenin ne olduğunu ve beş aralığının ne anlama geldiğini yazar; şimdiki değerin düştüğü satır sarıdır.
+
+**INDICES:** Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, güneş rüzgârı hızı ve manyetik alan (Bz, Bt). Veri NOAA SWPC'den gelir, sayfa açıkken 30 dakikada bir yenilenir. Kp grafiğinin hemen altında SFI, Kp ve Bz değerlerinden türetilen **80m–10m Gece/Gündüz HF Bant Koşul Matrisi** (`POOR` / `FAIR` / `GOOD` renkli etiketlerle) yer alır. Alttaki düğmeler: UPDATE, OPENINGS, AURORA, BACK. Bant matrisi ve yorumlar bu göstergelere dayanan genel kurallardır, kesin tahmin değildir.
+
+**OPENINGS** kutusu VHF/UHF açılışlarını gösterir (sürüm 5.10). Kaynak, TA3HX'in [APRS-Agent](https://aprsagent.com) servisidir; servis, bir igate'in 144.800'de bir istasyonu kendi geçmişine göre olağandışı uzaktan doğrudan duyduğu yolları (tropo, sporadik-E) yayınlar. Her olayda ne zaman olduğu, servisin otomatik yorumu (ör. tropo/medium), olayın size uzaklığı ve yönü (ör. 637 km SSE), yakınındaki il ve Maidenhead karesi, sonra yollar yazar: gönderen istasyon > onu duyan igate, mesafe ve yanında ikisinin ülkesi (ör. Turkey > Cyprus). Aynı yol tekrar tekrar bildirildiyse bir kez gösterilir. Evinizin karesi ve kare sınırına yakınsanız komşu kare birlikte okunup birleştirilir (en yeni 12 olay tutulur). **ALERT** (OFF / 300 / 1000 / ANY): bu uzaklık içinde yeni bir açılış bildirilince sesli uyarı (sessiz saatlere uyar; aynı yol 7 gün içinde bir daha ötmez). Uyarı açıkken akış 30 dakikada bir okunur, kapalıyken yalnızca sayfa açıkken. Son üç saatte yakın bir açılış varsa HAM RADIO'daki PROPAGATION kutusunda sarı "VHF OPENING NOW" yazar. Akışın kullanımı için TA3HX'ten izin alınmıştır.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Yayılım göstergeleri"><br>INDICES</td>
 <td align="center"><img src="img/manual/ham-openings.png" width="240" alt="Açılışlar"><br>OPENINGS</td>
 </tr></table>
 
-**AURORA** düğmesi (sürüm 5.17) aurora durumunu gösterir. Veri NOAA SWPC'nin dakikalık Kp tahminidir; sayfa açıkken 10 dakikada bir yenilenir.
+**AURORA** kutusu (sürüm 5.17) aurora durumunu gösterir. Veri NOAA SWPC'nin dakikalık Kp tahminidir; sayfa açıkken 10 dakikada bir yenilenir.
 
 - **OVAL REACHES:** aurora ovalinin ekvatora en yakın kenarı, jeomanyetik enlem olarak. NOAA G ölçeğinden alınır: Kp 5'te yaklaşık 60°, Kp 7'de 50°, Kp 9'da 40°.
 - Şeritte yeşil oval, sarı VHF aurora bölgesidir (ovalin yaklaşık 1100 km ekvatora doğru); beyaz üçgen sizin jeomanyetik enleminiz. Türkiye yaklaşık 35–39° jeomanyetiktedir.
@@ -540,7 +575,7 @@ Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, g�
 <td align="center"><img src="img/manual/ham-aurora.png" width="240" alt="Aurora"><br>AURORA</td>
 </tr></table>
 
-**VHF DX** düğmesi (sürüm 5.21) 6 m ve 2 m'de olağan dışı yayılımı (Sporadik-E, tropo) üç ayrı işaretten izler:
+**VHF DX** kutusu (sürüm 5.21) 6 m ve 2 m'de olağan dışı yayılımı (Sporadik-E, tropo) üç ayrı işaretten izler:
 
 - **Bant kutuları (canlı sinyaller):** [PSK Reporter](https://pskreporter.info)'a bildirilen FT8/FT4 ve benzeri duyumlardan, bulunduğunuz lokatör karesi ile 8 komşusundan gönderilen ya da oralarda duyulanlar. Son 15 dakikada uzak duyum (6 m'de 500 km, 2 m'de 300 km üstü) yoksa **QUIET**, varsa **ACTIVE**, en az dört duyum ve üç ayrı uzak istasyon varsa **OPEN**. Altında en uzun yol ve olası türü yazar (`tropo?`, `Es?`); bu yalnızca uzaklığa göre bir tahmindir. Meteor saçılması (MSK144) ve 2 m'de 3000 km'den uzun yollar (aydan yansıma) sayılmaz.
 - **TROPO INDEX:** Open-Meteo hava tahmininden, konumunuzun üstündeki havanın radyo dalgalarını ne kadar büktüğü (kırılma indisinin yükseklikle değişimi). 0–2 **NORMAL**, 2–4 **SLIGHT LIFT**, 4–7 **ENHANCED**, 7 ve üstü **DUCTING** (kanal). Çubuklar önümüzdeki 72 saati 3 saatlik adımlarla gösterir; beyaz çerçeve şimdiki dilimdir. Bu bir tahmin haritası değildir: yalnızca sizin noktanızı hesaplar ve hava modelinin dikey çözünürlüğü kaba olduğu için ince, keskin terselmeleri zayıf gösterir. Bölgesel harita için [Hepburn'ün tropo tahminine](https://dxinfocentre.com/tropo.html) bakın (haritaları başka yerde yayımlamaya izin vermediği için cihazda yoktur).

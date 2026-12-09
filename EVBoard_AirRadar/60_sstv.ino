@@ -398,7 +398,7 @@ static void drawSstvStatus() {
   lcd.fillRect(15, 346, 450, 50, TFT_BLACK);
   lcd.setTextDatum(top_center);
   lcd.setTextSize(2);
-  if (!micReady)                    { lcd.setTextColor(lcd.color565(255, 90, 90), TFT_BLACK); snprintf(buf, sizeof(buf), "%s", micStatus); }
+  if (!micReady)                    { lcd.setTextColor(uiRgb(255, 90, 90), TFT_BLACK); snprintf(buf, sizeof(buf), "%s", micStatus); }
   else if (sstvState == SST_IMAGE)  { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); snprintf(buf, sizeof(buf), "%s  line %d / %d", SSTV_MODE[sstvMode].name, sstvLine, SSTV_MODE[sstvMode].lines); }
   else if (sstvState == SST_VIS)    { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); snprintf(buf, sizeof(buf), "VIS CODE..."); }
   else if (sstvNote[0])             { lcd.setTextColor(greenBright, TFT_BLACK); snprintf(buf, sizeof(buf), "%s - listening", sstvNote); }
@@ -1092,7 +1092,7 @@ static void drawSstvTabs(int active) {
     }
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
-    lcd.setTextColor(lcd.color565(255, 90, 90), TFT_BLACK);
+    lcd.setTextColor(uiRgb(255, 90, 90), TFT_BLACK);
     lcd.drawString(buf, 240, SSTV_TAB_Y + SSTV_TAB_H / 2);
     return;
   }
@@ -1308,8 +1308,8 @@ static void sstvSendTap(int x, int y) {
   const bool busy = sstvTxOn || sstvTxCountMs;
   if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) {
     if (busy) { sstvTxStop(false); showScreen(SCR_SSTV_SEND); return; }
-    if (!cfgCall[0]) { uiCenterText("set your CALLSIGN in SETTINGS first", SSTV_Y + 120, lcd.color565(255, 90, 90)); return; }
-    if (!sstvTxPrepare(true) || !sstvTxAudioStart()) { uiCenterText(audioStatus[0] ? audioStatus : "NO SOUND OUTPUT", SSTV_Y + 120, lcd.color565(255, 90, 90)); return; }
+    if (!cfgCall[0]) { uiCenterText("set your CALLSIGN in SETTINGS first", SSTV_Y + 120, uiRgb(255, 90, 90)); return; }
+    if (!sstvTxPrepare(true) || !sstvTxAudioStart()) { uiCenterText(audioStatus[0] ? audioStatus : "NO SOUND OUTPUT", SSTV_Y + 120, uiRgb(255, 90, 90)); return; }
     const uint32_t cnt = millis() + 3000;
     sstvTxCountMs = cnt ? cnt : 1;                       // 3 saniye: telsize ve VOX'a hazırlık
     sstvOn = false;                                      // (kendi sesimizi çözmeyelim)

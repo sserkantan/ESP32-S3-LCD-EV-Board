@@ -2,12 +2,36 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.25.0
+- **ALL VIEW** (PROPAGATION'ın ilk kutusu): bütün yayılım sayfalarının özeti tek ekranda, altı panel: güneş göstergeleri, HF bantlarının şimdiki (gündüz / gece) durumu, VHF DX ve tropo göstergesi, açılışlar, aurora, Ay. Panele dokununca o sayfa açılır. Otomatik döngünün PROP adımı artık bu sayfayı gösterir.
+- **MOON / EME:** Ay evresi ve diski, aydınlanma, yaş, dolunaya / yeni aya kalan gün, uzaklık; konumdan yön ve yükseklik, sonraki doğuş ve batış; 144 ve 432 MHz EME yol kaybı. Çevrimdışı hesap, internet gerekmez.
+  - Doğrulama: 8 Nisan 2024 tam güneş tutulmasının en büyük anında Ay, tutulma noktasında Güneş'in olduğu yerde (69,8°) ve yeni ay; 14 Mart ve 7 Eylül 2025 ay tutulmalarında dolunay (1° içinde); 5 Kasım 2025 yerberisi 356 902 km (gerçek 356 833); dolunay günü ay doğuşu gün batımından 19 dakika sonra. EME yol kaybı radar denklemiyle karşılaştırıldı (144 MHz'te 252,1 dB).
+- **Gösterge açıklamaları:** INDICES sayfasında SFI, Kp, WIND, Bz ya da Bt'ye dokununca o göstergenin ne olduğu ve aralıkları; şimdiki değerin satırı sarı.
+- PROPAGATION seçim sayfası altı kutu oldu: ALL VIEW, INDICES, OPENINGS, VHF DX, AURORA, MOON / EME.
+- Kod `79_yayilim_ozet.ino` dosyasında. Simülasyon: 1090 denetim geçti. Kartta henüz denenmedi.
+
+## 5.24.0
+- **Kutulu menüler:** HOME, HAM RADIO ve HAM TOOLS'taki simgeli kutu düzeni üç menüye daha geldi.
+  - **PROPAGATION** artık bir seçim sayfası: INDICES (eski gösterge sayfası), OPENINGS, VHF DX, AURORA. Kutuların altında o anki durum yazar; yakında açılış varsa OPENINGS sarı olur. Alt sayfaların BACK'i buraya döner. Gösterge sayfasında yalnızca UPDATE ve BACK kaldı.
+  - **SETTINGS** dokuz kutu: WIFI, LOCATION, CALLSIGN, UNITS, TIME ZONE, SCREEN/LED, THEME/CYCLE, SOUND, SYS INFO; her kutunun altında şimdiki değer. Altta BACK ve RESET.
+  - **Mod menüleri** (radar, APRS, DMR, uydu, MESH): HOME, SETTINGS ve moda özgü sayfalar kutu; BACK altta düğme.
+- Değer gösteren ayar listeleri (APRS SETTINGS, SOUND vb.) satır düzeninde kaldı.
+- Kod `78_kutu_menuler.ino` dosyasında. Simülasyon: 1062 denetim geçti. Kartta henüz denenmedi.
+
+## 5.23.0
+- **Renk temaları** (HOME > SETTINGS > SCREEN & LED > THEME & CYCLE): GREEN, AMBER, RED (NIGHT) ve AUTO NIGHT. RED'de yazılar, radar ve APRS haritası dahil bütün arayüz karanlıkta göz kamaştırmayan kırmızı tonlara döner; uyarı ve alarm renkleri ayırt edilir. AUTO NIGHT konumunuzda gün batımında RED'e, gün doğumunda GREEN'e geçer. SSTV resimleri kendi renginde kalır.
+- **Otomatik sayfa döngüsü:** seçilen sayfalar (CLOCK, PROP, VHF DX, DXC, RADAR, APRS, SAT, MESH) arasında 15 / 30 / 60 saniyede bir geçiş. Dokunuş 2 dakika duraklatır; ayar, klavye gibi sayfalardan çekip almaz; DMR'da, uykuda ve SSTV gönderirken çalışmaz.
+- SCREEN & LED sayfasında BACK sola alındı, yanına THEME & CYCLE düğmesi geldi.
+- Teknik: arayüzdeki bütün renkler tek süzgeçten geçiyor (`uiRgb`, `TFT_WHITE` / `TFT_YELLOW` / `TFT_CYAN` tanımları); yeni kodda `lcd.color565` yerine `uiRgb` kullanılmalı. Kod `75_tema_dongu.ino` dosyasında.
+- Simülasyon: 1049 denetim geçti (RED temada ayar sayfasında ve radarda yeşil, mavi ya da beyaz piksel kalmadığı piksel piksel denetlendi). Kartta henüz denenmedi.
+
 ## 5.22.0
 - **APRS RF çözücü** (APRS haritası > MENU > RF DECODER): telsizin hoparlöründen gelen 1200 baud AFSK paket sesini mikrofondan dinleyip AX.25 çerçevelerini çözer; internet olmadan APRS paketlerini listeler, konum bildirenleri haritaya ve istasyon listesine ekler. Yalnızca dinler: bir şey göndermez, APRS-IS'e aktarmaz, mesajlara onay yollamaz.
   - Dört ayrı karşılaştırıcı aynı sesi farklı ton dengeleriyle çözer; hoparlör ve mikrofon yolunda zayıflayan tonla gelen paketler de okunur. Sağlama toplamı tutmayan paket gösterilmez.
   - Simülasyonda üretilen sesle sınandı: temiz, gürültülü, tonlardan biri 7-10 dB zayıf, gönderen saati %1,5 hızlı ya da yavaş, tek biti bozuk. Gerçek telsiz sesiyle kartta henüz denenmedi.
 - Kod ayrı dosyada: `57_aprs_rf.ino`. APRS menüsü beş satır oldu.
 - Simülasyon: 1018 denetim geçti.
+- 2026-12-09: 5.22.0 SUB2 kartta denendi (eski kayıtlar, bölünen modüller, VHF DX, APRS RF çözücü, 5.20.1 düzeltmeleri); sorun görülmedi.
 
 ## 5.21.0
 - **VHF DX** (HAM RADIO > PROPAGATION > VHF DX): 6 m ve 2 m'de Sporadik-E ve tropo takibi, üç ayrı işaretten.

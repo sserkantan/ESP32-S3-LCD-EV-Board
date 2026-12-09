@@ -797,7 +797,7 @@ static void drawWebStatus() {
   lcd.setTextDatum(top_center);
   lcd.setTextSize(2);
   lcd.setTextPadding(450);
-  lcd.setTextColor(webLocked ? lcd.color565(255, 80, 80) : (uint16_t)TFT_WHITE, TFT_BLACK);
+  lcd.setTextColor(webLocked ? uiRgb(255, 80, 80) : (uint16_t)TFT_WHITE, TFT_BLACK);
   lcd.drawString(webNote, 240, 232);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);

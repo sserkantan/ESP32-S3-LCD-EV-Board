@@ -100,7 +100,7 @@ static const char* vhfTropoWord(float idx) {
 }
 
 static uint16_t vhfTropoColor(float idx) {
-  return idx < 2.0f ? greenDim : idx < 4.0f ? green : idx < 7.0f ? (uint16_t)TFT_YELLOW : lcd.color565(255, 90, 90);
+  return idx < 2.0f ? greenDim : idx < 4.0f ? green : idx < 7.0f ? (uint16_t)TFT_YELLOW : uiRgb(255, 90, 90);
 }
 
 // Uzaklığa göre olası yayılım türü (kesin değildir: soru işaretiyle gösterilir)
@@ -300,7 +300,7 @@ static void vhfSave() {
 }
 
 static bool vhfWanted() {                               // bağlantı gerekli mi: sayfa açık ya da uyarı açık (tasarruflu ağda yalnızca sayfada)
-  return screen == SCR_HAM_VHFDX || (vhfAlert && !wifiMetered);
+  return screen == SCR_HAM_VHFDX || screen == SCR_PROP_ALL || (vhfAlert && !wifiMetered);
 }
 
 // ---------- Tropo göstergesi ----------
@@ -458,13 +458,13 @@ static void vhfService(uint32_t now) {
     }
     vhfDirty = true;
   }
-  if (screen == SCR_HAM_VHFDX && !vhfWxBusy) {
+  if ((screen == SCR_HAM_VHFDX || screen == SCR_PROP_ALL) && !vhfWxBusy) {
     const uint32_t unix = (uint32_t)time(nullptr);
     const uint32_t gap = vhfWxHttp != 0 ? VHF_WX_RETRY_S : VHF_WX_PAGE_S;
     const bool moved = vhfWxFetchedUnix != 0 && (fabs(vhfWxLat - homeLat) > 0.2 || fabs(vhfWxLon - homeLon) > 0.2);
     if (unix > 1700000000UL && (vhfWxTriedUnix == 0 || unix - vhfWxTriedUnix >= gap || (moved && unix - vhfWxTriedUnix >= 60))) vhfWxRequest();
   }
-  if (screen == SCR_HAM_VHFDX && vhfWxJob && !rptReady && fetchTaskHandle != nullptr) xTaskNotifyGive(fetchTaskHandle);
+  if ((screen == SCR_HAM_VHFDX || screen == SCR_PROP_ALL) && vhfWxJob && !rptReady && fetchTaskHandle != nullptr) xTaskNotifyGive(fetchTaskHandle);
 
   // PSK Reporter bağlantısı
   if (!vhfWanted()) {
@@ -537,7 +537,7 @@ static void drawVhfBody() {
   for (int b = 0; b < VHF_BANDS; b++) {
     const int x = b == 0 ? 20 : 245;
     const int lvl = vhfLevel[b];
-    const uint16_t col = lvl == 2 ? lcd.color565(255, 90, 90) : lvl == 1 ? (uint16_t)TFT_YELLOW : greenDim;
+    const uint16_t col = lvl == 2 ? uiRgb(255, 90, 90) : lvl == 1 ? (uint16_t)TFT_YELLOW : greenDim;
     lcd.drawRect(x, 48, 215, 84, lvl ? col : greenDim);
     lcd.setTextDatum(top_left);
     lcd.setTextSize(2);
@@ -652,7 +652,7 @@ static void drawVhfDx() {
 }
 
 static void vhfTap(int x, int y) {
-  if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) { showScreen(SCR_HAM_PROP); return; }
+  if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) { showScreen(SCR_PROP_MENU); return; }
   if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) {
     const uint32_t unix = (uint32_t)time(nullptr);
     if (vhfWxTriedUnix == 0 || unix - vhfWxTriedUnix >= 60) { vhfWxRequest(); drawVhfDx(); }      // elle: dakikada en çok bir

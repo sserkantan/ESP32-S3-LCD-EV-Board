@@ -2,13 +2,67 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.29.1
+- **BULLETINS artık bütün ülkenin bültenlerini gösterir.** 5.29.0'da yalnızca göndericisi harita alanınızda olan bültenler geliyordu (APRS-IS alan süzgeci `r/` konumsuz paketi ancak göndericinin bilinen konumu alandaysa geçiriyor; kartta Kırıkkale bülteni düştü, Düzce / Adana / Sakarya düşmedi). Artık sunucudan bültenler ayrıca istenir (`g/BLN*`). Bunlar dünyanın her yerinden gelir; cihaz yalnızca göndericisi haritanızdaki alanda olanları ya da çağrı işareti sizinkiyle aynı ülkeden olanları tutar.
+- Uzaktan gelen bültenlerin yolundaki aktarıcılar DIGIPEATERS istatistiğine ve atlama dağılımına katılmaz.
+- Simülasyon: 1207 denetim geçti. SUB2 kartta denendi (2026-12-11): liste doluyor.
+
+## 5.29.0
+APRS paketlerinden çıkarılan yeni bilgiler. Hepsi zaten bağlı olduğumuz APRS-IS akışından gelir; ek servis yok.
+- **APRS MENU > NETWORK** (önceki RF LINKS kutusunun yerinde): altı kutulu sayfa. RF LINKS artık bunun ilk kutusu; PROPAGATION altındaki RF LINKS kutusu yerinde.
+- **DIGIPEATERS:** aktarıcı ve geçitler; son saatte taşıdıkları paket, doğrudan duydukları istasyon sayısı, en uzun bağlantı, son duyulma. Bir saatten uzun susan `SILENT` olarak sarı görünür. Üstte paketlerin kaç aktarıcıdan geçtiğinin dağılımı. Satıra dokununca o istasyonun RF bağlantıları açılır.
+- **MY PACKETS:** kendi çağrı işaretinizden (her SSID) **radyoyla** çıkan paketlerin izlediği yol (gönderen > aktarıcılar > geçit). Bu cihazın internetten gönderdikleri burada görünmez.
+- **FREQUENCIES:** paketinde frekans bildiren röle ve istasyonlar (`145.675MHz T088 -060`, adı frekans olan nesneler, `QRV 433.500`), yakından uzağa: frekans, kayma, ton, uzaklık, yön. Satıra dokununca istasyon sayfası.
+- **BULLETINS:** herkese gönderilen duyurular (BLN0-9, BLNA-Z), en yenisi üstte, son 16.
+- **TELEMETRY:** telemetri gönderen istasyonlar; beş kanalın adı, değeri, birimi ve son 24 ölçümün çizgi grafiği. İstasyon kendi ad / birim / formül tanımını gönderdiyse değerler ölçeklenir (137 → 13.7 V).
+- **İstasyon sayfasında yeni satırlar:** `PHG` (güç, anten yüksekliği, kazanç, yön ve beklenen menzil), `FREQUENCY`, `TELEMETRY` (dokununca telemetri sayfası).
+- **RF LINKS listesinde `xPHG` sütunu:** iki ucun PHG menzili biliniyorsa bağlantının bu menzilin kaç katı olduğu (1.5 ve üstü sarı).
+- **Haritada:** RF LINKS katmanı açıkken PHG kapsama dairesi; hareketli istasyonun hız ve yönünden şu anki tahmini yeri (beyaz çizgi ve halka; 30 saniye - 10 dakika arası eski konumlar için); çağrı işareti yazıları açıkken hava istasyonlarının sıcaklığı.
+- Sınırlar: yol bilgisi yalnızca radyodan girip bir geçidin aktardığı paketlerde vardır. APRS-IS kopyaları kendisi ayıkladığı için "aynı paket kaç kez geldi" sayılamadı (bu madde yapılmadı). Konumsuz paketlerin (telemetri, bülten) gelmesi sunucunun süzgecine bağlıdır; gerçek akışta ne kadar geldiği kartta görülecek. PHG menzili düz arazi için kaba tahmindir. Basınç / sıcaklık verisinin tropo göstergesine katılması yapılmadı.
+- Kod `73_aprs_ag.ino` dosyasında. Simülasyon: 1204 denetim geçti. SUB2 kartta denendi (2026-12-11).
+
+## 5.28.1
+- **APRS menüsünde RF LINKS kutusu:** APRS modundan da açılır; buradan açıldığında BACK haritaya döner.
+- **APRS istasyon sayfasında röle bilgisi:** dokunulan istasyonun çağrı işareti (SSID'siz; `YM6KTK-3` → `YM6KTK`) röle listesinde kayıtlıysa, başlığın altında rölenin dinleme frekansı, kayması, CTCSS tonu ve (FM değilse) modu yazar. Aynı çağrı işaretiyle VHF ve UHF iki kayıt varsa ikisi de gösterilir; etkin olmayan kayıt soluk ve `?` ile.
+- Simülasyon: 1171 denetim geçti. SUB2 kartta denendi (2026-12-11).
+
+## 5.28.0
+- **APRS RF bağlantıları** (HAM RADIO > PROPAGATION > RF LINKS): APRS-IS akışındaki paketlerin yolundan kimin kimi **doğrudan radyoyla** duyduğu çıkarılır. Son 60 dakikanın bağlantıları uzaktan yakına listelenir: gönderen, duyan, lokatör, yön, uzaklık (renkli), kaç dakika önce, paket sayısı. Renk uzaklıkla yeşilden sarıya, turuncuya ve kırmızıya gider; bölgenizdeki olağan ağ yeşil-sarı görünür, açılımda (tropo) çizgiler uzar.
+  - Bir çağrı işaretine dokununca yalnızca o istasyonun duydukları ve onu duyanlar gösterilir (yön o istasyondan).
+  - **ON MAP:** bağlantılar APRS haritasına renkli çizgi olarak çizilir. Katman `APRS SETTINGS > RF LINKS ON MAP` ile kapatılır.
+  - Sayfa açıkken APRS-IS bağlantısı kurulur; görülen alan APRS haritasının çevresidir (haritayı uzaklaştırınca büyür). Ek bir servis kullanılmaz.
+  - Yol okuma kuralı: `KAYNAK>HEDEF,AKT1*,qAR,GEÇİT` satırından KAYNAK→AKT1 ve AKT1→GEÇİT atlamaları alınır. Yeri bilinmeyen ya da adı yazmayan (WIDE1* gibi) aktarıcının atlaması atlanır, tahmin yapılmaz. İnternetten giren (TCPIP), üçüncü taraf paketleri, balon / uçak ve 1500 km'den uzun bağlantılar sayılmaz.
+  - Sınır: HF geçitleri uzun bağlantı gibi görünebilir; adını yola yazmayan aktarıcılar yanıltabilir.
+- PROPAGATION sayfasında yedinci kutu: RF LINKS (uzun bağlantı varsa sarı).
+- Fikir vhf.dxview.org (NG0E) haritasından; oradan veri ya da kod alınmadı. Kod `72_rf_baglanti.ino` dosyasında.
+- Simülasyon: 1163 denetim geçti. SUB2 kartta denendi (2026-12-10): liste doluyor, çizgiler haritaya geliyor.
+
+## 5.27.0
+- **Uydu haritası** (uydu sayfasında şu anki yer kutusuna ya da geçiş sayfasında gökyüzü çizimine dokunun): dünya haritasında uydunun yeri, **kapsama alanı** (sarı çizgi: uydunun o an ufkun üstünde göründüğü bölge), yaklaşık bir turluk yer izi ve seçili geçişin parçası. Geçiş sayfasından açılınca geçişin en yüksek anını gösterir; SHOW NOW / SHOW PEAK ile değişir. Şu anı gösterirken 15 saniyede bir yenilenir.
+- **Karşı istasyon (DX LOC):** haritada bir lokatör girin; o geçişte iki istasyonun da uyduyu gördüğü **ortak süre** (BOTH ...), karşı istasyonun göreceği en büyük yükseklik ve listedeki **ilk ortak geçiş** (NEXT ...; dokununca o geçiş açılır) yazılır. İki yer bu uydu için fazla uzaksa TOO FAR. Hesap geometriktir: düz ufuk (0°), dağlar ve binalar sayılmaz. Lokatör saklanır; boş bırakıp OK derseniz silinir.
+- **CTCSS:** geçiş sayfasında gönderme frekansının yanında ayrıca yazıyor (uydu sayfasında ve alt satırda zaten vardı). Özel (CUSTOM) uydulara web panelinden CTCSS tonu girilebilir.
+- Geçiş sayfasındaki gökyüzü çiziminde, ufkun üstündeyse **Güneş'in yeri** (turuncu simge).
+- Gökyüzü çizimine dokunmak artık haritayı açıyor (önceden uydu sayfasına dönüyordu; BACK aynı işi görür).
+- Fikir Look4Sat ve Gpredict'in harita görünümünden; kod alınmadı. Kod `42_uydu_harita.ino` dosyasında; STATION CLOCK haritasının çizimi ortak işleve (`worldMapBase`) alındı.
+- Doğrulama: kapsama çizgisi üzerindeki sekiz noktada uydu ufka 0,03° içinde; ortak sürenin iki ucu ve karşı istasyonun en yüksek anı doğrudan hesapla aynı; Güneş gün doğumunda doğuda, gün batımında batıda ufukta. Simülasyon: 1141 denetim geçti. SUB2 kartta denendi (2026-12-10).
+
+## 5.26.0
+- **İstasyon yüksekliği** (HOME > SETTINGS > LOCATION > ALTITUDE): konumun deniz seviyesinden yüksekliği artık bilinir ve uydu hesaplarında (geçiş listesi, bakış yönü ve yüksekliği, canlı izleme) kullanılır. Üç kaynak, kendiliğinden seçilir:
+  - **GPS:** alıcı ayarlı konumun 300 m yakınındayken ölçtüğü yüksekliğin ortalaması (en az 30 saniye; tek ölçüm 10-20 m oynadığı için). Konum alınamaz olunca da son değer kalır.
+  - **Arazi modeli (terrain):** konum elle girildiyse ya da GPS yoksa, Open-Meteo yükseklik servisinden (Copernicus DEM GLO-90) konum başına tek istekle. Zemin yüksekliğidir; bina ve direk içinde değildir.
+  - **MANUAL:** ALTITUDE satırına dokunup kendi değerinizi yazabilirsiniz (ör. anten çatıdaysa). Elle girilen değere tekrar dokununca otomatiğe döner.
+  - Konum 200 m'den fazla değişince yükseklik yeniden bulunur. Önceki sürümlerde yalnızca o an GPS konumu varsa GPS yüksekliği, yoksa 0 m kullanılıyordu.
+  - Etkisi: uydu doğuş / batış saatlerinde birkaç saniye, alçak geçişlerde bakış açısında derecenin kesri. Röle görüş hattı (PATH) zaten iki ucun arazi yüksekliğini kendi profilinden alıyordu; o değişmedi.
+- **Kod düzeni:** üç yeni modül. `40_uydu_ekran.ino` (uydu ekranları) ve `50_gps.ino` (GPS sayfası, gökyüzü haritası, NMEA) ana dosyadan değiştirilmeden taşındı; `48_konum.ino` LOCATION sayfası ve yükseklik. Ana dosya 21.400 satırdan 19.900 satıra indi.
+- Simülasyon: 1112 denetim geçti. SUB2 kartta denendi (2026-12-10).
+
 ## 5.25.0
 - **ALL VIEW** (PROPAGATION'ın ilk kutusu): bütün yayılım sayfalarının özeti tek ekranda, altı panel: güneş göstergeleri, HF bantlarının şimdiki (gündüz / gece) durumu, VHF DX ve tropo göstergesi, açılışlar, aurora, Ay. Panele dokununca o sayfa açılır. Otomatik döngünün PROP adımı artık bu sayfayı gösterir.
 - **MOON / EME:** Ay evresi ve diski, aydınlanma, yaş, dolunaya / yeni aya kalan gün, uzaklık; konumdan yön ve yükseklik, sonraki doğuş ve batış; 144 ve 432 MHz EME yol kaybı. Çevrimdışı hesap, internet gerekmez.
   - Doğrulama: 8 Nisan 2024 tam güneş tutulmasının en büyük anında Ay, tutulma noktasında Güneş'in olduğu yerde (69,8°) ve yeni ay; 14 Mart ve 7 Eylül 2025 ay tutulmalarında dolunay (1° içinde); 5 Kasım 2025 yerberisi 356 902 km (gerçek 356 833); dolunay günü ay doğuşu gün batımından 19 dakika sonra. EME yol kaybı radar denklemiyle karşılaştırıldı (144 MHz'te 252,1 dB).
 - **Gösterge açıklamaları:** INDICES sayfasında SFI, Kp, WIND, Bz ya da Bt'ye dokununca o göstergenin ne olduğu ve aralıkları; şimdiki değerin satırı sarı.
 - PROPAGATION seçim sayfası altı kutu oldu: ALL VIEW, INDICES, OPENINGS, VHF DX, AURORA, MOON / EME.
-- Kod `79_yayilim_ozet.ino` dosyasında. Simülasyon: 1090 denetim geçti. Kartta henüz denenmedi.
+- Kod `79_yayilim_ozet.ino` dosyasında. Simülasyon: 1090 denetim geçti. SUB2 kartta denendi (2026-12-10).
 
 ## 5.24.0
 - **Kutulu menüler:** HOME, HAM RADIO ve HAM TOOLS'taki simgeli kutu düzeni üç menüye daha geldi.
@@ -16,14 +70,14 @@ Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve 
   - **SETTINGS** dokuz kutu: WIFI, LOCATION, CALLSIGN, UNITS, TIME ZONE, SCREEN/LED, THEME/CYCLE, SOUND, SYS INFO; her kutunun altında şimdiki değer. Altta BACK ve RESET.
   - **Mod menüleri** (radar, APRS, DMR, uydu, MESH): HOME, SETTINGS ve moda özgü sayfalar kutu; BACK altta düğme.
 - Değer gösteren ayar listeleri (APRS SETTINGS, SOUND vb.) satır düzeninde kaldı.
-- Kod `78_kutu_menuler.ino` dosyasında. Simülasyon: 1062 denetim geçti. Kartta henüz denenmedi.
+- Kod `78_kutu_menuler.ino` dosyasında. Simülasyon: 1062 denetim geçti. SUB2 kartta denendi (2026-12-10).
 
 ## 5.23.0
 - **Renk temaları** (HOME > SETTINGS > SCREEN & LED > THEME & CYCLE): GREEN, AMBER, RED (NIGHT) ve AUTO NIGHT. RED'de yazılar, radar ve APRS haritası dahil bütün arayüz karanlıkta göz kamaştırmayan kırmızı tonlara döner; uyarı ve alarm renkleri ayırt edilir. AUTO NIGHT konumunuzda gün batımında RED'e, gün doğumunda GREEN'e geçer. SSTV resimleri kendi renginde kalır.
 - **Otomatik sayfa döngüsü:** seçilen sayfalar (CLOCK, PROP, VHF DX, DXC, RADAR, APRS, SAT, MESH) arasında 15 / 30 / 60 saniyede bir geçiş. Dokunuş 2 dakika duraklatır; ayar, klavye gibi sayfalardan çekip almaz; DMR'da, uykuda ve SSTV gönderirken çalışmaz.
 - SCREEN & LED sayfasında BACK sola alındı, yanına THEME & CYCLE düğmesi geldi.
 - Teknik: arayüzdeki bütün renkler tek süzgeçten geçiyor (`uiRgb`, `TFT_WHITE` / `TFT_YELLOW` / `TFT_CYAN` tanımları); yeni kodda `lcd.color565` yerine `uiRgb` kullanılmalı. Kod `75_tema_dongu.ino` dosyasında.
-- Simülasyon: 1049 denetim geçti (RED temada ayar sayfasında ve radarda yeşil, mavi ya da beyaz piksel kalmadığı piksel piksel denetlendi). Kartta henüz denenmedi.
+- Simülasyon: 1049 denetim geçti (RED temada ayar sayfasında ve radarda yeşil, mavi ya da beyaz piksel kalmadığı piksel piksel denetlendi). SUB2 kartta denendi (2026-12-10).
 
 ## 5.22.0
 - **APRS RF çözücü** (APRS haritası > MENU > RF DECODER): telsizin hoparlöründen gelen 1200 baud AFSK paket sesini mikrofondan dinleyip AX.25 çerçevelerini çözer; internet olmadan APRS paketlerini listeler, konum bildirenleri haritaya ve istasyon listesine ekler. Yalnızca dinler: bir şey göndermez, APRS-IS'e aktarmaz, mesajlara onay yollamaz.
@@ -53,7 +107,7 @@ Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve 
 - **Zaman dilimi:** `applyTimezone` dizgiyi kendi üstüne kopyalıyordu (tanımsız davranış); bilgisayarda saat dilimi boşalıyor, ayar yedeği geri yüklenemiyordu. Düzeltildi.
 - **POTA:** "qrt 2-fer" gibi gerçekten bırakmış spotlar görünüyordu; QRT'den sonra saat ya da dakika gelmiyorsa spot gizlenir.
 - **Kurallar gereği:** SOTA verisi SOTA izni gelene kadar kapalı (`SOTA (OFF)`, hiç bağlanılmaz). MESH kanal anahtarı (PSK) web panelinden ve yedekten çıkarıldı, yalnızca cihazda girilir; ekranda da anahtarın parçası gösterilmez. Hesap girilmemişse TA Mesh sunucusuna anonim bağlanılmaz (anonim bağlantı yalnızca kullanıcının seçtiği başka sunucuda).
-- Simülasyon: 976 denetim geçti (5.20 yeniliklerine göre güncellendi, kayıt kurtarma, Farnsworth ve QRT denetimleri eklendi). 5.20.0 SUB2 kartta denendi; 5.20.1 düzeltmeleri henüz kartta denenmedi.
+- Simülasyon: 976 denetim geçti (5.20 yeniliklerine göre güncellendi, kayıt kurtarma, Farnsworth ve QRT denetimleri eklendi). 5.20.0 SUB2 kartta denendi; 5.20.1 düzeltmeleri de sonradan kartta denendi.
 
 ## 5.20.0
 - **Kritik ve yüksek öncelikli düzeltmeler:**

@@ -124,7 +124,7 @@
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
 
 
-#define FW_VERSION "5.25.0"
+#define FW_VERSION "5.29.1"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -359,8 +359,9 @@ struct SatCustomCfg {
   char     name[8];
   uint32_t downKHz;
   uint32_t upKHz;
+  uint16_t toneDHz;         // CTCSS tonu x10 (0: yok); web panelinden (5.27)
 };
-static SatCustomCfg satCustom[SAT_CUSTOM_MAX] = {{0, "", 0, 0}, {0, "", 0, 0}};
+static SatCustomCfg satCustom[SAT_CUSTOM_MAX] = {{0, "", 0, 0, 0}, {0, "", 0, 0, 0}};
 static char satCustomLabel[SAT_CUSTOM_MAX][8] = {"CUST 1", "CUST 2"};
 static SatInfo SAT_LIST[SAT_COUNT] = {
   {25544, "ISS",    437800, 145990, 670,  "FM repeater",        "voice repeater; not switched on at all times"},
@@ -393,6 +394,10 @@ struct SstvMode { const char* name; uint8_t vis, fam; uint16_t lines, outH; floa
 struct GpsSat   { uint16_t az; uint8_t prn, el, snr, sys; };   // GSV'den bir uydu (sys: 0 GP, 1 GL, 2 GA, 3 GB/BD, 4 öteki)
 struct DxSpot   { uint64_t hz; char call[13]; char spotter[13]; char comment[34]; char hhmm[5]; uint8_t rbn, seen; };   // DX CLUSTER
 static volatile bool dxcJob = false, losJob = false;
+// Kutu menülerin simgeleri (78_kutu_menuler.ino çizer; 73_aprs_ag.ino da kullanır)
+enum { TI_WIFI = 0, TI_PIN, TI_CALL, TI_UNITS, TI_TZ, TI_SCREEN, TI_THEME, TI_SOUND, TI_INFO,
+       TI_HOME, TI_GEAR, TI_MAIL, TI_WAVE, TI_LIST, TI_CLOUD, TI_SUN, TI_OPEN, TI_VHF, TI_AURORA, TI_ALL, TI_MOON, TI_LINK };
+static volatile bool altJob = false;                    // konum yüksekliği (48_konum.ino)
 static volatile bool vhfJob = false, vhfWxJob = false;   // VHF DX modülü (70_vhfdx.ino)
 static volatile bool sstvTxOn = false, sstvTxEnded = false, sstvTxBusy = false;   // SSTV gönderme (ses görevi örnekleri üretir)
 static volatile uint32_t sstvTxCountMs = 0;              // SSTV gönderme geri sayımının bitişi (0: yok)
@@ -425,6 +430,32 @@ static uint32_t sstvGalAdd(uint8_t kind, int8_t mode, int rows, const char* note
 // Yayılım göstergeleri (INDICES) sayfasının iki düğmesi: UPDATE, BACK
 const int PRB_UPD_X = 20, PRB_UPD_W = 210, PRB_BACK_X = 250, PRB_BACK_W = 210;      // (alt sayfalar PROPAGATION kutularından açılır: 78_kutu_menuler.ino)
 const int MB_Y = 404, MB_H = 60, MB_NEW_X = 12, MB_NEW_W = 100, MB_REP_X = 120, MB_REP_W = 124, MB_SHOW_X = 252, MB_SHOW_W = 108, MB_BACK_X = 368, MB_BACK_W = 100;
+// Uydu ekranlarının (40_uydu_ekran.ino) başka sayfalarca da kullanılan düğme konumları ve sayfa değişkenleri
+const int SATB_Y = 404, SATB_H = 60;                            // alt düğmeler
+const int SATB_PREV_X = 20, SATB_NEXT_X = 370, SATB_PN_W = 90;  // uydu sayfası / seçim sayfası: < BACK >
+const int SATP_BACK_X = 20, SATP_ALARM_X = 250, SATP_BTN_W = 210;       // iki düğmeli alt satır (röle haritası)
+const int SP3_BACK_X = 20, SP3_DOP_X = 170, SP3_ALARM_X = 320, SP3_W = 140;      // geçiş sayfası: BACK, DOPPLER, ALARM
+static int      satListPage = 0, satInfoPage = 0, satPickPage = 0;
+// GPS modülünün (50_gps.ino) durumu: SYS INFO, web paneli ve konum kodu da okur
+const int PIN_GPS_RX = 19;
+enum { GSET_RX = 0, GSET_STATUS, GSET_POS, GSET_GRID, GSET_MOVE, GSET_TIME, GSET_USE, GSET_ROWS };
+const int GSKY_BTN_X = 20, GSKY_BTN_W = 120;            // GPS sayfasında SKY düğmesi (BACK'in solu)
+static bool     gpsOn = false, gpsStarted = false;       // NVS: gps
+static char     gpsLine[100];
+static int      gpsLen = 0;
+static uint32_t gpsBytes = 0, gpsSentences = 0, gpsBad = 0, gpsLastByteMs = 0, gpsFixMs = 0, gpsDrawMs = 0;
+static bool     gpsValid = false;                        // son RMC "A" (geçerli) idi
+static double   gpsLat = 0, gpsLon = 0;
+static float    gpsAltM = NAN, gpsKmh = NAN, gpsCourse = NAN, gpsHdop = NAN;
+static int      gpsSats = -1;
+static char     gpsUtc[24] = "", gpsNote[28] = "";
+const int GPS_BAUDS = 6;
+static const uint32_t GPS_BAUD[GPS_BAUDS] = {9600, 38400, 115200, 4800, 19200, 57600};
+static uint8_t  gpsBaudIdx = 0;                          // NVS: gpsbd (son çalışan hız)
+static bool     gpsLocked = false;                       // bu hızda geçerli cümle geldi
+static uint32_t gpsScanMs = 0, gpsScanBytes = 0, gpsGoodMs = 0;
+static bool     gpsAuto = false;                         // NVS "gpsauto": konum ayarını GPS'ten kendiliğinden güncelle
+static uint32_t gpsAutoMs = 0;
 // Web paneli modülünün (80_web.ino) ana dosyadaki dokunma işleyicisinin de kullandığı tanımları
 static uint32_t otaArmedUntil = 0, otaLastDrawMs = 0;   // fiziksel OTA onay penceresi (120 s)
 const int       WEB_BACK_X = 20, WEB_BACK_W = 200, WEB_OTA_X = 240, WEB_OTA_W = 220;
@@ -502,7 +533,7 @@ static void satSyncTable() {
     SAT_LIST[k].name    = satCustomLabel[c];
     SAT_LIST[k].downKHz = satCustom[c].downKHz;
     SAT_LIST[k].upKHz   = satCustom[c].upKHz;
-    SAT_LIST[k].toneDHz = 0;
+    SAT_LIST[k].toneDHz = satCustom[c].toneDHz;
     SAT_LIST[k].mode    = satCustom[c].catnr ? "custom NORAD" : "(not set)";
     SAT_LIST[k].note    = satCustom[c].catnr ? "custom NORAD CATNR (CelesTrak)" : "set NORAD CATNR in Satellite Settings or Web Panel";
   }
@@ -4497,6 +4528,11 @@ static void fetchTask(void*) {
       vhfJob = false;
       vhfConnect();
     }
+    if (altJob && !rptReady && !tileInUse) {
+      altJob = false;
+      TileBufLock tbGuard;
+      if (tbGuard.locked) altRun();
+    }
     if (vhfWxJob && !rptReady && !tileInUse) {
       vhfWxJob = false;
       TileBufLock tbGuard;
@@ -4828,7 +4864,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -5810,6 +5846,7 @@ static int     mapZoom   = 9;                         // OSM yakınlık düzeyi
 static uint8_t mapDimIdx = 2;                         // MAP_DIM içindeki sıra
 static const uint8_t MAP_DIM[4] = {100, 70, 50, 35};  // harita parlaklığı (%)
 static bool    aprsLabels  = true;                    // haritada çağrı işareti yazıları
+static bool    rfLinksMap  = false;                   // haritada RF bağlantı çizgileri (72_rf_baglanti.ino; NVS "rflmap")
 static uint8_t aprsKeepIdx = 1;                       // APRS_KEEP_H içindeki sıra
 static const uint8_t APRS_KEEP_H[4] = {1, 3, 6, 12};  // duyulmayan istasyon kaç saat tutulur
 
@@ -6125,6 +6162,7 @@ static void loadSettings() {
     if (prefs.isKey(kNam)) prefs.getString(kNam, satCustom[c].name, sizeof(satCustom[c].name));
     satCustom[c].downKHz = prefs.getULong(kDn, 0);
     satCustom[c].upKHz   = prefs.getULong(kUp, 0);
+    { char kTn[8]; snprintf(kTn, sizeof(kTn), "stn%d", c); satCustom[c].toneDHz = prefs.getUShort(kTn, 0); }
   }
   dmrUserId       = prefs.getULong("did", 0);
   if (prefs.isKey("dpw")) prefs.getString("dpw", dmrPassword, sizeof(dmrPassword));
@@ -6142,6 +6180,7 @@ static void loadSettings() {
   mapZoom         = prefs.getUChar("mzoom", 9);
   mapDimIdx       = prefs.getUChar("mdim", 2) & 3;
   aprsLabels      = prefs.getUChar("alabel", 1) != 0;
+  rfLinksMap      = prefs.getUChar("rflmap", 0) != 0;
   aprsKeepIdx     = prefs.getUChar("akeep", 1) & 3;
   beaconOn        = prefs.getUChar("bcn", 0) != 0;
   beaconExact     = prefs.getUChar("bexact", 0) != 0;
@@ -6228,6 +6267,7 @@ static void saveSettingsNow() {
     putStrDiff(kNam, satCustom[c].name);
     putU32Diff(kDn,  satCustom[c].downKHz);
     putU32Diff(kUp,  satCustom[c].upKHz);
+    { char kTn[8]; snprintf(kTn, sizeof(kTn), "stn%d", c); putU16Diff(kTn, satCustom[c].toneDHz); }
   }
   putU32Diff("did", dmrUserId);
   putStrDiff("dpw", dmrPassword);
@@ -6241,6 +6281,7 @@ static void saveSettingsNow() {
   putU8Diff("mzoom", (uint8_t)mapZoom);
   putU8Diff("mdim", mapDimIdx);
   putU8Diff("alabel", aprsLabels ? 1 : 0);
+  putU8Diff("rflmap", rfLinksMap ? 1 : 0);
   putU8Diff("akeep", aprsKeepIdx);
   putU8Diff("bcn", beaconOn ? 1 : 0);
   putU8Diff("bexact", beaconExact ? 1 : 0);
@@ -6294,7 +6335,7 @@ static void uiCenterText(const char* text, int y, uint16_t color) {
 // ---------- Menü ----------
 const int MENU_X = 90, MENU_W = 300, MENU_H = 52, MENU_Y0 = 142, MENU_DY = 62;
 // Mod içi menü: HOME'a dönüş, o modun ayarları (varsa), APRS'te mesajlar, BACK
-enum { MI_HOME = 0, MI_SETTINGS, MI_MESSAGES, MI_BACK, MI_PACKETS, MI_METAR, MI_AFSK };
+enum { MI_HOME = 0, MI_SETTINGS, MI_MESSAGES, MI_BACK, MI_PACKETS, MI_METAR, MI_AFSK, MI_RFLINKS };
 
 static int msgUnread();                   // okunmamış mesaj sayısı (aşağıda, APRS bölümünde tanımlı)
 
@@ -6333,6 +6374,7 @@ static int menuItems(int* ids) {
   ids[n++] = MI_SETTINGS;
   if (appMode == MODE_APRS) ids[n++] = MI_MESSAGES;
   if (appMode == MODE_APRS) ids[n++] = MI_AFSK;
+  if (appMode == MODE_APRS) ids[n++] = MI_RFLINKS;      // (APRS menüsü: en çok altı öğe, dizi dolu)
   if (appMode == MODE_MESH) ids[n++] = MI_PACKETS;
   if (appMode == MODE_RADAR) ids[n++] = MI_METAR;
   ids[n++] = MI_BACK;
@@ -6354,6 +6396,7 @@ static void drawMenu() {
     else if (ids[i] == MI_PACKETS)  snprintf(label, sizeof(label), "PACKET LOG");
     else if (ids[i] == MI_METAR)    snprintf(label, sizeof(label), "AIRPORT WEATHER");
     else if (ids[i] == MI_AFSK)     snprintf(label, sizeof(label), "RF DECODER (AFSK)");
+    else if (ids[i] == MI_RFLINKS)  snprintf(label, sizeof(label), "NETWORK");
     else if (msgUnread() > 0)       { snprintf(label, sizeof(label), "MESSAGES (%d NEW)", msgUnread()); active = true; }
     else                            snprintf(label, sizeof(label), "MESSAGES");
     (void)active;
@@ -6370,7 +6413,7 @@ const int SET_BACK_X = 150, SET_BACK_Y = 404, SET_BACK_W = 180, SET_BACK_H = 60;
 const int SET_ROWS = 7;                   // bir ayar sayfasına sığan satır sayısı
 static int settingsPage = 0;              // çok sayfalı ayar listeleri için etkin sayfa (0..)
 enum { SET_RANGE = 0, SET_LABELS, SET_TRAILS, SET_MOTION, SET_FILTER, SET_LOCAL_URL, RSET_ROWS };         // uçak radarı
-enum { ASET_BEACON = 0, ASET_BRIGHT, ASET_LABELS, ASET_KEEP, ASET_BG, ASET_SERVER, ASET_PORT, ASET_CLEARMSG, ASET_MAPCACHE, ASET_ROWS };
+enum { ASET_BEACON = 0, ASET_BRIGHT, ASET_LABELS, ASET_KEEP, ASET_BG, ASET_SERVER, ASET_PORT, ASET_CLEARMSG, ASET_MAPCACHE, ASET_LINKS, ASET_ROWS };
 static uint32_t aprsConfirmMs[2] = {0, 0};              // CLEAR satırlarına ilk dokunuşun anı (ikinci dokunuş onaylar)
 static int messageCountNow();                           // (mesaj sayısı; APRS bölümünde tanımlı)                                 // APRS
 enum { CSET_WIFI = 0, CSET_LOCATION, CSET_CALLSIGN, CSET_UNITS, CSET_TZ, CSET_TOUCH, CSET_SOUND, CSET_ROWS };   // ortak ayarlar
@@ -6390,7 +6433,7 @@ static int unitPreset() {
   }
   return -1;                              // eski sürümden kalan başka bir birleşim
 }
-enum { LOC_NAME = 0, LOC_LAT, LOC_LON, LOC_ROWS };
+enum { LOC_NAME = 0, LOC_LAT, LOC_LON, LOC_ALT, LOC_ROWS };
 
 static void drawValueRow(int row, const char* label, const char* value) {
   const int y = SET_Y0 + row * SET_DY;
@@ -6477,6 +6520,7 @@ static void drawSettingRow(int row) {
     switch (row) {
       case ASET_BRIGHT:   snprintf(v, sizeof(v), "%d %%", MAP_DIM[mapDimIdx]);                drawValueRow(slot, "MAP BRIGHTNESS", v); break;
       case ASET_LABELS:   drawValueRow(slot, "CALLSIGN LABELS", aprsLabels ? "ON" : "OFF");    break;
+      case ASET_LINKS:    drawValueRow(slot, "RF LINKS ON MAP", rfLinksMap ? "ON" : "OFF");    break;
       case ASET_BEACON:   drawValueRow(slot, "BEACON", beaconOn ? "ON >" : "OFF >");            break;
       case ASET_BG:       drawValueRow(slot, "STAY CONNECTED", bgAprs ? "IN ALL MODES" : "OFF"); break;
       case ASET_SERVER:
@@ -6597,22 +6641,7 @@ static void factoryReset() {
   ESP.restart();
 }
 
-static void drawLocationRow(int row) {
-  char v[24];
-  if (row == LOC_NAME)      { snprintf(v, sizeof(v), "%.16s", homeName); drawValueRow(row, "NAME", v); }
-  else if (row == LOC_LAT)  { snprintf(v, sizeof(v), "%.4f", homeLat);   drawValueRow(row, "LATITUDE", v); }
-  else                      { snprintf(v, sizeof(v), "%.4f", homeLon);   drawValueRow(row, "LONGITUDE", v); }
-}
-
-static void drawLocation() {
-  uiTitle("LOCATION");
-  for (int i = 0; i < LOC_ROWS; i++) drawLocationRow(i);
-  uiCenterText("Decimal degrees, e.g. 41.0082", 222, green);
-  uiCenterText("South and West are negative.", 248, green);
-  uiCenterText("This is the centre of the radar", 300, greenDim);
-  uiCenterText("and of the APRS map.", 324, greenDim);
-  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
-}
+// (LOCATION sayfası ve yükseklik 48_konum.ino dosyasındadır)
 
 // "41.0082" ya da "41,0082" gibi bir yazıyı sayıya çevirir; sınır dışıysa false
 static bool parseCoordinate(const char* text, double limit, double& out) {
@@ -6944,7 +6973,7 @@ static bool selOpen = false;
 // Arka plan bağlantıları DMR modunda da sürer (ekran açılıp kapanınca yeniden bağlanılmaz). DMR modunda
 // iç bellek azalırsa (DMR akışı TLS kullanır, şifreleme iç bellekte çalışır) bu moddan çıkana kadar bekletilir.
 static bool bgLowMem = false;
-static bool aprsActive() { return !wifiSetupActive && (appMode == MODE_APRS || (bgAprs && !(appMode == MODE_DMR && bgLowMem))); }
+static bool aprsActive() { return !wifiSetupActive && (appMode == MODE_APRS || screen == SCR_RF_LINKS || screen == SCR_APRS_NET || (bgAprs && !(appMode == MODE_DMR && bgLowMem))); }
 static bool meshActive() { return !wifiSetupActive && (appMode == MODE_MESH || (bgMesh && !(appMode == MODE_DMR && bgLowMem))); }
 
 // Ana döngüden: DMR modunda iç belleği izler; azalırsa arka plan bağlantılarını DMR modu boyunca bekletir
@@ -7176,7 +7205,7 @@ static void drawWifiList() {
 // 27 DEL, 28 harf/rakam geçişi, 29 boşluk, 30 CANCEL, 31 OK
 const int KB_KEYS = 32;
 enum { KEY_NONE = 0, KEY_SHIFT = -1, KEY_DEL = -2, KEY_MODE = -3, KEY_CANCEL = -4, KEY_OK = -5 };
-enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR, KB_LOG_CALL, KB_LOG_FREQ, KB_LOG_RSTS, KB_LOG_RSTR, KB_LOG_NOTE, KB_LOG_TIME, KB_LOG_FIND, KB_PREFIX, KB_MORSE_TEXT, KB_METAR, KB_DXC_HOST, KB_DXC_WATCH, KB_ADSB_URL, KB_SAT_CATNR, KB_MESH_PORT, KB_MESH_PSK, KB_APRS_SERVER, KB_APRS_PORT };   // klavyenin ne için açıldığı
+enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR, KB_LOG_CALL, KB_LOG_FREQ, KB_LOG_RSTS, KB_LOG_RSTR, KB_LOG_NOTE, KB_LOG_TIME, KB_LOG_FIND, KB_PREFIX, KB_MORSE_TEXT, KB_METAR, KB_DXC_HOST, KB_DXC_WATCH, KB_ADSB_URL, KB_SAT_CATNR, KB_MESH_PORT, KB_MESH_PSK, KB_APRS_SERVER, KB_APRS_PORT, KB_LOC_ALT, KB_SAT_DX };   // klavyenin ne için açıldığı
 
 // ---------- WIFI sayfası: kayıtlı ağlar ----------
 const int WN_ROW_Y0 = 128, WN_ROW_H = 64;
@@ -8213,6 +8242,8 @@ static void drawAprsScreen(bool retry) {
     aprsFrame.drawFastVLine(hx, hy - 12, 25, TFT_WHITE);
   }
 
+  rfLinksDrawMap();                                     // RF bağlantı çizgileri (açıksa), simgelerin altında
+  aprsXDrawMap();                                       // PHG dairesi, sıcaklık, tahmini yer (73_aprs_ag.ino)
   aprsDrawStations();
 
   // Ölçek çubuğu: haritanın aktif merkez enlemini (mapCenterLat) kullanır
@@ -8300,9 +8331,11 @@ static void aprsHandleLine(const char* line, uint32_t now) {
     return;
   }
   aprsPackets++;
-  if (!aprsParseLine(line)) return;
+  if (!aprsParseLine(line)) { rfLinksLine(line); axLine(line, false); return; }   // (çözülemeyen paketin de yolu okunur; telemetri)
   if (aprsP.isMessage) aprsHandleMessage();
   else if (aprsUpdateStations(now)) aprsDirty = true;
+  rfLinksLine(line);                                    // RF LINKS: kim kimi doğrudan duydu (72_rf_baglanti.ino)
+  axLine(line, true);                                   // PHG, frekans, bülten, telemetri (73_aprs_ag.ino)
   vhfAprsLine(line);                                    // VHF DX: aktarıcısız uzak duyum tropo işaretidir
 }
 
@@ -8398,8 +8431,10 @@ static void aprsService(uint32_t now) {
     aprsFilterLat = (float)homeLat;
     aprsFilterLon = (float)homeLon;
     aprsFilterKm  = aprsViewRadiusKm();
-    // r/: haritadaki alan; g/: alıcısı biz olan mesajlar (nereden gelirse gelsin)
-    snprintf(aprsLogin, sizeof(aprsLogin), "user %s pass %d vers EVBoardRadar %s filter r/%.4f/%.4f/%d g/%s\r\n",
+    // r/: haritadaki alan (yalnızca konum ve nesne paketleri); g/: alıcısı biz olan mesajlar (nereden gelirse gelsin)
+    // ve bültenler (alıcısı BLN ile başlayanlar). Bülten konumsuz olduğu için alan süzgecinden geçmez; hepsi istenir,
+    // cihaz yalnızca yakındaki ya da kendi ülkemizdeki göndericilerinkini tutar (axBulletinWanted, 73_aprs_ag.ino).
+    snprintf(aprsLogin, sizeof(aprsLogin), "user %s pass %d vers EVBoardRadar %s filter r/%.4f/%.4f/%d g/%s/BLN*\r\n",
              cfgCall, aprsPasscode(cfgCall), FW_VERSION, homeLat, homeLon, aprsFilterKm, cfgCall);
     lineLen = 0;
     aprsNextTryMs = now + 30000;                        // olmazsa 30 sn sonra yeniden
@@ -8486,6 +8521,7 @@ static void drawStationRows() {
       detailRow(row++, "RAIN", v, TFT_YELLOW);
     }
   }
+  row = aprsXStationRows(row);                          // PHG, frekans, telemetri (73_aprs_ag.ino)
   // Yorum ve durum yazıları: satıra sığmazsa ikiye bölünür
   for (int k = 0; k < 2 && row < DET_ROWS; k++) {
     const char* text = k == 0 ? st.comment : st.status;
@@ -8524,6 +8560,7 @@ static void drawStation() {
   lcd.setTextColor(green, TFT_BLACK);
   if (st.emergency) { snprintf(buf, sizeof(buf), "EMERGENCY (Mic-E status)"); lcd.setTextColor(uiRgb(255, 60, 60), TFT_BLACK); }
   lcd.drawString(buf, 240, 72);
+  aprsStationRepeater();                                // röle listesindeyse frekans bilgileri (72_rf_baglanti.ino)
   lcd.drawFastHLine(15, 130, 450, greenDark);
   drawStationRows();
   // Nesnelere mesaj yazılmaz; gerçek istasyonlarda MESSAGE düğmesi de çıkar. Hava istasyonlarında GRAPH eklenir.
@@ -11227,1045 +11264,7 @@ static void drawAccount() {
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
 }
 
-// ---------- Uydular: işleyiş ve ekranlar ----------
-// SCR_SAT       bütün seçili uyduların geçişleri, zamana göre tek listede
-// SCR_SAT_INFO  bir uydu: frekanslar, şu anki yeri, sıradaki geçişleri
-// SCR_SAT_PASS  bir geçiş: gökyüzündeki yolu, saatler, Doppler'e göre frekanslar
-// SCR_SAT_PICK  izlenecek uyduların seçimi (ayarlardan açılır)
-static const char* compass16(float azDeg) {
-  static const char* const N[16] = {"N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"};
-  return N[((int)((azDeg + 11.25f) / 22.5f)) & 15];
-}
-
-const int SATL_ROWS = 10, SATL_Y0 = 68, SATL_H = 31;            // geçiş listesi
-const int SATI_ROWS = 6,  SATI_Y0 = 212, SATI_H = 31;           // uydu sayfasındaki geçişler
-const int SATB_Y = 404, SATB_H = 60;                            // alt düğmeler
-const int SATB_PREV_X = 20, SATB_NEXT_X = 370, SATB_PN_W = 90;  // uydu sayfası / seçim sayfası: < BACK >
-const int SATP_BACK_X = 20, SATP_ALARM_X = 250, SATP_BTN_W = 210;       // iki düğmeli alt satır (röle haritası)
-const int SP3_BACK_X = 20, SP3_DOP_X = 170, SP3_ALARM_X = 320, SP3_W = 140;      // geçiş sayfası: BACK, DOPPLER, ALARM
-const int SATP_CX = 130, SATP_CY = 170, SATP_R = 98;            // gökyüzü çizimi
-const int SATP_ARC = 48;                                        // yolun kaç parçayla çizildiği
-const int SATK_ROWS = 7;                                        // seçim sayfasında bir sayfadaki uydu
-
-static int      satListPage = 0, satInfoPage = 0, satPickPage = 0;
-static int      satSelSat = 0;                    // uydu / geçiş sayfasında gösterilen uydu
-static SatPass  satSelPass;                       // geçiş sayfasında gösterilen geçiş (liste yenilense de kalır)
-static double   satSelRrAos = 0, satSelRrLos = 0; // doğuşta ve batışta uzaklaşma hızı (km/sn)
-static int16_t  satArcX[SATP_ARC + 1], satArcY[SATP_ARC + 1];
-static int      satArcN = 0;
-static int      satPassState = -1;                // geçiş sayfasında çizili durum: 0 bekliyor, 1 sürüyor, 2 bitti
-static uint32_t satShownSig = 0;                  // listenin ekrandaki hali (değişince yeniden çizilir)
-
-static double gpsAltitudeM();                     // GPS yüksekliği (m, geçerliyse; yoksa 0.0)
-
-static bool satIsLinear(int sat) {
-  if (sat < 0 || sat >= SAT_COUNT) return false;
-  return strstr(SAT_LIST[sat].mode, "SSB") != nullptr || strstr(SAT_LIST[sat].mode, "CW") != nullptr;
-}
-
-// Uyarılar: geçiş sayfasındaki ALARM düğmesiyle kurulur; NVS "salm" ile yeniden başlatmada korunur
-const int SAT_ALARMS = 6;
-const uint32_t SAT_ALARM_MAGIC = 0x5A1A0001UL;
-struct SatAlarmBlob {
-  uint32_t magic;
-  uint32_t catnr[SAT_ALARMS];
-  uint32_t aos[SAT_ALARMS];
-  uint8_t  stage[SAT_ALARMS];
-};
-static uint8_t  satAlarmSat[SAT_ALARMS];
-static uint32_t satAlarmAos[SAT_ALARMS];          // 0: boş
-static uint8_t  satAlarmStage[SAT_ALARMS];        // 1: ön uyarı çalındı
-static uint32_t satAlarmFullMs = 0;               // 6/6 dolu uyarısının başlangıcı
-
-static void satAlarmsSave() {
-  SatAlarmBlob b;
-  memset(&b, 0, sizeof(b));
-  b.magic = SAT_ALARM_MAGIC;
-  for (int i = 0; i < SAT_ALARMS; i++) {
-    if (satAlarmAos[i] != 0 && satAlarmSat[i] < SAT_COUNT && SAT_LIST[satAlarmSat[i]].catnr != 0) {
-      b.catnr[i] = SAT_LIST[satAlarmSat[i]].catnr;
-      b.aos[i]   = satAlarmAos[i];
-      b.stage[i] = satAlarmStage[i];
-    }
-  }
-  Preferences prefs;
-  prefs.begin("airradar", false);
-  prefs.putBytes("salm", &b, sizeof(b));
-  prefs.end();
-}
-
-static void satAlarmsLoad() {
-  memset(satAlarmSat, 0, sizeof(satAlarmSat));
-  memset(satAlarmAos, 0, sizeof(satAlarmAos));
-  memset(satAlarmStage, 0, sizeof(satAlarmStage));
-  SatAlarmBlob b;
-  Preferences prefs;
-  prefs.begin("airradar", true);
-  const size_t n = prefs.getBytesLength("salm");
-  if (n == sizeof(b)) {
-    prefs.getBytes("salm", &b, sizeof(b));
-    if (b.magic == SAT_ALARM_MAGIC) {
-      for (int i = 0; i < SAT_ALARMS; i++) {
-        if (b.aos[i] == 0 || b.catnr[i] == 0) continue;
-        for (int k = 0; k < SAT_COUNT; k++) {
-          if (SAT_LIST[k].catnr == b.catnr[i]) {
-            satAlarmSat[i]   = (uint8_t)k;
-            satAlarmAos[i]   = b.aos[i];
-            satAlarmStage[i] = b.stage[i];
-            break;
-          }
-        }
-      }
-    }
-  }
-  prefs.end();
-}
-
-static int satAlarmFind(int sat, uint32_t aos) {
-  for (int i = 0; i < SAT_ALARMS; i++) {
-    // Liste yeniden hesaplanınca doğuş anı bir iki saniye oynayabilir
-    if (satAlarmAos[i] != 0 && satAlarmSat[i] == sat && labs((long)satAlarmAos[i] - (long)aos) < 120) return i;
-  }
-  return -1;
-}
-
-// Dönüş: 1 = kuruldu, 0 = kaldırıldı, -1 = dolu (6/6)
-static int satAlarmToggle(int sat, uint32_t aos) {
-  const int i = satAlarmFind(sat, aos);
-  if (i >= 0) { satAlarmAos[i] = 0; satAlarmFullMs = 0; satAlarmsSave(); return 0; }
-  for (int k = 0; k < SAT_ALARMS; k++) {
-    if (satAlarmAos[k] == 0) {
-      satAlarmSat[k] = (uint8_t)sat;
-      satAlarmAos[k] = aos;
-      satAlarmStage[k] = 0;
-      satAlarmFullMs = 0;
-      satAlarmsSave();
-      return 1;
-    }
-  }
-  satAlarmFullMs = millis() ? millis() : 1;
-  return -1;                                            // yer yok (6/6 dolu)
-}
-
-// Kurulu uyarıların zamanı geldiyse hoparlörden ses verir (hangi modda olursak olalım)
-static void satAlarmService(uint32_t unix) {
-  if (unix < 1700000000UL) return;
-  bool changed = false;
-  for (int i = 0; i < SAT_ALARMS; i++) {
-    if (satAlarmAos[i] == 0) continue;
-    const uint32_t lead = (uint32_t)SAT_ALARM_MIN[satAlarmIdx] * 60UL;
-    if (unix >= satAlarmAos[i]) {                       // doğuş anı: uzun tek ses
-      if (unix < satAlarmAos[i] + 60 && sndSat && sndBegin()) { audioBeep(1175, 250); audioBeep(1568, 500); }
-      Serial.printf("Uydu uyarisi: %s dogdu\n", SAT_LIST[satAlarmSat[i]].name);
-      screenWake();
-      satAlarmAos[i] = 0;
-      changed = true;
-    } else if (satAlarmStage[i] == 0 && unix + lead >= satAlarmAos[i]) {      // ön uyarı: üç kısa ses
-      satAlarmStage[i] = 1;
-      if (sndSat && sndBegin()) { audioBeep(880, 160); audioBeep(1175, 160); audioBeep(880, 160); }
-      Serial.printf("Uydu uyarisi: %s %lu sn sonra doguyor\n", SAT_LIST[satAlarmSat[i]].name, (unsigned long)(satAlarmAos[i] - unix));
-      screenWake();
-      changed = true;
-    }
-  }
-  if (changed) satAlarmsSave();
-}
-
-// Bitmemiş geçişler arasında k'ıncı olanın satPasses[] içindeki yeri (yoksa -1).
-// sat >= 0 ise yalnızca o uydunun geçişleri sayılır.
-static int satNth(int k, int sat, uint32_t unix) {
-  for (int i = 0; i < satPassCount; i++) {
-    if (satPasses[i].los <= unix || (sat >= 0 && satPasses[i].sat != sat)) continue;
-    if (k-- == 0) return i;
-  }
-  return -1;
-}
-
-static int satCountFor(int sat, uint32_t unix) {
-  int n = 0;
-  for (int i = 0; i < satPassCount; i++) {
-    if (satPasses[i].los > unix && (sat < 0 || satPasses[i].sat == sat)) n++;
-  }
-  return n;
-}
-
-// Sırası gelen işi (veri indirme, geçiş hesabı) arka plan görevine verir ve sonucunu alır
-static void satService(uint32_t now) {
-  static bool loaded = false;
-  static uint32_t lastAlarmMs = 0;
-  const uint32_t unix = (uint32_t)time(nullptr);
-  if (now - lastAlarmMs >= 1000) { lastAlarmMs = now; satAlarmService(unix); }
-  if (appMode != MODE_SAT || wifiSetupActive) return;
-  if (!satAlloc()) return;
-  if (!loaded) {                                        // saklanan öğeler ilk girişte okunur
-    loaded = true;
-    satLoad();
-  }
-
-  if (satReady) {                                       // arka plan işi bitti
-    satReady = false;
-    satBusy = false;
-    if (satNewElements) {
-      memcpy(satOrbits, satPendOrbits, sizeof(SatOrbit) * SAT_COUNT);
-      satHaveMask = satPendMask;
-      satFetchedUnix = unix;
-      satPartialMissing = satPendPartial;
-      satHttp = satPendPartial ? satPendHttp : 0;
-      if (satPendPartial) satRetryUnix = unix + SAT_PARTIAL_RETRY_S;
-      satPassesUnix = 0;                                // yeni öğelerle geçişleri yeniden hesapla
-      // Flaşa yazarken görüntü bozulduğu için (bkz. tileRun) ekran o an düz siyah tutulur
-      const bool ours = screen == SCR_SAT || screen == SCR_SAT_INFO || screen == SCR_SAT_PASS || screen == SCR_SAT_DOPPLER;
-      if (ours) lcd.fillScreen(TFT_BLACK);
-      satSave();
-      if (ours) showScreen(screen);
-    } else if (satPendHttp != 0) {                      // CelesTrak'ın kuralı: hatada üsteleme
-      satHttp = satPendHttp;
-      satRetryUnix = unix + SAT_BACKOFF_S;
-    }
-    if (!satPendFetchOnly) {
-      satPassCount = satPendCount;
-      memcpy(satPasses, satPendPasses, sizeof(SatPass) * SAT_MAX_PASSES);
-      satPassesUnix = unix;
-      satPassLat = satJobLat;
-      satPassLon = satJobLon;
-      satPassMinEl = satJobMinEl;
-      satPassMask = satJobMask;
-    }
-    if (screen == SCR_SAT)           { uiButton(8, LB_Y, 94, LB_H, "REF TLE", false); drawSatRows(); drawSatFooter(); }
-    else if (screen == SCR_SAT_INFO) drawSatInfoPasses();
-  }
-
-  if (unix < 1700000000UL || satBusy || fetchTaskHandle == nullptr) return;     // saat henüz ayarlanmadı ya da iş sürüyor
-  const bool online = WiFi.status() == WL_CONNECTED;
-  const bool stale = satHaveMask == 0 || (unix > satFetchedUnix && unix - satFetchedUnix > SAT_REFRESH_S) || satPartialMissing;
-  const bool triedLately = satAttemptMagic == SAT_ATTEMPT_MAGIC && unix >= satAttemptUnix && unix - satAttemptUnix < SAT_ATTEMPT_GAP_S;
-  const bool needFetch = online && (satForceFetch || (stale && unix >= satRetryUnix && (!triedLately || satPartialMissing)));
-  const bool needPasses = satHaveMask != 0 && (satPassesUnix == 0 || satPassLat != homeLat || satPassLon != homeLon ||
-                                               satPassMinEl != SAT_MIN_EL[satMinElIdx] || satPassMask != satEnabled ||
-                                               unix - satPassesUnix > SAT_RECALC_S);
-  if (needFetch || needPasses) {
-    satWantFetch = needFetch;
-    if (needFetch) {
-      satForceFetch = false;
-      satAttemptUnix = unix;
-      satAttemptMagic = SAT_ATTEMPT_MAGIC;
-    }
-    satJobLat = homeLat;
-    satJobLon = homeLon;
-    satJobAltM = gpsAltitudeM();
-    satJobMinEl = SAT_MIN_EL[satMinElIdx];
-    satJobMask = satEnabled;
-    satBusy = true;
-    satJob = true;
-    xTaskNotifyGive(fetchTaskHandle);
-    if (screen == SCR_SAT && needFetch) uiButton(8, LB_Y, 94, LB_H, "REF TLE", true);
-  }
-}
-
-// "1h05m", "12:05" ya da geçiş sürüyorsa "NOW"
-static void satFmtWait(char* buf, size_t n, const SatPass& p, uint32_t unix) {
-  if (p.aos <= unix) { snprintf(buf, n, "NOW"); return; }
-  const uint32_t w = p.aos - unix;
-  if (w >= 3600) snprintf(buf, n, "%luh%02lum", (unsigned long)(w / 3600), (unsigned long)((w / 60) % 60));
-  else           snprintf(buf, n, "%lu:%02lu", (unsigned long)(w / 60), (unsigned long)(w % 60));
-}
-
-static uint16_t satPassColor(const SatPass& p) {        // yüksek geçişler (en elverişlileri) sarı, alçaklar soluk
-  return p.maxElDeg >= 40.0f ? (uint16_t)TFT_YELLOW : p.maxElDeg >= 15.0f ? greenBright : green;
-}
-
-// ----- Geçiş listesi (ana ekran) -----
-static int satListPages(uint32_t unix) {
-  const int n = satCountFor(-1, unix);
-  return n > 0 ? (n + SATL_ROWS - 1) / SATL_ROWS : 1;
-}
-
-// Yalnızca "kalan süre" sütunu; saniyede bir yenilenir
-static void drawSatWaits() {
-  char buf[16];
-  const uint32_t unix = (uint32_t)time(nullptr);
-  lcd.setTextSize(2);
-  lcd.setTextDatum(top_right);
-  for (int r = 0; r < SATL_ROWS; r++) {
-    const int i = satNth(satListPage * SATL_ROWS + r, -1, unix);
-    if (i < 0) break;
-    const SatPass& p = satPasses[i];
-    satFmtWait(buf, sizeof(buf), p, unix);
-    lcd.setTextPadding(92);
-    lcd.setTextColor(p.aos <= unix ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE, TFT_BLACK);
-    lcd.drawString(buf, 466, SATL_Y0 + r * SATL_H + 7);
-  }
-  lcd.setTextPadding(0);
-}
-
-static void drawSatRows() {
-  char buf[40];
-  const uint32_t unix = (uint32_t)time(nullptr);
-  const int total = satCountFor(-1, unix);
-  if (satListPage >= satListPages(unix)) satListPage = satListPages(unix) - 1;
-  if (satListPage < 0) satListPage = 0;
-  const int first = satListPage * SATL_ROWS;
-  const int last = first + SATL_ROWS < total ? first + SATL_ROWS : total;
-  satShownSig = (uint32_t)total * 2654435761UL ^ (uint32_t)satNth(0, -1, unix);
-
-  // Üst çubuğun ortası: hangi geçişlerin göründüğü ("1-10/87")
-  const int midX = LB_PREV_X + LB_PREV_W + 2;
-  lcd.fillRect(midX, LB_Y, LB_NEXT_X - midX - 2, LB_H, TFT_BLACK);
-  if (total > 0) snprintf(buf, sizeof(buf), "%d-%d/%d", first + 1, last, total);
-  else           snprintf(buf, sizeof(buf), "NO PASSES");
-  lcd.setTextDatum(middle_center);
-  lcd.setTextSize(2);
-  lcd.setTextColor(greenBright, TFT_BLACK);
-  lcd.drawString(buf, 240, LB_Y + LB_H / 2);
-
-  lcd.fillRect(MARGIN + 1, SATL_Y0 - 16, 468, SATL_ROWS * SATL_H + 18, TFT_BLACK);
-  lcd.setTextSize(1);
-  lcd.setTextDatum(top_left);
-  lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("SATELLITE", 14, SATL_Y0 - 13);
-  lcd.drawString("DAY", 104, SATL_Y0 - 13);
-  lcd.drawString("RISE", 172, SATL_Y0 - 13);
-  lcd.drawString("EL", 244, SATL_Y0 - 13);
-  lcd.drawString("DUR", 278, SATL_Y0 - 13);
-  lcd.drawString("SUN", 324, SATL_Y0 - 13);
-  lcd.setTextDatum(top_right);
-  lcd.drawString("STARTS IN", 466, SATL_Y0 - 13);
-
-  if (total == 0) {
-    const char* msg = "No passes in the next 48 hours";
-    if (unix < 1700000000UL)                        msg = "Waiting for the clock (needs WiFi)";
-    else if (satHaveMask == 0)                      msg = satHttp != 0 ? "Orbit data could not be downloaded" : satBusy ? "Downloading orbit data..." : "Waiting to download orbit data";
-    else if ((satEnabled & satHaveMask) == 0)       msg = "No satellite selected (MENU > SETTINGS)";
-    else if (satBusy || satPassesUnix == 0)         msg = "Calculating passes...";
-    lcd.setTextSize(2);
-    lcd.setTextDatum(middle_center);
-    lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString(msg, 240, SATL_Y0 + 4 * SATL_H);
-    return;
-  }
-  const uint16_t eclColor = uiRgb(90, 145, 255);
-  for (int r = 0; r < last - first; r++) {
-    const SatPass& p = satPasses[satNth(first + r, -1, unix)];
-    const int y = SATL_Y0 + r * SATL_H + 7;
-    const time_t ta = (time_t)p.aos;
-    struct tm a;
-    localtime_r(&ta, &a);
-    lcd.setTextSize(2);
-    lcd.setTextDatum(top_left);
-    lcd.setTextColor(satAlarmFind(p.sat, p.aos) >= 0 ? (uint16_t)TFT_CYAN : (uint16_t)TFT_YELLOW, TFT_BLACK);
-    lcd.drawString(SAT_LIST[p.sat].name, 14, y);
-    lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%02d.%02d", a.tm_mday, a.tm_mon + 1);
-    lcd.drawString(buf, 104, y);
-    if (p.inProgress && p.aos <= unix) {
-      lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-      lcd.drawString("LIVE", 172, y);
-    } else {
-      snprintf(buf, sizeof(buf), "%02d:%02d", a.tm_hour, a.tm_min);
-      lcd.drawString(buf, 172, y);
-    }
-    lcd.setTextColor(satPassColor(p), TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%2d", (int)lroundf(p.maxElDeg));
-    lcd.drawString(buf, 240, y);
-    lcd.setTextColor(green, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%2lum", (unsigned long)((p.los - p.aos + 30) / 60));
-    lcd.drawString(buf, 274, y);
-    // Güneşlenme / Gölge rozeti (AO-91 ve görsel ISS geçişleri için kritik)
-    lcd.setTextSize(1);
-    lcd.drawRect(320, y + 1, 28, 13, p.sunlit ? (uint16_t)TFT_YELLOW : eclColor);
-    lcd.setTextDatum(middle_center);
-    lcd.setTextColor(p.sunlit ? (uint16_t)TFT_YELLOW : eclColor, TFT_BLACK);
-    lcd.drawString(p.sunlit ? "SUN" : "ECL", 334, y + 8);
-    lcd.drawFastHLine(12, y + SATL_H - 9, 456, greenDark);
-  }
-  drawSatWaits();
-}
-
-// Alt bölüm: sıradaki geçiş, veri durumu, konum ve saat. Saniyede bir yenilenir.
-static void drawSatFooter() {
-  char buf[96];
-  const uint32_t unix = (uint32_t)time(nullptr);
-  lcd.fillRect(MARGIN + 1, 382, 468, 86, TFT_BLACK);
-  lcd.setTextDatum(top_center);
-
-  lcd.setTextSize(2);
-  const int i = satNth(0, -1, unix);
-  if (i >= 0) {
-    const SatPass& p = satPasses[i];
-    if (p.aos <= unix) {
-      const uint32_t left = p.los - unix;
-      snprintf(buf, sizeof(buf), "%s IS UP - sets in %lu:%02lu", SAT_LIST[p.sat].name, (unsigned long)(left / 60), (unsigned long)(left % 60));
-      lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    } else {
-      const uint32_t w = p.aos - unix;
-      snprintf(buf, sizeof(buf), "NEXT: %s in %lu:%02lu:%02lu", SAT_LIST[p.sat].name, (unsigned long)(w / 3600), (unsigned long)((w / 60) % 60), (unsigned long)(w % 60));
-      lcd.setTextColor(w < 600 ? (uint16_t)TFT_YELLOW : greenBright, TFT_BLACK);
-    }
-    lcd.drawString(buf, 240, 388);
-  }
-  const time_t t = (time_t)unix;
-  struct tm tmv;
-  if (unix > 1700000000UL && localtime_r(&t, &tmv)) snprintf(buf, sizeof(buf), "%.16s  %02d:%02d:%02d", homeName, tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
-  else                                              snprintf(buf, sizeof(buf), "%.16s  --:--:--", homeName);
-  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-  lcd.drawString(buf, 240, 414);
-
-  // Durum satırı: yörünge verisinin yaşı (en eski uydunun) ya da sorun
-  lcd.setTextSize(1);
-  uint16_t color = greenDim;
-  if (unix < 1700000000UL) {
-    snprintf(buf, sizeof(buf), "waiting for the clock (needs WiFi)");
-    color = TFT_YELLOW;
-  } else if (satHaveMask == 0) {
-    color = TFT_YELLOW;
-    if (satHttp != 0)                           snprintf(buf, sizeof(buf), "CELESTRAK: ERROR %d - tap REF TLE to retry", satHttp);
-    else if (WiFi.status() != WL_CONNECTED)     snprintf(buf, sizeof(buf), "no WiFi - orbit data not downloaded yet");
-    else if (!satBusy && satAttemptMagic == SAT_ATTEMPT_MAGIC && unix >= satAttemptUnix && unix - satAttemptUnix < SAT_ATTEMPT_GAP_S)
-      snprintf(buf, sizeof(buf), "orbit data: next download attempt in %lu min (or tap REF TLE)", (unsigned long)((SAT_ATTEMPT_GAP_S - (unix - satAttemptUnix)) / 60 + 1));
-    else                                        snprintf(buf, sizeof(buf), "downloading orbit data...");
-  } else {
-    double oldest = 0;
-    int have = 0, totalActive = 0;
-    for (int k = 0; k < SAT_COUNT; k++) {
-      if (SAT_LIST[k].catnr == 0) continue;
-      totalActive++;
-      if (!(satHaveMask & (1u << k))) continue;
-      have++;
-      if (oldest == 0 || satOrbits[k].epochUnix < oldest) oldest = satOrbits[k].epochUnix;
-    }
-    const uint32_t ageH = (double)unix > oldest ? (uint32_t)(((double)unix - oldest) / 3600.0) : 0;
-    if (ageH > 14 * 24)    { snprintf(buf, sizeof(buf), "orbit data up to %lu days old: times may be off", (unsigned long)(ageH / 24)); color = TFT_YELLOW; }
-    else if (satHttp != 0) { snprintf(buf, sizeof(buf), "%d/%d sats - %lu h old - partial/failed (%d)", have, totalActive, (unsigned long)ageH, satHttp); color = TFT_YELLOW; }
-    else if (satBusy)      snprintf(buf, sizeof(buf), "updating...");
-    else                   snprintf(buf, sizeof(buf), "%d of %d satellites - orbit data up to %lu h old - CelesTrak", have, totalActive, (unsigned long)ageH);
-  }
-  lcd.setTextColor(color, TFT_BLACK);
-  lcd.drawString(buf, 240, 440);
-  lcd.setTextColor(greenDim, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "passes above %d deg, next %d h, local time - tap a row for the satellite", (int)SAT_MIN_EL[satMinElIdx], SAT_WINDOW_H);
-  if (msgUnread() > 0 || meshUnread > 0) {              // başka moddan gelen mesajlar: bu satırın yerine
-    buf[0] = 0;
-    if (msgUnread() > 0) snprintf(buf, sizeof(buf), "APRS: %d NEW MESSAGE%s", msgUnread(), msgUnread() > 1 ? "S" : "");
-    if (meshUnread > 0)  snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%sMESH: %d NEW MESSAGE%s", buf[0] ? "  -  " : "", (int)meshUnread, meshUnread > 1 ? "S" : "");
-    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-  }
-  lcd.setTextPadding(440);
-  lcd.drawString(buf, 240, 454);
-  lcd.setTextPadding(0);
-}
-
-static void drawSatScreen() {
-  lcd.fillScreen(TFT_BLACK);
-  lcd.drawRect(MARGIN, MARGIN, 470, 470, green);
-  uiButton(8, LB_Y, 94, LB_H, "REF TLE", satBusy);
-  uiButton(LB_PREV_X, LB_Y, LB_PREV_W, LB_H, "<", false);
-  uiButton(LB_NEXT_X, LB_Y, LB_NEXT_W, LB_H, ">", false);
-  uiButton(LB_MENU_X, LB_Y, LB_MENU_W, LB_H, "MENU", false);
-  if (satPasses == nullptr) return;                     // (bellek ayrılamadı)
-  drawSatRows();
-  drawSatFooter();
-}
-
-// Saniyede bir: süreler ilerler; bir geçiş bitince liste kayar
-static void satListTick() {
-  if (satPasses == nullptr) return;
-  const uint32_t unix = (uint32_t)time(nullptr);
-  const uint32_t sig = (uint32_t)satCountFor(-1, unix) * 2654435761UL ^ (uint32_t)satNth(0, -1, unix);
-  if (sig != satShownSig) drawSatRows(); else drawSatWaits();
-  drawSatFooter();
-}
-
-// ----- Uydu sayfası -----
-static void satFmtMHz(char* buf, size_t n, double khz, int decimals) {
-  if (khz <= 0.0) { snprintf(buf, n, "-"); return; }
-  snprintf(buf, n, "%.*f", decimals, khz / 1000.0);
-}
-
-// Şu anki yön ve yer; saniyede bir yenilenir
-static void drawSatInfoNow() {
-  char buf[72];
-  const uint32_t unix = (uint32_t)time(nullptr);
-  lcd.fillRect(15, 146, 450, 44, TFT_BLACK);
-  lcd.drawRect(15, 146, 450, 44, greenDim);
-  lcd.setTextDatum(top_center);
-  SatLook k;
-  if (!(satHaveMask & (1u << satSelSat)) || unix < 1700000000UL || !satLookAt(satOrbits[satSelSat], (double)unix, homeLat, homeLon, gpsAltitudeM(), k)) {
-    lcd.setTextSize(2);
-    lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString("no orbit data for this satellite", 240, 160);
-    return;
-  }
-  lcd.setTextSize(2);
-  lcd.setTextColor(k.elDeg > 0.0 ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "AZ %03d %-3s  EL %3d  %5d km", ((int)lround(k.azDeg)) % 360, compass16((float)k.azDeg), (int)lround(k.elDeg), (int)lround(k.rangeKm));
-  lcd.drawString(buf, 240, 151);
-  lcd.setTextSize(1);
-  lcd.setTextColor(k.sunlit ? (uint16_t)TFT_YELLOW : uiRgb(90, 145, 255), TFT_BLACK);
-  snprintf(buf, sizeof(buf), "over %.1f%c %.1f%c, %d km [%s]%s", fabs(k.subLatDeg), k.subLatDeg >= 0 ? 'N' : 'S', fabs(k.subLonDeg), k.subLonDeg >= 0 ? 'E' : 'W',
-           (int)lround(k.altKm), k.sunlit ? "SUN" : "ECL", k.elDeg > 0.0 ? " - ABOVE HORIZON" : "");
-  lcd.drawString(buf, 240, 175);
-}
-
-static void drawSatInfoPasses() {
-  char buf[96];
-  const uint32_t unix = (uint32_t)time(nullptr);
-  const int total = satCountFor(satSelSat, unix);
-  const int pages = total > 0 ? (total + SATI_ROWS - 1) / SATI_ROWS : 1;
-  if (satInfoPage >= pages) satInfoPage = pages - 1;
-  if (satInfoPage < 0) satInfoPage = 0;
-  const int first = satInfoPage * SATI_ROWS;
-  const int last = first + SATI_ROWS < total ? first + SATI_ROWS : total;
-
-  lcd.fillRect(15, 194, 450, SATI_Y0 - 194 + SATI_ROWS * SATI_H + 2, TFT_BLACK);
-  lcd.setTextSize(1);
-  lcd.setTextDatum(top_left);
-  lcd.setTextColor(greenDim, TFT_BLACK);
-  if (total > 0) snprintf(buf, sizeof(buf), "PASSES %d-%d OF %d     DAY, RISE - SET, MAX EL, DIR, SUN/ECL", first + 1, last, total);
-  else           snprintf(buf, sizeof(buf), "PASSES");
-  lcd.drawString(buf, 18, 198);
-  lcd.setTextSize(2);
-  if (total == 0) {
-    const char* msg = "none in the next 48 hours";
-    if (!(satHaveMask & (1u << satSelSat)))       msg = "no orbit data";
-    else if (!(satEnabled & (1u << satSelSat)))   msg = "switched off in SETTINGS";
-    else if (satBusy || satPassesUnix == 0)       msg = "calculating...";
-    lcd.setTextDatum(middle_center);
-    lcd.drawString(msg, 240, SATI_Y0 + 2 * SATI_H);
-    return;
-  }
-  const uint16_t eclColor = uiRgb(90, 145, 255);
-  for (int r = 0; r < last - first; r++) {
-    const SatPass& p = satPasses[satNth(first + r, satSelSat, unix)];
-    const int y = SATI_Y0 + r * SATI_H + 7;
-    const time_t ta = (time_t)p.aos, tl = (time_t)p.los;
-    struct tm a, l;
-    localtime_r(&ta, &a);
-    localtime_r(&tl, &l);
-    lcd.setTextSize(2);
-    if (p.inProgress && p.aos <= unix) {
-      snprintf(buf, sizeof(buf), "NOW   -%02d:%02d  %2d  %3s>%s", l.tm_hour, l.tm_min,
-               (int)lroundf(p.maxElDeg), compass16(p.azAosDeg), compass16(p.azLosDeg));
-    } else {
-      snprintf(buf, sizeof(buf), "%02d.%02d %02d:%02d-%02d:%02d %2d %3s>%s", a.tm_mday, a.tm_mon + 1, a.tm_hour, a.tm_min, l.tm_hour, l.tm_min,
-               (int)lroundf(p.maxElDeg), compass16(p.azAosDeg), compass16(p.azLosDeg));
-    }
-    lcd.setTextDatum(top_left);
-    lcd.setTextColor(p.aos <= unix ? (uint16_t)TFT_WHITE : satPassColor(p), TFT_BLACK);
-    lcd.drawString(buf, 18, y);
-    lcd.setTextSize(1);
-    lcd.setTextDatum(middle_right);
-    lcd.setTextColor(p.sunlit ? (uint16_t)TFT_YELLOW : eclColor, TFT_BLACK);
-    lcd.drawString(p.sunlit ? "SUN" : "ECL", 460, y + 8);
-    lcd.drawFastHLine(18, y + SATI_H - 9, 444, greenDark);
-  }
-}
-
-static void drawSatInfo() {
-  char buf[72], f1[16], f2[16];
-  const SatInfo& s = SAT_LIST[satSelSat];
-  uiTitle(s.name);
-  lcd.setTextDatum(top_center);
-  lcd.setTextSize(2);
-  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-  lcd.drawString(s.mode, 240, 52);
-  satFmtMHz(f1, sizeof(f1), s.downKHz, 3);
-  satFmtMHz(f2, sizeof(f2), s.upKHz, 3);
-  lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-  if (s.downKHz > 0) snprintf(buf, sizeof(buf), "LISTEN   %s MHz", f1);
-  else               snprintf(buf, sizeof(buf), "NORAD %lu (no freq set)", (unsigned long)s.catnr);
-  lcd.drawString(buf, 240, 76);
-  if (s.upKHz > 0 && s.toneDHz) snprintf(buf, sizeof(buf), "TRANSMIT %s MHz  TONE %d.%d", f2, s.toneDHz / 10, s.toneDHz % 10);
-  else if (s.upKHz > 0)         snprintf(buf, sizeof(buf), "TRANSMIT %s MHz", f2);
-  else                          snprintf(buf, sizeof(buf), "set freq in Web Panel");
-  lcd.setTextColor(greenBright, TFT_BLACK);
-  lcd.drawString(buf, 240, 100);
-  lcd.setTextSize(1);
-  lcd.setTextColor(green, TFT_BLACK);
-  lcd.drawString(s.note, 240, 126);
-  drawSatInfoNow();
-  drawSatInfoPasses();
-  uiButton(SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H, "<", false);
-  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false);
-  uiButton(SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H, ">", false);
-}
-
-static void openSatInfo(int sat) {
-  satSelSat = sat;
-  satInfoPage = 0;
-  showScreen(SCR_SAT_INFO);
-}
-
-// ----- Geçiş sayfası -----
-// Gökyüzü çizimi: ortası tepe noktası, dış halka ufuk, kuzey yukarıda
-static void satSkyPoint(double azDeg, double elDeg, int& x, int& y) {
-  double e = elDeg < 0.0 ? 0.0 : elDeg;
-  const double r = SATP_R * (90.0 - e) / 90.0;
-  x = SATP_CX + (int)lround(r * sin(azDeg * SAT_DEG));
-  y = SATP_CY - (int)lround(r * cos(azDeg * SAT_DEG));
-}
-
-static void drawSatSky() {
-  const uint32_t unix = (uint32_t)time(nullptr);
-  lcd.fillRect(15, 50, 232, 240, TFT_BLACK);
-  lcd.drawCircle(SATP_CX, SATP_CY, SATP_R, green);                      // ufuk
-  lcd.drawCircle(SATP_CX, SATP_CY, SATP_R * 2 / 3, greenDark);          // 30 derece
-  lcd.drawCircle(SATP_CX, SATP_CY, SATP_R / 3, greenDark);              // 60 derece
-  lcd.drawFastHLine(SATP_CX - SATP_R, SATP_CY, 2 * SATP_R, greenDark);
-  lcd.drawFastVLine(SATP_CX, SATP_CY - SATP_R, 2 * SATP_R, greenDark);
-  lcd.setTextSize(2);
-  lcd.setTextDatum(middle_center);
-  lcd.setTextColor(greenBright, TFT_BLACK);
-  lcd.drawString("N", SATP_CX, SATP_CY - SATP_R - 11);
-  lcd.drawString("S", SATP_CX, SATP_CY + SATP_R + 12);
-  lcd.drawString("E", SATP_CX + SATP_R + 10, SATP_CY);
-  lcd.drawString("W", SATP_CX - SATP_R - 10, SATP_CY);
-  for (int i = 1; i < satArcN; i++) {                                   // geçişin yolu (iki piksel kalın)
-    lcd.drawLine(satArcX[i - 1], satArcY[i - 1], satArcX[i], satArcY[i], TFT_WHITE);
-    lcd.drawLine(satArcX[i - 1] + 1, satArcY[i - 1], satArcX[i] + 1, satArcY[i], TFT_WHITE);
-  }
-  if (satArcN > 1) {
-    lcd.fillCircle(satArcX[0], satArcY[0], 5, greenBright);             // doğuş: dolu, batış: boş halka
-    lcd.fillCircle(satArcX[satArcN - 1], satArcY[satArcN - 1], 5, TFT_BLACK);
-    lcd.drawCircle(satArcX[satArcN - 1], satArcY[satArcN - 1], 5, greenBright);
-  }
-  SatLook k;
-  if (unix >= satSelPass.aos && unix <= satSelPass.los && satLookAt(satOrbits[satSelSat], (double)unix, homeLat, homeLon, gpsAltitudeM(), k)) {
-    int x, y;
-    satSkyPoint(k.azDeg, k.elDeg, x, y);
-    lcd.fillCircle(x, y, 7, k.sunlit ? (uint16_t)TFT_YELLOW : uiRgb(90, 145, 255));
-    lcd.drawCircle(x, y, 8, TFT_BLACK);
-  }
-}
-
-// Saniyede bir yenilenen bölümler: geri sayım, anlık yön, güneşlenme, ayarlanacak frekanslar, zaman çubuğu
-static void drawSatPassLive() {
-  char buf[96], f1[16], f2[16];
-  const SatInfo& s = SAT_LIST[satSelSat];
-  const SatPass& p = satSelPass;
-  const uint32_t unix = (uint32_t)time(nullptr);
-  const bool up = unix >= p.aos && unix <= p.los, over = unix > p.los;
-  const int state = over ? 2 : up ? 1 : 0;
-  if (state != satPassState) {                          // sayfa yeni açıldı ya da geçiş başladı / bitti
-    satPassState = state;
-    drawSatSky();
-    drawSatAlarmButton();
-  } else if (up) {
-    drawSatSky();                                       // nokta ilerler
-  }
-  if (satAlarmFullMs != 0 && millis() - satAlarmFullMs >= 3000) {
-    satAlarmFullMs = 0;
-    drawSatAlarmButton();
-  }
-
-  // Geri sayım + SUN/ECL rozeti
-  lcd.fillRect(250, 50, 215, 56, TFT_BLACK);
-  lcd.setTextDatum(top_left);
-  lcd.setTextSize(1);
-  lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString(over ? "THIS PASS" : up ? "IN PROGRESS - SETS IN" : "RISES IN", 252, 54);
-  SatLook k;
-  const bool live = up && satLookAt(satOrbits[satSelSat], (double)unix, homeLat, homeLon, gpsAltitudeM(), k);
-  const bool sunNow = live ? k.sunlit : p.sunlit;
-  const uint16_t eclColor = uiRgb(90, 145, 255);
-  lcd.drawRect(422, 51, 40, 14, sunNow ? (uint16_t)TFT_YELLOW : eclColor);
-  lcd.setTextDatum(middle_center);
-  lcd.setTextColor(sunNow ? (uint16_t)TFT_YELLOW : eclColor, TFT_BLACK);
-  lcd.drawString(sunNow ? "SUN" : "ECL", 442, 58);
-
-  lcd.setTextDatum(top_left);
-  lcd.setTextSize(3);
-  if (over) {
-    lcd.setTextColor(greenDim, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "ENDED");
-  } else {
-    const uint32_t w = up ? p.los - unix : p.aos - unix;
-    lcd.setTextColor(up || w < 600 ? (uint16_t)TFT_YELLOW : greenBright, TFT_BLACK);
-    if (w >= 3600) snprintf(buf, sizeof(buf), "%lu:%02lu:%02lu", (unsigned long)(w / 3600), (unsigned long)((w / 60) % 60), (unsigned long)(w % 60));
-    else           snprintf(buf, sizeof(buf), "%lu:%02lu", (unsigned long)(w / 60), (unsigned long)(w % 60));
-  }
-  lcd.drawString(buf, 252, 70);
-
-  // Frekanslar. Uydu yaklaşırken sesi daha yüksek frekansta duyulur, uzaklaşırken daha
-  // alçakta (Doppler); gönderirken tersine ayarlanır. Geçiş sürerken o anki değerler,
-  // öncesinde doğuştaki ve batıştaki değerler yazılır.
-  const double C_KMS = 299792.458;
-  lcd.fillRect(15, 294, 450, 84, TFT_BLACK);
-  lcd.setTextSize(2);
-  lcd.setTextDatum(top_left);
-  satFmtMHz(f1, sizeof(f1), s.downKHz, 3);
-  lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "LISTEN %s", f1);
-  lcd.drawString(buf, 18, 296);
-  satFmtMHz(f2, sizeof(f2), s.upKHz, 3);
-  lcd.setTextColor(greenBright, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "SEND   %s", f2);
-  lcd.drawString(buf, 18, 320);
-  lcd.setTextDatum(top_right);
-  if (live) {
-    satFmtMHz(f1, sizeof(f1), s.downKHz * (1.0 - k.rangeRateKmS / C_KMS), 4);
-    satFmtMHz(f2, sizeof(f2), s.upKHz * (1.0 + k.rangeRateKmS / C_KMS), 4);
-    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "tune %s", f1);
-    lcd.drawString(buf, 462, 296);
-    lcd.setTextColor(greenBright, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "tune %s", f2);
-    lcd.drawString(buf, 462, 320);
-  } else if (s.downKHz > 0) {
-    satFmtMHz(f1, sizeof(f1), s.downKHz * (1.0 - satSelRrAos / C_KMS), 3);
-    satFmtMHz(f2, sizeof(f2), s.downKHz * (1.0 - satSelRrLos / C_KMS), 3);
-    lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%s > %s", f1, f2);
-    lcd.drawString(buf, 462, 296);
-    if (s.upKHz > 0) {
-      satFmtMHz(f1, sizeof(f1), s.upKHz * (1.0 + satSelRrAos / C_KMS), 3);
-      satFmtMHz(f2, sizeof(f2), s.upKHz * (1.0 + satSelRrLos / C_KMS), 3);
-      snprintf(buf, sizeof(buf), "%s > %s", f1, f2);
-      lcd.drawString(buf, 462, 320);
-    }
-  }
-  lcd.setTextSize(1);
-  lcd.setTextDatum(top_left);
-  lcd.setTextColor(green, TFT_BLACK);
-  if (s.toneDHz) snprintf(buf, sizeof(buf), "%s, tone %d.%d Hz  |  right: %s", s.mode, s.toneDHz / 10, s.toneDHz % 10, live ? "corrected for Doppler, now" : "MHz at rise > at set");
-  else           snprintf(buf, sizeof(buf), "%s  |  right: %s", s.mode, live ? "corrected for Doppler, now" : "MHz at rise > at set");
-  lcd.drawString(buf, 18, 343);
-  lcd.setTextSize(2);
-  lcd.setTextDatum(top_center);
-  if (live) {
-    lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "AZ %03d %-3s  EL %2d  %4d km", ((int)lround(k.azDeg)) % 360, compass16((float)k.azDeg), (int)lround(k.elDeg), (int)lround(k.rangeKm));
-    lcd.drawString(buf, 240, 358);
-  }
-
-  // Zaman çubuğu: doğuştan batışa; işaret şu anı gösterir
-  lcd.fillRect(15, 380, 450, 20, TFT_BLACK);
-  lcd.drawRect(20, 384, 440, 10, green);
-  const int xm = 20 + (int)(440.0f * (float)(p.tca - p.aos) / (float)(p.los - p.aos + 1));
-  lcd.drawFastVLine(xm, 381, 16, greenBright);                          // en yüksek an
-  if (up) {
-    const int w = (int)(438.0f * (float)(unix - p.aos) / (float)(p.los - p.aos + 1));
-    lcd.fillRect(21, 385, w, 8, TFT_YELLOW);
-  } else if (over) {
-    lcd.fillRect(21, 385, 438, 8, greenDark);
-  }
-}
-
-static void drawSatAlarmButton() {
-  if (satAlarmFullMs != 0 && millis() - satAlarmFullMs < 3000) {
-    uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "FULL 6/6", true);
-    lcd.setTextDatum(top_center);
-    lcd.setTextSize(1);
-    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.drawString("ALARMS FULL (6/6)", SP3_ALARM_X + SP3_W / 2, SATB_Y - 12);
-    return;
-  }
-  lcd.fillRect(SP3_ALARM_X - 8, SATB_Y - 13, SP3_W + 16, 12, TFT_BLACK);
-  const uint32_t unix = (uint32_t)time(nullptr);
-  if (unix >= satSelPass.aos) { uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "ALARM -", false); return; }
-  const bool on = satAlarmFind(satSelSat, satSelPass.aos) >= 0;
-  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, on ? "ALARM ON" : "ALARM OFF", on);
-}
-
-static void drawSatPass() {
-  char buf[64];
-  const SatPass& p = satSelPass;
-  const time_t ta = (time_t)p.aos, tt = (time_t)p.tca, tl = (time_t)p.los;
-  struct tm a, t, l;
-  localtime_r(&ta, &a);
-  localtime_r(&tt, &t);
-  localtime_r(&tl, &l);
-  if (p.inProgress) snprintf(buf, sizeof(buf), "%s  IN PROGRESS", SAT_LIST[satSelSat].name);
-  else              snprintf(buf, sizeof(buf), "%s  %02d.%02d  %02d:%02d", SAT_LIST[satSelSat].name, a.tm_mday, a.tm_mon + 1, a.tm_hour, a.tm_min);
-  uiTitle(buf);
-
-  lcd.setTextSize(2);
-  lcd.setTextDatum(top_left);
-  lcd.setTextColor(satPassColor(p), TFT_BLACK);
-  snprintf(buf, sizeof(buf), "MAX %d deg", (int)lroundf(p.maxElDeg));
-  lcd.drawString(buf, 252, 110);
-  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "at %02d:%02d:%02d %s", t.tm_hour, t.tm_min, t.tm_sec, compass16(p.azTcaDeg));
-  lcd.drawString(buf, 252, 132);
-  if (p.inProgress) {
-    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.drawString("IN PROGRESS", 252, 162);
-    lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "started before calc");
-    lcd.drawString(buf, 252, 184);
-  } else {
-    lcd.setTextColor(greenBright, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "RISE %02d:%02d:%02d", a.tm_hour, a.tm_min, a.tm_sec);
-    lcd.drawString(buf, 252, 162);
-    lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "from %s (%03d)", compass16(p.azAosDeg), ((int)lroundf(p.azAosDeg)) % 360);
-    lcd.drawString(buf, 252, 184);
-  }
-  lcd.setTextColor(greenBright, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "SET  %02d:%02d:%02d", l.tm_hour, l.tm_min, l.tm_sec);
-  lcd.drawString(buf, 252, 214);
-  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "toward %s (%03d)", compass16(p.azLosDeg), ((int)lroundf(p.azLosDeg)) % 360);
-  lcd.drawString(buf, 252, 236);
-  lcd.setTextColor(green, TFT_BLACK);
-  if (p.inProgress) snprintf(buf, sizeof(buf), "REM  %lu:%02lu", (unsigned long)((p.los - p.aos) / 60), (unsigned long)((p.los - p.aos) % 60));
-  else              snprintf(buf, sizeof(buf), "LASTS %lu:%02lu", (unsigned long)((p.los - p.aos) / 60), (unsigned long)((p.los - p.aos) % 60));
-  lcd.drawString(buf, 252, 266);
-
-  satPassState = -1;                                    // gökyüzü çizimi ve ALARM düğmesi de çizilsin
-  drawSatPassLive();
-  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
-  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, "DOPPLER", false);
-}
-
-// ----- Doppler adım tablosu & Doğrusal Aktarıcı (Linear Transponder) modu -----
-// Frekanslar 100 Hz biriminde tutulur: 5 kHz, 2.5 kHz, 1 kHz adımlar veya 100 Hz doğrusal çift.
-struct DopRow { uint32_t unixTime; int32_t down100Hz, up100Hz; };
-const int DOP_ROWS = 12, DOP_Y0 = 136, DOP_H = 21;
-static DopRow  dopRows[DOP_ROWS];
-static int     dopCount = 0;
-static uint8_t dopViewMode = DOP_5K;
-
-static void satDopplerBuild() {
-  const SatInfo& s = SAT_LIST[satSelSat];
-  const double C_KMS = 299792.458;
-  const double altM = gpsAltitudeM();
-  dopCount = 0;
-  if (s.downKHz == 0) return;
-
-  if (dopViewMode == DOP_LIN) {
-    // Doğrusal aktarıcı (SSB/CW, RS-44 / FO-29): geçiş boyunca eşit aralıklı 100 Hz kesin çiftler
-    const uint32_t span = satSelPass.los > satSelPass.aos ? (satSelPass.los - satSelPass.aos) : 1;
-    for (int i = 0; i < DOP_ROWS; i++) {
-      const uint32_t t = satSelPass.aos + (uint32_t)(((uint64_t)span * (uint64_t)i) / (uint64_t)(DOP_ROWS - 1));
-      SatLook k;
-      if (!satLookAt(satOrbits[satSelSat], (double)t, homeLat, homeLon, altM, k)) continue;
-      dopRows[dopCount].unixTime  = t;
-      dopRows[dopCount].down100Hz = (int32_t)llround(s.downKHz * (1.0 - k.rangeRateKmS / C_KMS) * 10.0);
-      dopRows[dopCount].up100Hz   = s.upKHz > 0 ? (int32_t)llround(s.upKHz * (1.0 + k.rangeRateKmS / C_KMS) * 10.0) : 0;
-      dopCount++;
-    }
-    return;
-  }
-
-  const double  stepKhz = (dopViewMode == DOP_5K) ? 5.0 : (dopViewMode == DOP_2K5) ? 2.5 : 1.0;
-  const int32_t step100 = (dopViewMode == DOP_5K) ? 50  : (dopViewMode == DOP_2K5) ? 25  : 10;
-  for (uint32_t t = satSelPass.aos; t <= satSelPass.los && dopCount < DOP_ROWS; t += 3) {
-    SatLook k;
-    if (!satLookAt(satOrbits[satSelSat], (double)t, homeLat, homeLon, altM, k)) continue;
-    const int32_t dn100 = (int32_t)llround(s.downKHz * (1.0 - k.rangeRateKmS / C_KMS) / stepKhz) * step100;
-    const int32_t up100 = s.upKHz > 0 ? (int32_t)llround(s.upKHz * (1.0 + k.rangeRateKmS / C_KMS) / stepKhz) * step100 : 0;
-    if (dopCount > 0 && dopRows[dopCount - 1].down100Hz == dn100 && dopRows[dopCount - 1].up100Hz == up100) continue;
-    dopRows[dopCount].unixTime  = t;
-    dopRows[dopCount].down100Hz = dn100;
-    dopRows[dopCount].up100Hz   = up100;
-    dopCount++;
-  }
-}
-
-static void drawSatDopplerLive() {
-  char buf[72], f1[16], f2[16];
-  const SatInfo& s = SAT_LIST[satSelSat];
-  const uint32_t unix = (uint32_t)time(nullptr);
-  const bool up = unix >= satSelPass.aos && unix <= satSelPass.los, over = unix > satSelPass.los;
-  SatLook k;
-  const bool have = satLookAt(satOrbits[satSelSat], (double)unix, homeLat, homeLon, gpsAltitudeM(), k);
-  lcd.setTextDatum(top_center);
-  lcd.setTextPadding(450);
-  lcd.setTextSize(1);
-  lcd.setTextColor(greenDim, TFT_BLACK);
-  if (over)    snprintf(buf, sizeof(buf), "PASS ENDED - where the satellite is now");
-  else if (up) snprintf(buf, sizeof(buf), "POINT THE ANTENNA HERE - sets in %lu:%02lu [%s]", (unsigned long)((satSelPass.los - unix) / 60), (unsigned long)((satSelPass.los - unix) % 60), (have && k.sunlit) ? "SUN" : "ECL");
-  else         snprintf(buf, sizeof(buf), "BELOW THE HORIZON - rises in %lu:%02lu from %s (%03d)", (unsigned long)((satSelPass.aos - unix) / 60), (unsigned long)((satSelPass.aos - unix) % 60), compass16(satSelPass.azAosDeg), ((int)lroundf(satSelPass.azAosDeg)) % 360);
-  lcd.drawString(buf, 240, 50);
-  lcd.setTextSize(3);
-  lcd.setTextColor(up ? (uint16_t)TFT_YELLOW : greenDim, TFT_BLACK);
-  if (have) snprintf(buf, sizeof(buf), "AZ %03d %-3s  EL %+d", ((int)lround(k.azDeg)) % 360, compass16((float)k.azDeg), (int)lround(k.elDeg));
-  else      snprintf(buf, sizeof(buf), "AZ ---  EL --");
-  lcd.drawString(buf, 240, 64);
-  lcd.setTextSize(1);
-  lcd.setTextColor(up ? (dopViewMode == DOP_LIN ? (uint16_t)TFT_YELLOW : greenBright) : greenDim, TFT_BLACK);
-  if (up && have && s.downKHz > 0) {
-    const double C_KMS = 299792.458;
-    satFmtMHz(f1, sizeof(f1), s.downKHz * (1.0 - k.rangeRateKmS / C_KMS), 4);
-    satFmtMHz(f2, sizeof(f2), s.upKHz * (1.0 + k.rangeRateKmS / C_KMS), 4);
-    if (s.upKHz > 0) snprintf(buf, sizeof(buf), "%s: RX %s  TX %s MHz (100 Hz)", dopViewMode == DOP_LIN ? "LINEAR NOW" : "exact now", f1, f2);
-    else             snprintf(buf, sizeof(buf), "exact now: RX %s MHz", f1);
-  } else {
-    snprintf(buf, sizeof(buf), "AZ: compass direction, EL: degrees above the horizon");
-  }
-  lcd.drawString(buf, 240, 96);
-  lcd.setTextPadding(0);
-
-  // Tablo: şu an geçerli satır sarı
-  const int dec = (dopViewMode == DOP_LIN || dopViewMode == DOP_2K5) ? 4 : 3;
-  lcd.setTextDatum(top_left);
-  lcd.setTextSize(2);
-  for (int i = 0; i < dopCount; i++) {
-    const bool cur = up && unix >= dopRows[i].unixTime && (i + 1 == dopCount || unix < dopRows[i + 1].unixTime);
-    const bool past = over || (unix >= dopRows[i].unixTime && !cur);
-    const time_t tt = (time_t)dopRows[i].unixTime;
-    struct tm tmv;
-    localtime_r(&tt, &tmv);
-    satFmtMHz(f1, sizeof(f1), (double)dopRows[i].down100Hz / 10.0, dec);
-    if (dopRows[i].up100Hz > 0) satFmtMHz(f2, sizeof(f2), (double)dopRows[i].up100Hz / 10.0, dec); else snprintf(f2, sizeof(f2), "-");
-    snprintf(buf, sizeof(buf), "%c %02d:%02d:%02d  %-9s %-9s", cur ? '>' : ' ', tmv.tm_hour, tmv.tm_min, tmv.tm_sec, f1, f2);
-    lcd.setTextColor(cur ? (uint16_t)TFT_YELLOW : past ? greenDim : greenBright, TFT_BLACK);
-    lcd.drawString(buf, 22, DOP_Y0 + i * DOP_H);
-  }
-}
-
-static void drawSatDoppler() {
-  char buf[48];
-  snprintf(buf, sizeof(buf), "%s DOPPLER", SAT_LIST[satSelSat].name);
-  uiTitle(buf);
-  satDopplerBuild();
-  lcd.setTextSize(1);
-  lcd.setTextDatum(top_left);
-  lcd.setTextColor(green, TFT_BLACK);
-  lcd.drawString("FROM (local)", 46, DOP_Y0 - 14);
-  lcd.drawString("LISTEN MHz", 166, DOP_Y0 - 14);
-  lcd.drawString("SEND MHz", 286, DOP_Y0 - 14);
-  lcd.setTextColor(dopViewMode == DOP_LIN ? (uint16_t)TFT_YELLOW : greenDim, TFT_BLACK);
-  lcd.drawString(dopViewMode == DOP_LIN ? "100 Hz LIN" : DOP_MODE_LABEL[dopViewMode], 392, DOP_Y0 - 14);
-  if (dopCount == 0) uiCenterText(SAT_LIST[satSelSat].downKHz ? "No orbit data for this pass." : "No frequency configured.", 220, greenDim);
-  drawSatDopplerLive();
-  uiButton(SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H, "BACK", false);
-  snprintf(buf, sizeof(buf), "STEP: %s", DOP_MODE_LABEL[dopViewMode]);
-  uiButton(SATP_ALARM_X, SATB_Y, SATP_BTN_W, SATB_H, buf, dopViewMode == DOP_LIN);
-}
-
-static void openSatPass(int index) {
-  if (index < 0 || index >= satPassCount) return;
-  satSelPass = satPasses[index];
-  satSelSat = satSelPass.sat;
-  dopViewMode = satIsLinear(satSelSat) ? (uint8_t)DOP_LIN : satDopStepIdx;
-  // Yol ve doğuş/batıştaki Doppler bir kez hesaplanır
-  const SatOrbit& o = satOrbits[satSelSat];
-  const double altM = gpsAltitudeM();
-  SatLook k;
-  satArcN = 0;
-  for (int i = 0; i <= SATP_ARC; i++) {
-    const double t = satSelPass.aos + (double)(satSelPass.los - satSelPass.aos) * i / SATP_ARC;
-    if (!satLookAt(o, t, homeLat, homeLon, altM, k)) break;
-    int x, y;
-    satSkyPoint(k.azDeg, k.elDeg, x, y);
-    satArcX[satArcN] = (int16_t)x;
-    satArcY[satArcN] = (int16_t)y;
-    satArcN++;
-    if (i == 0)        satSelRrAos = k.rangeRateKmS;
-    if (i == SATP_ARC) satSelRrLos = k.rangeRateKmS;
-  }
-  showScreen(SCR_SAT_PASS);
-}
-
-// ----- İzlenecek uyduların seçimi -----
-static int satPickPages() { return (SAT_COUNT + SATK_ROWS - 1) / SATK_ROWS; }
-
-static void drawSatPickRow(int row) {
-  char label[40];
-  const int k = satPickPage * SATK_ROWS + row;
-  const int y = SET_Y0 + row * SET_DY;
-  if (k >= SAT_COUNT) { lcd.fillRect(SET_X, y, SET_W, SET_H, TFT_BLACK); return; }
-  snprintf(label, sizeof(label), "%-7s %.20s", SAT_LIST[k].name, SAT_LIST[k].mode);
-  drawValueRow(row, label, SAT_LIST[k].catnr == 0 ? "-" : ((satEnabled & (1u << k)) ? "ON" : "OFF"));
-}
-
-static void drawSatPick() {
-  char buf[32];
-  snprintf(buf, sizeof(buf), "SATELLITES  %d/%d", satPickPage + 1, satPickPages());
-  uiTitle(buf);
-  for (int r = 0; r < SATK_ROWS; r++) drawSatPickRow(r);
-  uiButton(SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H, "<", false);
-  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false);
-  uiButton(SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H, ">", false);
-}
-
-// Uydu ekranlarındaki dokunmalar
-static void satTap(int x, int y) {
-  const uint32_t unix = (uint32_t)time(nullptr);
-  if (satPasses == nullptr) { if (screen == SCR_SAT && inRect(x, y, LB_MENU_X, LB_Y, LB_MENU_W, LB_H)) showScreen(SCR_MENU); return; }
-  switch (screen) {
-    case SCR_SAT:
-      if (y < SATL_Y0 - 18) {                                     // üst çubuk
-        if (x >= LB_MENU_X - 4)                    showScreen(SCR_MENU);
-        else if (x < LB_PREV_X - 4) {                             // REF TLE düğmesi
-          const uint32_t nowMs = millis();
-          if (WiFi.status() == WL_CONNECTED && !satBusy && (satManualReqMs == 0 || nowMs - satManualReqMs >= 15000)) {
-            satManualReqMs = nowMs ? nowMs : 1;
-            satForceFetch = true;
-            satRetryUnix = 0;
-            satAttemptMagic = 0;
-            uiButton(8, LB_Y, 94, LB_H, "REF TLE", true);
-          }
-        }
-        else if (x >= LB_NEXT_X - 20)              { if (satListPage + 1 < satListPages(unix)) { satListPage++; drawSatRows(); } }
-        else if (x >= LB_PREV_X - 4 && x < LB_PREV_X + LB_PREV_W + 20) { if (satListPage > 0) { satListPage--; drawSatRows(); } }
-      } else if (y >= SATL_Y0 && y < SATL_Y0 + SATL_ROWS * SATL_H) {
-        const int i = satNth(satListPage * SATL_ROWS + (y - SATL_Y0) / SATL_H, -1, unix);
-        if (i >= 0) openSatInfo(satPasses[i].sat);                // satır: o uydunun sayfası
-      }
-      break;
-
-    case SCR_SAT_INFO:
-      if (inRect(x, y, SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H)) {
-        showScreen(SCR_SAT);
-      } else if (inRect(x, y, SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H)) {
-        if (satInfoPage > 0) { satInfoPage--; drawSatInfoPasses(); }
-      } else if (inRect(x, y, SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H)) {
-        if ((satInfoPage + 1) * SATI_ROWS < satCountFor(satSelSat, unix)) { satInfoPage++; drawSatInfoPasses(); }
-      } else if (y >= SATI_Y0 && y < SATI_Y0 + SATI_ROWS * SATI_H) {
-        const int i = satNth(satInfoPage * SATI_ROWS + (y - SATI_Y0) / SATI_H, satSelSat, unix);
-        if (i >= 0) openSatPass(i);
-      }
-      break;
-
-    case SCR_SAT_DOPPLER:
-      if (inRect(x, y, SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H)) {
-        showScreen(SCR_SAT_PASS);
-      } else if (inRect(x, y, SATP_ALARM_X, SATB_Y, SATP_BTN_W, SATB_H)) {
-        dopViewMode = (uint8_t)((dopViewMode + 1) % DOP_MODES);
-        drawSatDoppler();
-      }
-      break;
-    case SCR_SAT_PASS:
-      if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) {
-        showScreen(SCR_SAT_INFO);
-      } else if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) {
-        dopViewMode = satIsLinear(satSelSat) ? (uint8_t)DOP_LIN : satDopStepIdx;
-        showScreen(SCR_SAT_DOPPLER);
-      } else if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) {
-        if (unix < satSelPass.aos) {
-          const int res = satAlarmToggle(satSelSat, satSelPass.aos);
-          if (res == 1 && sndSat && sndBegin()) audioBeep(1175, 120);
-          else if (res < 0 && sndSat && sndBegin()) { audioBeep(440, 100); audioBeep(0, 50); audioBeep(330, 120); }
-          drawSatAlarmButton();
-        }
-      } else if (y < 290 && x < 244) {
-        openSatInfo(satSelSat);                                   // gökyüzü çizimine dokunmak: uydu sayfası
-      }
-      break;
-
-    default:                                                      // SCR_SAT_PICK
-      if (inRect(x, y, SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H)) {
-        showScreen(SCR_SETTINGS);
-      } else if (inRect(x, y, SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H)) {
-        if (satPickPage > 0) { satPickPage--; drawSatPick(); }
-      } else if (inRect(x, y, SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H)) {
-        if (satPickPage + 1 < satPickPages()) { satPickPage++; drawSatPick(); }
-      } else {
-        for (int r = 0; r < SATK_ROWS; r++) {
-          const int k = satPickPage * SATK_ROWS + r;
-          if (k < SAT_COUNT && SAT_LIST[k].catnr != 0 && inRect(x, y, SET_X, SET_Y0 + r * SET_DY, SET_W, SET_H)) {
-            satEnabled ^= (uint16_t)(1u << k);
-            saveSettings();
-            drawSatPickRow(r);
-            break;
-          }
-        }
-      }
-      break;
-  }
-}
+// (Uydu ekranları 40_uydu_ekran.ino dosyasındadır)
 
 // ---------- HAM RADIO: istasyon saati, işaret istasyonları, bant planı ----------
 // HOME'dan açılır; bir mod değildir (ağdan veri çekmez, appMode HOME kalır).
@@ -12925,18 +11924,10 @@ static void drawHamClockSunLine(time_t now) {
   lcd.drawString(buf, 240, 144);
 }
 
-static void drawHamClockMap() {
-  const time_t nowT = time(nullptr);
-  lcd.fillRect(HC_MAP_X, HC_MAP_Y, WORLD_W, WORLD_H, TFT_BLACK);
-  lcd.drawRect(HC_MAP_X - 1, HC_MAP_Y - 1, WORLD_W + 2, WORLD_H + 2, greenDim);
-  if (nowT < 1700000000) {
-    lcd.setTextDatum(middle_center);
-    lcd.setTextSize(2);
-    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.drawString("WAITING FOR TIME SYNC", HC_MAP_X + WORLD_W / 2, HC_MAP_Y + WORLD_H / 2);
-    return;
-  }
-  const double now = (double)nowT;
+// Dünya haritasının tabanı: gece tarafı, kara sınırları, ekvator, güneşin tepede olduğu nokta, kendi yerimiz.
+// (STATION CLOCK ve uydu haritası ortak kullanır; x0, y0 haritanın sol üst köşesi, 440 x 220)
+static void worldMapBase(int x0, int y0, double now) {
+  lcd.fillRect(x0, y0, WORLD_W, WORLD_H, TFT_BLACK);
   double decl, subLon;
   sunPosition(now, decl, subLon);
   if (fabs(decl) < 0.1) decl = decl < 0 ? -0.1 : 0.1;                   // (ekinoksta sıfıra bölmemek için)
@@ -12948,27 +11939,42 @@ static void drawHamClockMap() {
     int yT = (int)lround((90.0 - latT) * WORLD_H / 180.0);
     if (yT < 0) yT = 0;
     if (yT > WORLD_H) yT = WORLD_H;
-    if (decl > 0) { if (yT < WORLD_H) lcd.drawFastVLine(HC_MAP_X + x, HC_MAP_Y + yT, WORLD_H - yT, night); }      // kuzey yazı: gece çizginin güneyinde
-    else          { if (yT > 0)       lcd.drawFastVLine(HC_MAP_X + x, HC_MAP_Y, yT, night); }
+    if (decl > 0) { if (yT < WORLD_H) lcd.drawFastVLine(x0 + x, y0 + yT, WORLD_H - yT, night); }      // kuzey yazı: gece çizginin güneyinde
+    else          { if (yT > 0)       lcd.drawFastVLine(x0 + x, y0, yT, night); }
   }
   // Kara sınırları
   int px = -1, py = -1;
   for (size_t i = 0; i + 2 < sizeof(WORLD_OUTLINE); i += 3) {
     const int x = pgm_read_byte(&WORLD_OUTLINE[i]) | (pgm_read_byte(&WORLD_OUTLINE[i + 1]) << 8), y = pgm_read_byte(&WORLD_OUTLINE[i + 2]);
     if (y == 255) { px = -1; continue; }
-    if (px >= 0 && abs(x - px) < WORLD_W / 2) lcd.drawLine(HC_MAP_X + px, HC_MAP_Y + py, HC_MAP_X + x, HC_MAP_Y + y, green);
+    if (px >= 0 && abs(x - px) < WORLD_W / 2) lcd.drawLine(x0 + px, y0 + py, x0 + x, y0 + y, green);
     px = x;
     py = y;
   }
-  lcd.drawFastHLine(HC_MAP_X, HC_MAP_Y + WORLD_H / 2, WORLD_W, greenDark);     // ekvator
-  lcd.drawRect(HC_MAP_X - 1, HC_MAP_Y - 1, WORLD_W + 2, WORLD_H + 2, greenDim);
+  lcd.drawFastHLine(x0, y0 + WORLD_H / 2, WORLD_W, greenDark);     // ekvator
+  lcd.drawRect(x0 - 1, y0 - 1, WORLD_W + 2, WORLD_H + 2, greenDim);
   // Güneşin tam tepede olduğu nokta ve kendi yerimiz
-  const int sx = HC_MAP_X + (int)((subLon + 180.0) * WORLD_W / 360.0), sy = HC_MAP_Y + (int)((90.0 - decl) * WORLD_H / 180.0);
+  const int sx = x0 + (int)((subLon + 180.0) * WORLD_W / 360.0), sy = y0 + (int)((90.0 - decl) * WORLD_H / 180.0);
   lcd.fillCircle(sx, sy, 5, TFT_YELLOW);
-  const int hx = HC_MAP_X + (int)((homeLon + 180.0) * WORLD_W / 360.0), hy = HC_MAP_Y + (int)((90.0 - homeLat) * WORLD_H / 180.0);
+  const int hx = x0 + (int)((homeLon + 180.0) * WORLD_W / 360.0), hy = y0 + (int)((90.0 - homeLat) * WORLD_H / 180.0);
   lcd.drawCircle(hx, hy, 4, TFT_WHITE);
   lcd.drawFastHLine(hx - 7, hy, 15, TFT_WHITE);
   lcd.drawFastVLine(hx, hy - 7, 15, TFT_WHITE);
+}
+
+
+static void drawHamClockMap() {
+  const time_t nowT = time(nullptr);
+  lcd.fillRect(HC_MAP_X, HC_MAP_Y, WORLD_W, WORLD_H, TFT_BLACK);
+  lcd.drawRect(HC_MAP_X - 1, HC_MAP_Y - 1, WORLD_W + 2, WORLD_H + 2, greenDim);
+  if (nowT < 1700000000) {
+    lcd.setTextDatum(middle_center);
+    lcd.setTextSize(2);
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    lcd.drawString("WAITING FOR TIME SYNC", HC_MAP_X + WORLD_W / 2, HC_MAP_Y + WORLD_H / 2);
+    return;
+  }
+  worldMapBase(HC_MAP_X, HC_MAP_Y, (double)nowT);
 }
 
 // Saniyede bir yenilenen bölüm: saatler; harita dakikada bir
@@ -14369,539 +13375,7 @@ static void logTap(int x, int y) {
   }
 }
 
-// ---------- GPS (HOME > GPS) ----------
-// Kartta boşta kalan tek uç IO19'dur: ikinci USB girişinin ("USB" yazan) D- hattı, J5 bağlantısında da var.
-// GPS modülünün TX ucu oraya bağlanır (VCC -> 3V3, GND -> GND). Kart "UART" girişinden beslenir ve
-// programlanır; "USB" girişine bir şey takılmaz. NMEA; hız kendiliğinden bulunur (önce son çalışan hız, sonra
-// sırayla ötekiler). Alıcı ayarı kapalıyken uca dokunulmaz. GPS sayfası açıkken gelen cümleler seri porta yazılır.
-const int PIN_GPS_RX = 19;
-enum { GSET_RX = 0, GSET_STATUS, GSET_POS, GSET_GRID, GSET_MOVE, GSET_TIME, GSET_USE, GSET_ROWS };
-const int GSKY_BTN_X = 20, GSKY_BTN_W = 120;            // GPS sayfasında SKY düğmesi (BACK'in solu)
-static bool     gpsOn = false, gpsStarted = false;       // NVS: gps
-static char     gpsLine[100];
-static int      gpsLen = 0;
-static uint32_t gpsBytes = 0, gpsSentences = 0, gpsBad = 0, gpsLastByteMs = 0, gpsFixMs = 0, gpsDrawMs = 0;
-static bool     gpsValid = false;                        // son RMC "A" (geçerli) idi
-static double   gpsLat = 0, gpsLon = 0;
-static float    gpsAltM = NAN, gpsKmh = NAN, gpsCourse = NAN, gpsHdop = NAN;
-static int      gpsSats = -1;
-static char     gpsUtc[24] = "", gpsNote[28] = "";
-const int GPS_BAUDS = 6;
-static const uint32_t GPS_BAUD[GPS_BAUDS] = {9600, 38400, 115200, 4800, 19200, 57600};
-static uint8_t  gpsBaudIdx = 0;                          // NVS: gpsbd (son çalışan hız)
-static bool     gpsLocked = false;                       // bu hızda geçerli cümle geldi
-static uint32_t gpsScanMs = 0, gpsScanBytes = 0, gpsGoodMs = 0;
-static bool     gpsAuto = false;                         // NVS "gpsauto": konum ayarını GPS'ten kendiliğinden güncelle
-static uint32_t gpsAutoMs = 0;
-static bool     gpsClockSet = false;                     // sistem saati en son GPS'ten kuruldu
-static uint32_t gpsClockMs = 0;
-const float     GPS_AUTO_KM = 0.5f;                      // bu kadar uzaklaşınca konum ayarı yenilenir
-const int       GPS_SKY_MAX = 40;
-static GpsSat   gpsSky[GPS_SKY_MAX], gpsSkyPend[GPS_SKY_MAX];
-static int      gpsSkyN = 0, gpsSkyPendN = 0, gpsSkyPendSys = -1;
-static uint32_t gpsSkySysMs[5] = {0, 0, 0, 0, 0};
-struct GpsUsedSat { uint8_t sys; uint8_t prn; };
-static GpsUsedSat gpsUsed[32];                           // GSA: konumda kullanılan uydular (sistem + PRN)
-static int      gpsUsedN = 0, gpsFixType = 0;            // 1 yok, 2 2D, 3 3D
-static uint8_t  gpsGsaSeenMask = 0;
-static bool     gpsGsaNewCycle = true;
-static uint32_t gpsConsecBad = 0;                        // arka arkaya bozuk bayt/cümle (hız kilidini korumak için)
-static uint32_t gpsGsaMs = 0, gpsSkyDrawMs = 0;
-static bool     gpsSkyDirty = false;
-static uint8_t  gpsSample[32];                           // hız ararken gelen ilk baytlar (tanı için seri porta)
-static int      gpsSampleN = 0;
-
-// Hız ararken o hızda gelen ilk baytları yazar: "$GP..." görünmüyorsa kablo, toprak ya da hız sorunudur
-// Ayrıntılı GPS günlüğü (cümleler, ham baytlar, hız denemeleri) seri porta yazılsın mı. Kapalıyken yalnızca
-// alıcının açılması, hızın bulunması, saatin ve konumun kurulması yazılır.
-const bool GPS_SERIAL_LOG = false;
-
-static void gpsDumpSample(uint32_t n) {
-  if (!GPS_SERIAL_LOG) return;
-  char hex[32 * 3 + 1], asc[33];
-  for (int i = 0; i < gpsSampleN; i++) {
-    snprintf(hex + i * 3, 4, "%02X ", gpsSample[i]);
-    asc[i] = gpsSample[i] >= 32 && gpsSample[i] < 127 ? (char)gpsSample[i] : '.';
-  }
-  hex[gpsSampleN * 3] = 0;
-  asc[gpsSampleN] = 0;
-  Serial.printf("GPS: %lu baud, 2.5 s'de %lu bayt: %s| %s\n", (unsigned long)GPS_BAUD[gpsBaudIdx], (unsigned long)n, hex, asc);
-}
-
-static void gpsOpen() {
-  if (gpsStarted) Serial1.end();
-  Serial1.setRxBufferSize(1024);                         // uzun loop() duraklamalarında FIFO taşmasın
-  Serial1.begin(GPS_BAUD[gpsBaudIdx], SERIAL_8N1, PIN_GPS_RX, -1);
-  gpsStarted = true;
-  gpsLocked = false;
-  gpsLen = 0;
-  gpsConsecBad = 0;
-  gpsScanMs = millis();
-  gpsScanBytes = gpsBytes;
-  gpsSampleN = 0;
-}
-
-static void gpsBegin() {
-  if (gpsStarted) return;
-  pinMode(PIN_GPS_RX, INPUT_PULLUP);                    // (ucu USB'den alıp giriş yapar)
-  gpsBytes = gpsSentences = gpsBad = 0;
-  gpsConsecBad = 0;
-  gpsValid = false;
-  gpsSats = -1;
-  gpsOpen();
-  Serial.printf("GPS: alici acildi (IO19, %lu baud ile basliyor)\n", (unsigned long)GPS_BAUD[gpsBaudIdx]);
-}
-
-static void gpsEnd() {
-  if (!gpsStarted) return;
-  Serial1.end();
-  gpsStarted = false;
-  gpsValid = false;
-}
-
-static void gpsLoad() {
-  Preferences prefs;
-  prefs.begin("airradar", true);
-  gpsOn = prefs.getUChar("gps", 0) != 0;
-  gpsBaudIdx = prefs.getUChar("gpsbd", 0) % GPS_BAUDS;
-  gpsAuto = prefs.getUChar("gpsauto", 0) != 0;
-  prefs.end();
-  if (gpsOn) gpsBegin();
-}
-
-// Konum şu an güvenilir mi? (son 5 saniyede geçerli bir konum cümlesi geldi)
-static bool gpsHasFix() { return gpsStarted && gpsValid && millis() - gpsFixMs < 5000; }
-static double gpsAltitudeM() {
-  if (gpsHasFix() && !isnan(gpsAltM) && gpsAltM > -500.0f && gpsAltM < 10000.0f) return (double)gpsAltM;
-  return 0.0;
-}
-
-static void gpsMyPos(double& lat, double& lon, uint8_t& src) {
-  if (gpsHasFix()) { lat = gpsLat; lon = gpsLon; src = 2; }
-  else             { lat = homeLat; lon = homeLon; src = 1; }
-}
-
-// 1970'ten beri gün (proleptik Gregoryen; timegm yerine)
-static int64_t gpsDaysFromCivil(int y, unsigned m, unsigned d) {
-  y -= m <= 2;
-  const int era = (y >= 0 ? y : y - 399) / 400;
-  const unsigned yoe = (unsigned)(y - era * 400);
-  const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-  const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-  return (int64_t)era * 146097 + (int64_t)doe - 719468;
-}
-
-// Geçerli RMC'nin saatiyle sistem saatini kurar: saat hiç kurulmamışsa ya da 2 saniyeden çok kaymışsa
-// (WiFi yokken internet saati gelmez). En çok dakikada bir.
-static void gpsSetClock(const char* hhmmss, const char* ddmmyy) {
-  auto d2 = [](const char* p) { return (p[0] - '0') * 10 + (p[1] - '0'); };
-  for (int i = 0; i < 6; i++) if (!isdigit((unsigned char)hhmmss[i]) || !isdigit((unsigned char)ddmmyy[i])) return;
-  const int hh = d2(hhmmss), mi = d2(hhmmss + 2), ss = d2(hhmmss + 4), dd = d2(ddmmyy), mo = d2(ddmmyy + 2), yy = d2(ddmmyy + 4);
-  if (yy < 24 || mo < 1 || mo > 12 || dd < 1 || dd > 31 || hh > 23 || mi > 59 || ss > 60) return;
-  const int64_t epoch = gpsDaysFromCivil(2000 + yy, (unsigned)mo, (unsigned)dd) * 86400 + hh * 3600 + mi * 60 + ss;
-  const time_t cur = time(nullptr);
-  const bool unset = cur < 1700000000;
-  const int64_t diff = (int64_t)cur - epoch;
-  if (!unset && diff > -2 && diff < 2) return;
-  if (!unset && gpsClockMs != 0 && millis() - gpsClockMs < 60000) return;
-  struct timeval tv;
-  tv.tv_sec = (time_t)epoch;
-  tv.tv_usec = 0;
-  settimeofday(&tv, nullptr);
-  gpsClockSet = true;
-  gpsClockMs = millis();
-  if (unset) Serial.printf("Saat GPS'ten kuruldu: 20%02d-%02d-%02d %02d:%02d:%02d UTC (saat kurulmamisti)\n", yy, mo, dd, hh, mi, ss);
-  else       Serial.printf("Saat GPS'ten duzeltildi: 20%02d-%02d-%02d %02d:%02d:%02d UTC (fark %lld s)\n", yy, mo, dd, hh, mi, ss, (long long)diff);
-}
-
-static int gpsSysOf(const char* talker) {
-  if (!strncmp(talker, "GP", 2)) return 0;
-  if (!strncmp(talker, "GL", 2)) return 1;
-  if (!strncmp(talker, "GA", 2)) return 2;
-  if (!strncmp(talker, "GB", 2) || !strncmp(talker, "BD", 2)) return 3;
-  return 4;
-}
-
-// GSV: her sistemin mesaj dizisi tamamlanınca o sistemin uyduları gökyüzü tablosunda yenilenir
-static void gpsParseGsv(char** f, int n, int sys) {
-  const int total = atoi(f[1]), num = atoi(f[2]);
-  if (total < 1 || num < 1 || num > total) return;
-  if (num == 1 || gpsSkyPendSys != sys) { gpsSkyPendN = 0; gpsSkyPendSys = sys; }
-  const int cnt = (n - 4) / 4 < 4 ? (n - 4) / 4 : 4;      // (NMEA 4.1: sonda sinyal numarası alanı)
-  for (int j = 0; j < cnt; j++) {
-    const int k = 4 + 4 * j;
-    if (!f[k][0] || gpsSkyPendN >= GPS_SKY_MAX) continue;
-    GpsSat& g = gpsSkyPend[gpsSkyPendN];
-    g.prn = (uint8_t)constrain(atoi(f[k]), 0, 255);
-    g.el = (k + 1 < n && f[k + 1][0]) ? (uint8_t)constrain(atoi(f[k + 1]), 0, 90) : 255;      // 255: bilinmiyor
-    g.az = (k + 2 < n && f[k + 2][0]) ? (uint16_t)(atoi(f[k + 2]) % 360) : 0xFFFF;
-    g.snr = (k + 3 < n && f[k + 3][0]) ? (uint8_t)constrain(atoi(f[k + 3]), 0, 99) : 0;
-    g.sys = (uint8_t)sys;
-    gpsSkyPendN++;
-  }
-  if (num != total) return;
-  int w = 0;                                             // bu sistemin eski uydularını at, yenilerini ekle
-  for (int i = 0; i < gpsSkyN; i++) if (gpsSky[i].sys != sys) gpsSky[w++] = gpsSky[i];
-  for (int i = 0; i < gpsSkyPendN && w < GPS_SKY_MAX; i++) gpsSky[w++] = gpsSkyPend[i];
-  gpsSkyN = w;
-  gpsSkySysMs[sys] = millis();
-  gpsSkyPendN = 0;
-  gpsSkyDirty = true;
-}
-
-static void gpsParseGsa(char** f, int n, int talkerSys) {
-  int sys = talkerSys;
-  if (n >= 19 && f[18][0]) {                             // NMEA 4.11 System ID: 1=GPS, 2=GLONASS, 3=Galileo, 4=BeiDou
-    const int sid = atoi(f[18]);
-    if (sid >= 1 && sid <= 4) sys = sid - 1;
-  }
-  const uint8_t bit = (uint8_t)(1u << (sys & 7));
-  if (gpsGsaNewCycle || (gpsGsaSeenMask & bit) != 0 || millis() - gpsGsaMs > 300) {
-    gpsUsedN = 0;
-    gpsGsaSeenMask = 0;
-    gpsGsaNewCycle = false;
-  }
-  gpsGsaSeenMask |= bit;
-  gpsGsaMs = millis();
-  gpsFixType = atoi(f[2]);
-  for (int k = 3; k <= 14 && k < n; k++) {
-    if (f[k][0] && gpsUsedN < (int)(sizeof(gpsUsed) / sizeof(gpsUsed[0]))) {
-      gpsUsed[gpsUsedN].sys = (uint8_t)sys;
-      gpsUsed[gpsUsedN].prn = (uint8_t)constrain(atoi(f[k]), 0, 255);
-      gpsUsedN++;
-    }
-  }
-}
-
-static bool gpsSatUsed(uint8_t sys, uint8_t prn) {
-  for (int i = 0; i < gpsUsedN; i++) {
-    if (gpsUsed[i].prn != prn) continue;
-    if (gpsUsed[i].sys == sys || gpsUsed[i].sys == 4) return true;
-  }
-  return false;
-}
-
-// Konum ayarı otomatikse: GPS konumu ayardaki yerden 500 m'den çok uzaksa ayarı yeniler (yalnızca bellekte;
-// flaş yazımı ekranı titrettiği için kalıcı kaydı açıp kaparken ve elle yapılır, açılışta GPS yine bulur)
-static void gpsAutoService(uint32_t now) {
-  if (!gpsAuto || !gpsHasFix() || (gpsAutoMs != 0 && now - gpsAutoMs < 30000)) return;
-  if (distanceKm(homeLat, homeLon, gpsLat, gpsLon) < GPS_AUTO_KM) return;
-  gpsAutoMs = now;
-  snprintf(homeName, sizeof(homeName), "GPS");
-  applyLocation(round(gpsLat * 1e5) / 1e5, round(gpsLon * 1e5) / 1e5);
-  Serial.printf("GPS: konum ayari kendiliginden yenilendi %.5f / %.5f\n", gpsLat, gpsLon);
-}
-
-// "ddmm.mmmm" / "dddmm.mmmm" -> derece
-static double gpsDeg(const char* f, char hemi) {
-  const double v = atof(f);
-  const int d = (int)(v / 100.0);
-  const double deg = d + (v - d * 100.0) / 60.0;
-  return (hemi == 'S' || hemi == 'W') ? -deg : deg;
-}
-
-// Tam bir NMEA cümlesi ("$" ile başlar, satır sonu yok). Sağlama toplamı tutmayan atılır.
-static void gpsSentence(char* s) {
-  const bool show = GPS_SERIAL_LOG && screen == SCR_GPS;   // (GPS_SERIAL_LOG açıksa) sayfa açıkken cümleler seri porta da yazılır
-  if (!nmeaChecksumValid(s)) {
-    gpsBad++;
-    gpsConsecBad++;
-    if (show && gpsLocked) Serial.printf("NMEA ?? %.80s  (saglama toplami tutmuyor)\n", s);
-    return;
-  }
-  char* star = strchr(s, '*');
-  if (show) Serial.printf("NMEA %s\n", s);
-  *star = 0;
-  gpsSentences++;
-  gpsConsecBad = 0;
-  gpsGoodMs = millis();
-  if (!gpsLocked) {                                      // bu hız doğru: kilitlen ve hatırla
-    gpsLocked = true;
-    Serial.printf("GPS: %lu baud ile okunuyor\n", (unsigned long)GPS_BAUD[gpsBaudIdx]);
-    Preferences prefs;
-    prefs.begin("airradar", true);
-    const uint8_t saved = prefs.getUChar("gpsbd", 0);
-    prefs.end();
-    if (saved != gpsBaudIdx) { prefs.begin("airradar", false); prefs.putUChar("gpsbd", gpsBaudIdx); prefs.end(); }
-  }
-  char* f[24];
-  int n = 0;
-  f[n++] = s;
-  for (char* c = s; *c && n < 24; c++) if (*c == ',') { *c = 0; f[n++] = c + 1; }
-  if (strlen(f[0]) < 6) return;
-  const char* type = f[0] + 3;                           // "$GPRMC", "$GNRMC" ... : konuşan sistem önemsiz
-  if (!strcmp(type, "RMC") && n >= 10) {
-    gpsGsaNewCycle = true;
-    const bool statusA = (f[2][0] == 'A');
-    const bool hasCoords = f[3][0] && f[4][0] && f[5][0] && f[6][0];
-    if (statusA && hasCoords) {
-      gpsLat = gpsDeg(f[3], f[4][0]);
-      gpsLon = gpsDeg(f[5], f[6][0]);
-      gpsKmh = f[7][0] ? (float)(atof(f[7]) * 1.852) : NAN;
-      gpsCourse = f[8][0] ? (float)atof(f[8]) : NAN;
-      gpsValid = true;
-      gpsFixMs = millis();
-    } else if (!statusA) {
-      gpsValid = false;
-    }
-    if (statusA && strlen(f[1]) >= 6 && strlen(f[9]) == 6) gpsSetClock(f[1], f[9]);
-    if (strlen(f[1]) >= 6 && strlen(f[9]) == 6)
-      snprintf(gpsUtc, sizeof(gpsUtc), "20%.2s-%.2s-%.2s %.2s:%.2s:%.2s", f[9] + 4, f[9] + 2, f[9], f[1], f[1] + 2, f[1] + 4);
-  } else if (!strcmp(type, "GGA") && n >= 10) {
-    gpsGsaNewCycle = true;
-    const int fixQ = atoi(f[6]);
-    gpsSats = f[7][0] ? atoi(f[7]) : -1;
-    gpsHdop = f[8][0] ? (float)atof(f[8]) : NAN;
-    gpsAltM = (fixQ > 0 && f[9][0]) ? (float)atof(f[9]) : NAN;
-    if (fixQ > 0 && f[2][0] && f[3][0] && f[4][0] && f[5][0]) {   // GGA-only fix desteği
-      gpsLat = gpsDeg(f[2], f[3][0]);
-      gpsLon = gpsDeg(f[4], f[5][0]);
-      gpsValid = true;
-      gpsFixMs = millis();
-    } else if (fixQ == 0 && millis() - gpsFixMs >= 5000) {
-      gpsValid = false;
-    }
-  } else if (!strcmp(type, "GSV") && n >= 4) {
-    gpsParseGsv(f, n, gpsSysOf(f[0] + 1));
-  } else if (!strcmp(type, "GSA") && n >= 15) {
-    gpsParseGsa(f, n, gpsSysOf(f[0] + 1));
-  }
-}
-
-static void drawGpsRow(int row) {
-  char v[40], g[12];
-  const bool fix = gpsHasFix();
-  switch (row) {
-    case GSET_RX:
-      if (!gpsOn)          snprintf(v, sizeof(v), "OFF");
-      else if (gpsLocked)  snprintf(v, sizeof(v), "ON  IO19  %lu baud", (unsigned long)GPS_BAUD[gpsBaudIdx]);
-      else                 snprintf(v, sizeof(v), "ON  IO19  trying %lu", (unsigned long)GPS_BAUD[gpsBaudIdx]);
-      drawValueRow(row, "RECEIVER", v);
-      break;
-    case GSET_STATUS:
-      if (!gpsOn)                                       snprintf(v, sizeof(v), "-");
-      else if (gpsBytes == 0)                           snprintf(v, sizeof(v), "NO DATA: check wiring");
-      else if (millis() - gpsLastByteMs > 3000)         snprintf(v, sizeof(v), "DATA STOPPED");
-      else if (!gpsLocked)                              snprintf(v, sizeof(v), gpsSentences == 0 ? "FINDING THE SPEED" : "UNREADABLE DATA");
-      else if (!fix && gpsSats >= 0)                    snprintf(v, sizeof(v), "SEARCHING  %d sats", gpsSats);
-      else if (!fix)                                    snprintf(v, sizeof(v), "SEARCHING");
-      else if (gpsSats >= 0)                            snprintf(v, sizeof(v), "FIX  %d sats", gpsSats);
-      else                                              snprintf(v, sizeof(v), "FIX");
-      drawValueRow(row, "STATUS", v);
-      break;
-    case GSET_POS:
-      if (fix) snprintf(v, sizeof(v), "%.5f / %.5f", gpsLat, gpsLon); else snprintf(v, sizeof(v), "-");
-      drawValueRow(row, "POSITION", v);
-      break;
-    case GSET_GRID:
-      if (fix) { maidenhead(gpsLat, gpsLon, g); if (isnan(gpsAltM)) snprintf(v, sizeof(v), "%s", g); else snprintf(v, sizeof(v), "%s   %d m", g, (int)lroundf(gpsAltM)); }
-      else snprintf(v, sizeof(v), "-");
-      drawValueRow(row, "LOCATOR, ALTITUDE", v);
-      break;
-    case GSET_MOVE:
-      if (fix && !isnan(gpsKmh)) { if (isnan(gpsCourse) || gpsKmh < 2.0f) snprintf(v, sizeof(v), "%d km/h", (int)lroundf(gpsKmh)); else snprintf(v, sizeof(v), "%d km/h  %03d deg", (int)lroundf(gpsKmh), ((int)lroundf(gpsCourse)) % 360); }
-      else snprintf(v, sizeof(v), "-");
-      drawValueRow(row, "SPEED, COURSE", v);
-      break;
-    case GSET_TIME:                                     // sonda: sistem saatini kim kurdu
-      if (gpsOn && gpsUtc[0]) snprintf(v, sizeof(v), "%s %s", gpsUtc, gpsClockSet ? "GPS" : time(nullptr) > 1700000000 ? "NTP" : "");
-      else snprintf(v, sizeof(v), "-");
-      drawValueRow(row, "UTC TIME", v);
-      break;
-    default:
-      if (gpsNote[0]) snprintf(v, sizeof(v), "%s", gpsNote);
-      else snprintf(v, sizeof(v), "%s", gpsAuto ? "AUTO" : "OFF");
-      drawValueRow(row, "MY LOCATION FROM GPS", v);
-      break;
-  }
-}
-
-static void drawGps() {
-  uiTitle("GPS");
-  gpsDrawMs = millis();
-  for (int i = 0; i < GSET_ROWS; i++) drawGpsRow(i);
-  uiButton(GSKY_BTN_X, SET_BACK_Y, GSKY_BTN_W, SET_BACK_H, "SKY", false);
-  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
-  lcd.setTextSize(1);
-  lcd.setTextDatum(top_center);
-  lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.fillRect(SET_X, SET_Y0 + GSET_ROWS * SET_DY - 4, SET_W, 10, TFT_BLACK);
-  lcd.drawString(gpsAuto ? "AUTO: my location follows the GPS when it moves more than 500 m" : "OFF: my location stays as set; tap to follow the GPS", 240, SET_Y0 + GSET_ROWS * SET_DY - 4);
-}
-
-// ---------- GPS gökyüzü (HOME > GPS > SKY) ----------
-const int GSKY_CX = 160, GSKY_CY = 232, GSKY_R = 140, GSKY_LX = 318, GSKY_LY = 100, GSKY_LH = 19, GSKY_ROWS = 14;
-static const char* const GPS_SYS_TAG[5] = {"G", "R", "E", "C", "?"};
-
-static uint16_t gpsSatColor(const GpsSat& g) {
-  if (gpsSatUsed(g.sys, g.prn)) return greenBright;
-  if (g.snr > 0) return (uint16_t)TFT_YELLOW;
-  return greenDim;
-}
-
-static void drawGpsSky() {
-  char buf[72];
-  const uint32_t now = millis();
-  gpsSkyDrawMs = now;
-  gpsSkyDirty = false;
-  uiTitle("GPS SKY");
-  lcd.fillRect(15, 44, 450, 356, TFT_BLACK);
-  int inView = 0, heard = 0;
-  for (int i = 0; i < gpsSkyN; i++) if (now - gpsSkySysMs[gpsSky[i].sys] < 10000) { inView++; if (gpsSky[i].snr > 0) heard++; }
-  lcd.setTextSize(1);
-  lcd.setTextDatum(top_center);
-  lcd.setTextColor(green, TFT_BLACK);
-  if (!gpsOn) snprintf(buf, sizeof(buf), "receiver is OFF - turn it on on the GPS page");
-  else if (inView == 0) snprintf(buf, sizeof(buf), "no satellite list yet (GSV sentences)");
-  else snprintf(buf, sizeof(buf), "in view %d, heard %d, used %d - fix %s%s%.1f", inView, heard, gpsUsedN,
-                gpsFixType >= 3 ? "3D" : gpsFixType == 2 ? "2D" : "none", isnan(gpsHdop) ? "" : " - HDOP ", isnan(gpsHdop) ? 0.0f : gpsHdop);
-  if (inView && isnan(gpsHdop)) snprintf(buf + strlen(buf) - 3, 4, "   ");
-  lcd.drawString(buf, 240, 48);
-  // Gök kubbe: dış çember ufuk, içtekiler 30 ve 60 derece yükseklik; kuzey yukarıda
-  lcd.drawCircle(GSKY_CX, GSKY_CY, GSKY_R, greenDim);
-  lcd.drawCircle(GSKY_CX, GSKY_CY, GSKY_R * 2 / 3, greenDark);
-  lcd.drawCircle(GSKY_CX, GSKY_CY, GSKY_R / 3, greenDark);
-  lcd.drawFastHLine(GSKY_CX - GSKY_R, GSKY_CY, 2 * GSKY_R, greenDark);
-  lcd.drawFastVLine(GSKY_CX, GSKY_CY - GSKY_R, 2 * GSKY_R, greenDark);
-  lcd.setTextColor(greenBright, TFT_BLACK);
-  lcd.setTextDatum(bottom_center); lcd.drawString("N", GSKY_CX, GSKY_CY - GSKY_R - 2);
-  lcd.setTextDatum(top_center);    lcd.drawString("S", GSKY_CX, GSKY_CY + GSKY_R + 3);
-  lcd.setTextDatum(middle_left);   lcd.drawString("E", GSKY_CX + GSKY_R + 4, GSKY_CY);
-  lcd.setTextDatum(middle_right);  lcd.drawString("W", GSKY_CX - GSKY_R - 4, GSKY_CY);
-  lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.setTextDatum(top_left);
-  lcd.drawString("30", GSKY_CX + 3, GSKY_CY - GSKY_R * 2 / 3 + 2);
-  lcd.drawString("60", GSKY_CX + 3, GSKY_CY - GSKY_R / 3 + 2);
-  for (int i = 0; i < gpsSkyN; i++) {
-    const GpsSat& g = gpsSky[i];
-    if (now - gpsSkySysMs[g.sys] >= 10000 || g.el > 90 || g.az >= 360) continue;
-    const float r = GSKY_R * (90.0f - g.el) / 90.0f, a = g.az * (float)M_PI / 180.0f;
-    const int x = GSKY_CX + (int)lroundf(r * sinf(a)), y = GSKY_CY - (int)lroundf(r * cosf(a));
-    const uint16_t c = gpsSatColor(g);
-    if (g.snr > 0) lcd.fillCircle(x, y, 7, c); else lcd.drawCircle(x, y, 7, c);
-    lcd.setTextColor(c, TFT_BLACK);
-    lcd.setTextDatum(middle_left);
-    snprintf(buf, sizeof(buf), "%s%d", g.sys ? GPS_SYS_TAG[g.sys] : "", g.prn);
-    lcd.drawString(buf, x + 10, y);
-  }
-  // Sağda: sinyal gücü (SNR, dB-Hz), güçlüden zayıfa
-  int ord[GPS_SKY_MAX], m = 0;
-  for (int i = 0; i < gpsSkyN; i++) if (now - gpsSkySysMs[gpsSky[i].sys] < 10000) ord[m++] = i;
-  for (int a = 1; a < m; a++) for (int b = a; b > 0 && gpsSky[ord[b]].snr > gpsSky[ord[b - 1]].snr; b--) { const int t = ord[b]; ord[b] = ord[b - 1]; ord[b - 1] = t; }
-  lcd.setTextDatum(top_left);
-  lcd.setTextColor(green, TFT_BLACK);
-  lcd.drawString("SAT  EL  SNR", GSKY_LX, GSKY_LY - 18);
-  for (int k = 0; k < m && k < GSKY_ROWS; k++) {
-    const GpsSat& g = gpsSky[ord[k]];
-    const int y = GSKY_LY + k * GSKY_LH;
-    const uint16_t c = gpsSatColor(g);
-    lcd.setTextColor(c, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%s%-3d %2s", g.sys ? GPS_SYS_TAG[g.sys] : " ", g.prn, "");
-    lcd.drawString(buf, GSKY_LX, y + 4);
-    if (g.el <= 90) { snprintf(buf, sizeof(buf), "%2d", g.el); lcd.drawString(buf, GSKY_LX + 30, y + 4); }
-    const int w = g.snr * 80 / 50;
-    lcd.fillRect(GSKY_LX + 50, y + 2, w > 80 ? 80 : w, GSKY_LH - 6, c);
-    if (g.snr > 0) { snprintf(buf, sizeof(buf), "%d", g.snr); lcd.setTextColor(TFT_WHITE, TFT_BLACK); lcd.drawString(buf, GSKY_LX + 50 + (w > 80 ? 80 : w) + 3, y + 4); }
-  }
-  lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.setTextDatum(top_center);
-  lcd.drawString("green: used for the fix   yellow: heard   ring: not heard   SNR dB-Hz", 240, 384);
-  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
-}
-
-static void gpsSkyTap(int x, int y) {
-  if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) showScreen(SCR_GPS);
-}
-
-// Ana döngüden: gelen baytları okur; GPS sayfası açıkken satırları saniyede bir yeniler
-static void gpsService(uint32_t now) {
-  if (gpsStarted) {
-    for (int k = 0; k < 256 && Serial1.available() > 0; k++) {
-      const int ch = Serial1.read();
-      if (ch < 0) break;
-      gpsBytes++;
-      gpsLastByteMs = now;
-      if (!gpsLocked && gpsSampleN < (int)sizeof(gpsSample)) gpsSample[gpsSampleN++] = (uint8_t)ch;
-      if ((ch < 0x09) || (ch > 0x0D && ch < 0x20) || ch > 0x7E) gpsConsecBad++;
-      if (ch == '$') gpsLen = 0;                         // yeni cümle
-      if (ch == '\r' || ch == '\n') {
-        if (gpsLen > 0) { gpsLine[gpsLen] = 0; gpsSentence(gpsLine); }
-        gpsLen = 0;
-      } else if (gpsLen < (int)sizeof(gpsLine) - 1) {
-        gpsLine[gpsLen++] = (char)ch;
-      } else {
-        gpsLen = 0;                                      // çok uzun: bozuk
-        gpsBad++;
-        gpsConsecBad++;
-      }
-    }
-  }
-  if (gpsStarted) {
-    // Hız arama: veri geliyor ama 2,5 saniyedir anlaşılır cümle yoksa sıradaki hız denenir.
-    // Kilitliyken yalnızca gerçek bozuk/çerçeveleme hatası birikirse hız kilidi açılır (loop() gecikmeleri kilidi bozmaz).
-    if (!gpsLocked && now - gpsScanMs >= 2500 && gpsBytes - gpsScanBytes >= 20) {
-      gpsDumpSample(gpsBytes - gpsScanBytes);
-      gpsBaudIdx = (uint8_t)((gpsBaudIdx + 1) % GPS_BAUDS);
-      if (GPS_SERIAL_LOG) Serial.printf("GPS: okunamayan veri, %lu baud deneniyor\n", (unsigned long)GPS_BAUD[gpsBaudIdx]);
-      gpsOpen();
-    } else if (!gpsLocked && now - gpsScanMs >= 2500) {
-      if (gpsBytes != gpsScanBytes) gpsDumpSample(gpsBytes - gpsScanBytes);
-      gpsScanMs = now;                                   // (hiç ya da çok az veri: aynı hızda beklenir)
-      gpsScanBytes = gpsBytes;
-      gpsSampleN = 0;
-    } else if (gpsLocked && gpsConsecBad >= 32 && (int32_t)(now - gpsGoodMs) >= 6000 && (int32_t)(now - gpsLastByteMs) < 1000) {
-      gpsLocked = false;
-      gpsConsecBad = 0;
-      gpsScanMs = now;
-      gpsScanBytes = gpsBytes;
-    }
-  }
-  gpsAutoService(now);
-  if (screen == SCR_GPS && now - gpsDrawMs >= 1000) {
-    gpsDrawMs = now;
-    for (int i = GSET_RX; i <= GSET_TIME; i++) drawGpsRow(i);
-  }
-  if (screen == SCR_GPS_SKY && (gpsSkyDirty || now - gpsSkyDrawMs >= 5000) && now - gpsSkyDrawMs >= 1000) drawGpsSky();
-}
-
-static void gpsTap(int x, int y) {
-  if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { gpsNote[0] = 0; showScreen(SCR_HOME); return; }
-  if (inRect(x, y, GSKY_BTN_X, SET_BACK_Y, GSKY_BTN_W, SET_BACK_H)) { gpsNote[0] = 0; showScreen(SCR_GPS_SKY); return; }
-  if (inRect(x, y, SET_X, SET_Y0 + GSET_RX * SET_DY, SET_W, SET_H)) {
-    gpsOn = !gpsOn;
-    if (gpsOn) gpsBegin(); else gpsEnd();
-    Preferences prefs;
-    prefs.begin("airradar", false);
-    prefs.putUChar("gps", gpsOn ? 1 : 0);
-    prefs.end();
-    gpsNote[0] = 0;
-    drawGps();
-    return;
-  }
-  if (inRect(x, y, SET_X, SET_Y0 + GSET_USE * SET_DY, SET_W, SET_H)) {     // OFF <-> AUTO; AUTO'ya geçerken konum hemen alınır ve saklanır
-    gpsAuto = !gpsAuto;
-    gpsNote[0] = 0;
-    lcd.fillScreen(TFT_BLACK);                          // (kayıt sırasında ekran titrer)
-    Preferences prefs;
-    prefs.begin("airradar", false);
-    prefs.putUChar("gpsauto", gpsAuto ? 1 : 0);
-    prefs.end();
-    if (gpsAuto) {
-      if (gpsHasFix()) {
-        const double lat = round(gpsLat * 1e5) / 1e5, lon = round(gpsLon * 1e5) / 1e5;
-        snprintf(homeName, sizeof(homeName), "GPS");
-        applyLocation(lat, lon);
-        saveSettings();
-        gpsAutoMs = millis();
-        snprintf(gpsNote, sizeof(gpsNote), "AUTO, SET");
-        Serial.printf("GPS: konum ayarlandi %.5f / %.5f\n", lat, lon);
-      } else {
-        snprintf(gpsNote, sizeof(gpsNote), "AUTO, NO FIX");
-      }
-    }
-    drawGps();
-  }
-}
+// (GPS kodu 50_gps.ino dosyasındadır)
 
 // ---------- Watchlist: DX Cluster & POTA/SOTA çağrı / önek uyarı listesi (NVS "watch") ----------
 static char hamWatch[96] = "";                          // virgülle ayrılmış önek/çağrı listesi, ör. "TA,3Y0,W1AW"
@@ -20070,6 +18544,9 @@ static void showScreen(int id) {
   else if (id == SCR_SAT_INFO)   drawSatInfo();
   else if (id == SCR_SAT_PASS)   drawSatPass();
   else if (id == SCR_SAT_DOPPLER) drawSatDoppler();
+  else if (id == SCR_SAT_MAP)    drawSatMap();
+  else if (id == SCR_RF_LINKS)   drawRfLinks();
+  else if (id == SCR_APRS_NET)   drawAprsNet();
   else if (id == SCR_HAM_TOOLS)  drawHamTools();
   else if (id == SCR_HAM_GRID)   drawHamGrid();
   else if (id == SCR_HAM_CALC)   drawHamCalc();
@@ -20146,6 +18623,8 @@ static void kbPress(int k) {
     if (kbPurpose >= KB_LOG_CALL && kbPurpose <= KB_LOG_FIND) { logKeyboardDone(ok); return; }    // LOGBOOK girişleri
     if (kbPurpose == KB_PREFIX || kbPurpose == KB_MORSE_TEXT) { tools2KeyboardDone(ok); return; }  // PREFIX LOOKUP, MORSE TRAINER
     if (kbPurpose == KB_METAR) { metarKeyboardDone(ok); return; }
+    if (kbPurpose == KB_LOC_ALT) { altKeyboardDone(ok); return; }
+    if (kbPurpose == KB_SAT_DX) { satDxKeyboardDone(ok); return; }                                  // LOCATION > ALTITUDE
     if (kbPurpose == KB_DXC_HOST || kbPurpose == KB_DXC_WATCH) { dxcKeyboardDone(ok); return; }    // DX CLUSTER / WATCHLIST
     if (kbPurpose == KB_WIFI_SSID) {                    // gizli ağın adı: sonra şifresi sorulur
       if (ok && kbText[0]) {
@@ -20490,6 +18969,7 @@ static void settingTap(int row) {
         return;
       }
       case ASET_LABELS: aprsLabels = !aprsLabels;                       break;
+      case ASET_LINKS:  rfLinksMap = !rfLinksMap;                       break;
       default:          aprsKeepIdx = (uint8_t)((aprsKeepIdx + 1) & 3); break;
     }
     saveSettings();
@@ -20546,20 +19026,6 @@ static void commonTap(int row) {
     default:
       showScreen(SCR_SOUND);
       return;
-  }
-}
-
-static void locationTap(int row) {
-  char now[40];
-  if (row == LOC_NAME) {
-    snprintf(now, sizeof(now), "now: %.16s", homeName);
-    openKeyboard(KB_LOC_NAME, "LOCATION NAME", now, "", 16, 1);
-  } else if (row == LOC_LAT) {
-    snprintf(now, sizeof(now), "now %.4f  (-90 .. 90)", homeLat);
-    openKeyboard(KB_LOC_LAT, "LATITUDE", now, "", 10, 2);
-  } else {
-    snprintf(now, sizeof(now), "now %.4f  (-180 .. 180)", homeLon);
-    openKeyboard(KB_LOC_LON, "LONGITUDE", now, "", 11, 2);
   }
 }
 
@@ -20779,6 +19245,7 @@ static void handleTap(int x, int y) {
         else if (ids[i] == MI_PACKETS)  { meshFeedPage = 0; showScreen(SCR_MESH_FEED); }
         else if (ids[i] == MI_METAR)    showScreen(SCR_METAR_LIST);
         else if (ids[i] == MI_AFSK)     showScreen(SCR_APRS_RF);
+        else if (ids[i] == MI_RFLINKS)  aprsNetOpen();           // NETWORK: RF LINKS ve öteki ağ sayfaları (73_aprs_ag.ino)
         else                            showScreen(homeScreen());
         break;
       }
@@ -20860,6 +19327,7 @@ static void handleTap(int x, int y) {
       break;
 
     case SCR_STATION:
+      if (aprsXStationTap(x, y)) break;                   // TELEMETRY satırı (73_aprs_ag.ino)
       if (selStation.hasWx) {                             // hava istasyonu: MESSAGE (nesne değilse) | GRAPH | BACK
         const int n = selStation.isObject ? 2 : 3;
         for (int k = 0; k < n; k++) {
@@ -20887,6 +19355,18 @@ static void handleTap(int x, int y) {
     case SCR_SAT_PICK:
     case SCR_SAT_DOPPLER:
       satTap(x, y);
+      break;
+
+    case SCR_SAT_MAP:
+      satMapTap(x, y);
+      break;
+
+    case SCR_RF_LINKS:
+      rfLinksTap(x, y);
+      break;
+
+    case SCR_APRS_NET:
+      aprsNetTap(x, y);
       break;
 
     case SCR_DMR_ACCOUNT:
@@ -21380,6 +19860,7 @@ void loop() {
   aprsRfService(now);
   themeService(now);
   propExtraService(now);
+  altService(now);
   sstvService(now);
   sstvTxService(now);
   bgMemService(now);
@@ -21467,6 +19948,9 @@ void loop() {
     else if (screen == SCR_SAT_INFO) drawSatInfoNow();
     else if (screen == SCR_SAT_PASS) drawSatPassLive();
     else if (screen == SCR_SAT_DOPPLER) drawSatDopplerLive();
+    else if (screen == SCR_SAT_MAP) satMapTick();
+    else if (screen == SCR_RF_LINKS) rfLinksTick();
+    else if (screen == SCR_APRS_NET) aprsNetTick();
     if (screen == SCR_HOME) drawHomeStatus();
     if (screen == SCR_MESH) { drawMeshStatus(); if (meshDirty) drawMeshRows(); }
     else if (screen == SCR_MESH_NODES && meshDirty) { meshDirty = false; drawMeshNodes(); }

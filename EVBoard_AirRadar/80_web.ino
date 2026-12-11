@@ -43,7 +43,7 @@ static const char WEB_PAGE[] PROGMEM =
   "h+='<h2>CALLSIGN</h2>'+inp('cs','your own callsign, e.g. TA1ABC or TA1ABC-7',C.callsign,9);\n"
   "h+='<h2>RADAR (ADS-B)</h2>'+inp('alu','local dump1090 / readsb URL (optional, e.g. http://192.168.1.50/data/aircraft.json)',C.radar?C.radar.localUrl||'':'',95);\n"
   "h+='<h2>SATELLITES</h2>'+sel('sdop','Doppler table step',['5 kHz','2.5 kHz','1 kHz','LINEAR (100 Hz)'],C.sat&&C.sat.dopStepIdx!=null?C.sat.dopStepIdx:0)+'<small>Up to 2 custom NORAD CATNR slots (leave CATNR empty to disable; frequencies in kHz).</small>';\n"
-  "for(i=0;i<2;i++){var cs=(C.sat&&C.sat.custom&&C.sat.custom[i])||{};h+='<div class=r><div>'+inp('sc'+i,'custom '+(i+1)+' NORAD CATNR',cs.catnr||'',6)+'</div><div>'+inp('sn'+i,'name (7 ch)',cs.name||'',7)+'</div><div>'+inp('sd'+i,'down kHz',cs.downKHz||'',7)+'</div><div>'+inp('su'+i,'up kHz',cs.upKHz||'',7)+'</div></div>'}\n"
+  "for(i=0;i<2;i++){var cs=(C.sat&&C.sat.custom&&C.sat.custom[i])||{};h+='<div class=r><div>'+inp('sc'+i,'custom '+(i+1)+' NORAD CATNR',cs.catnr||'',6)+'</div><div>'+inp('sn'+i,'name (7 ch)',cs.name||'',7)+'</div><div>'+inp('sd'+i,'down kHz',cs.downKHz||'',7)+'</div><div>'+inp('su'+i,'up kHz',cs.upKHz||'',7)+'</div><div>'+inp('st'+i,'CTCSS Hz',cs.toneHz||'',5)+'</div></div>'}\n"
   "h+='<h2>APRS SERVER &amp; BEACON</h2><div class=r><div>'+inp('asrv','APRS-IS server',C.aprs?C.aprs.server:'rotate.aprs2.net',47)+'</div><div>'+inp('aprt','port',C.aprs?C.aprs.port:14580,5)+'</div></div>'+inp('bc','beacon comment',C.beacon.comment,36)+inp('bs','beacon status (empty: not sent)',C.beacon.status,40);\n"
   "h+='<h2>APRS QUICK RECIPIENTS</h2><small>The prefix is put in front of every message to that station; keep its trailing space.</small>';\n"
   "for(i=0;i<C.quickTo.length;i++)h+='<div class=r><div>'+inp('qc'+i,'callsign '+(i+1),C.quickTo[i].call,9)+'</div><div>'+inp('qp'+i,'prefix',C.quickTo[i].prefix,21)+'</div></div>';\n"
@@ -68,7 +68,7 @@ static const char WEB_PAGE[] PROGMEM =
   "function v(i){return $(i).value.trim()}\n"
   "function num(i){var s=v(i).replace(',','.');return s===''?null:parseFloat(s)}\n"
   "function collect(){var i,o={schema:2,location:{name:v('ln'),lat:num('la'),lon:num('lo')},timezone:v('tz'),callsign:v('cs'),radar:{localUrl:v('alu')},sat:{dopStepIdx:+$('sdop').value,custom:[]},aprs:{server:v('asrv'),port:parseInt(v('aprt'))||14580},beacon:{comment:v('bc'),status:v('bs')},quickTo:[],quickText:[],dmr:{turkey:$('dt').checked,groups:[]},repeaters:[],mesh:{host:v('mh'),port:parseInt(v('mport'))||1883,tls:$('mtls').checked,user:v('mu'),root:v('mr'),channel:v('mc')},sound:{volume:+$('sv').value,aprs:+$('sa').value,mesh:+$('sm').value,satellite:$('satalm').value=='1',emergency:+$('se').value,click:$('sk').value=='1',quiet:+$('sq').value}};\n"
-  "for(i=0;i<2;i++)o.sat.custom.push({catnr:parseInt(v('sc'+i))||0,name:v('sn'+i),downKHz:parseInt(v('sd'+i))||0,upKHz:parseInt(v('su'+i))||0});\n"
+  "for(i=0;i<2;i++)o.sat.custom.push({catnr:parseInt(v('sc'+i))||0,name:v('sn'+i),downKHz:parseInt(v('sd'+i))||0,upKHz:parseInt(v('su'+i))||0,toneHz:num('st'+i)||0});\n"
   "for(i=0;i<C.quickTo.length;i++)o.quickTo.push({call:v('qc'+i),prefix:$('qp'+i).value});\n"
   "for(i=0;i<C.quickText.length;i++)o.quickText.push(v('qt'+i));\n"
   "for(i=0;i<C.dmr.groups.length;i++)o.dmr.groups.push(parseInt(v('dg'+i))||0);\n"
@@ -373,6 +373,7 @@ static size_t webConfigJson(bool pretty) {
     doc["sat"]["custom"][c]["name"]    = satCustom[c].name;
     doc["sat"]["custom"][c]["downKHz"] = satCustom[c].downKHz;
     doc["sat"]["custom"][c]["upKHz"]   = satCustom[c].upKHz;
+    doc["sat"]["custom"][c]["toneHz"]  = satCustom[c].toneDHz / 10.0;
   }
   doc["repeaterSlots"] = RPT_USER_MAX;
   doc["repeaters"].to<JsonArray>();
@@ -517,6 +518,11 @@ static bool webApply(const char* body, size_t len, char* err, size_t en) {
       snprintf(nSatCust[c].name, sizeof(nSatCust[c].name), "%s", nm);
       nSatCust[c].downKHz = (uint32_t)dn;
       nSatCust[c].upKHz   = (uint32_t)up;
+      if (!doc["sat"]["custom"][c]["toneHz"].isNull()) {            // (eski yedeklerde yok: değişmez)
+        const double tone = doc["sat"]["custom"][c]["toneHz"] | 0.0;
+        if (tone != 0.0 && (tone < 60.0 || tone > 260.0)) { snprintf(err, en, "sat custom %d: CTCSS 67 .. 254.1 Hz or empty", c + 1); return false; }
+        nSatCust[c].toneDHz = (uint16_t)lround(tone * 10.0);
+      }
     }
   }
   if (hAprs) {

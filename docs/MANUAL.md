@@ -34,7 +34,11 @@ On first start the device lists the WiFi networks around it. Tap your network, t
 
 Then set these two (both under HOME > SETTINGS):
 
-- **LOCATION:** the name, latitude and longitude of your location. The radar centre, the APRS map, satellite passes and repeater distances are all calculated from it.
+- **LOCATION:** the name, latitude, longitude and altitude of your location. The radar centre, the APRS map, satellite passes and repeater distances are all calculated from it.
+  - **ALTITUDE** (metres above sea level) is found by itself and used in the satellite calculations. When the GPS receiver is at this location its altitude is averaged and the row says **(GPS)**. Without a GPS, or when you typed the position, it is asked once from a terrain model (Open-Meteo, Copernicus DEM) and the row says **(terrain)**; that is ground level, without buildings or masts. If your antenna is on a tall building, tap the row and type your own value (**MANUAL**); tapping a manual value returns to automatic. Changing the location looks the altitude up again.
+
+  <img src="img/manual/location.png" width="240" alt="LOCATION page">
+
 - **CALLSIGN:** your callsign. It is needed for APRS and messaging. Enter only your own callsign.
 
 ## 2. Start screen (HOME)
@@ -73,7 +77,7 @@ HOME > SETTINGS. The page is nine tiles (version 5.24); under each tile is the c
 | Row | Description |
 |---|---|
 | WIFI | Saved networks, adding a network, network options (below) |
-| LOCATION | Location name, latitude, longitude |
+| LOCATION | Location name, latitude, longitude, altitude |
 | CALLSIGN | Callsign (e.g. TA1ABC or TA1ABC-7) |
 | UNITS | Distance, altitude and speed units |
 | TIMEZONE | Local timezone and DST rule; built-in POSIX TZ presets (default `TRT-3`) or a custom TZ string from the web panel |
@@ -278,6 +282,7 @@ MENU > APRS SETTINGS (two pages; switch with `<` and `>`).
 | BEACON | Position reporting settings (below) |
 | MAP BRIGHTNESS | Brightness of the map |
 | CALLSIGN LABELS | Callsign next to each station |
+| RF LINKS ON MAP | Coloured lines for direct radio links on the map (see PROPAGATION > RF LINKS) |
 | KEEP STATIONS | How long a station that is no longer heard stays on the map |
 | STAY CONNECTED | Keeps the APRS connection open in other modes (OFF / IN ALL MODES); details in the [MESH section](#8b-mesh-meshtastic) |
 | APRS SERVER | APRS-IS server host (default `rotate.aprs2.net`; reconnects on change) |
@@ -380,6 +385,13 @@ Shows the passes of eight built-in amateur satellites (ISS, SO-50, AO-91, PO-101
   - Frequencies: before the pass, the Doppler-shifted values at rise and at set; during the pass, the frequency to tune right now.
   - **ALARM:** arms an audible alert on the speaker for that pass (before the rise and at the rise). Up to 6 alarms are saved persistently in NVS and survive power-off (shows "ALARMS FULL (6/6)" when full).
 
+**MAP (satellite map):** tap the box that shows where the satellite is now on the satellite page (`MAP >`), or the sky drawing on the pass page. The world map shows the satellite (yellow in sunlight, blue in shadow), its **footprint** (yellow line: the area where the satellite is above the horizon at that moment; stations inside it can hear each other through the satellite), the ground track for about one orbit (white) and the part of the selected pass (thick yellow). Opened from a pass it shows the peak of that pass; **SHOW NOW / SHOW PEAK** switches between the present and that moment.
+
+- **DX LOC (the other station):** type the locator of the station you want to work (e.g. `IO91`). It is marked with a blue diamond. **BOTH 22:16:28-22:19:08 2:40** is the time in that pass when both of you have the satellite in view; the line below tells how high the other station will see it. **NEXT ...** is the first pass in the list with a common window; tap it to open that pass. **TOO FAR** means the two places are too far apart for this satellite. The calculation assumes a flat horizon (0°); hills, buildings and the other station's altitude are not counted, so the real window can be a little shorter at both ends. Leave the field empty and press OK to remove the other station.
+- On the sky drawing of the pass page the orange ring is the **Sun** when it is above the horizon. The **CTCSS** tone is written next to the transmit frequency.
+
+<img src="img/manual/sat-map.png" width="240" alt="Satellite map">
+
 **The DOPPLER button** (on the pass page) opens the step table. Depending on the configured step (`5 / 2.5 / 1 kHz` or 100 Hz `LINEAR` mode for linear transponders like RS-44 and FO-29), the table lists at what time during the pass the listen and send frequencies move to which step; while the pass is under way the current row is yellow. At the top, the satellite's current direction (AZ, with compass point) and height above the horizon (EL) are shown large; that is where to point the antenna.
 
 <img src="img/manual/sat-doppler.png" width="240" alt="Doppler step table">
@@ -401,7 +413,7 @@ MENU > SATELLITE SETTINGS.
 | ALARM | How many minutes before the rise the alert sounds (1, 2, 5) |
 | DOPPLER STEP | Doppler table step: `5 kHz` / `2.5 kHz` / `1 kHz` / `LINEAR` (100 Hz for SSB/CW linear transponders) |
 | SATELLITES | Which satellites to follow. RS-44 and FO-29 need an SSB/CW radio; turn them off if you use an FM handheld |
-| CUSTOM SAT 1 / 2 | NORAD catalogue number (`CATNR`) for up to 2 custom satellites (also editable in the web panel) |
+| CUSTOM SAT 1 / 2 | NORAD catalogue number (`CATNR`) for up to 2 custom satellites (also editable in the web panel). Name, frequencies and CTCSS tone are set in the web panel |
 
 ## 8b. MESH (Meshtastic)
 
@@ -536,7 +548,7 @@ The repeater data is compiled from volunteer-maintained lists and has not been v
 
 ### PROPAGATION
 
-The PROPAGATION tile first opens a page of six tiles: **ALL VIEW** (a summary of everything), **INDICES** (solar and geomagnetic indicators, the HF band table), **OPENINGS**, **VHF DX**, **AURORA** and **MOON / EME**. The small text under each tile shows the current state (for example `SFI 148  Kp 5.3`, `6 m OPEN`); the OPENINGS tile turns yellow when there is an opening near you. The empty tiles are for pages to come.
+The PROPAGATION tile first opens a page of seven tiles: **ALL VIEW** (a summary of everything), **INDICES** (solar and geomagnetic indicators, the HF band table), **OPENINGS**, **VHF DX**, **AURORA** and **MOON / EME**. The small text under each tile shows the current state (for example `SFI 148  Kp 5.3`, `6 m OPEN`); the OPENINGS tile turns yellow when there is an opening near you. The empty tiles are for pages to come.
 
 <table><tr>
 <td align="center"><img src="img/manual/prop-menu.png" width="240" alt="Propagation tiles"><br>PROPAGATION</td>
@@ -574,6 +586,38 @@ The **AURORA** tile (version 5.17) shows the aurora situation. The data is NOAA 
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-aurora.png" width="240" alt="Aurora"><br>AURORA</td>
+</tr></table>
+
+**NETWORK** (in the APRS MENU; version 5.29) collects what can be learnt about the network from APRS packets. While the page is open the device connects to APRS-IS.
+
+| Tile | What it shows |
+|---|---|
+| RF LINKS | Who heard whom directly (described below) |
+| DIGIPEATERS | Digipeaters and gates: packets carried in the last hour, stations heard directly, longest link, last heard. One that has been quiet for over an hour is written `SILENT` in yellow. On top, how many relays the packets went through. Tap a row for that station's links |
+| MY PACKETS | The path of packets sent by radio under your call sign (any SSID): sender > relays > gate. What the device sends over the internet is not shown |
+| FREQUENCIES | Repeaters and stations that announce a frequency in their APRS packet (frequency, shift, tone), nearest first. Tap a row for the station page |
+| BULLETINS | Announcements addressed to everyone (BLN...), newest first. Shown: those whose sender is on your map or in your own country |
+| TELEMETRY | Stations sending telemetry (battery voltage, temperature...). Tap a row for the five channels and a graph of the last measurements |
+
+The station page has new rows too: **PHG** (power, antenna height, gain and expected range; a rough flat-terrain estimate), **FREQUENCY** and **TELEMETRY** (tap for the graph page). On the map the white line and ring ahead of a moving station is its estimated present position from speed and course; with the RF LINKS layer on, a coverage circle is drawn for stations that report PHG; with callsign labels on, weather stations show their temperature. The `xPHG` column in RF LINKS tells how many times the expected range of the two ends a link is.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-network.png" width="220" alt="NETWORK"><br>NETWORK</td>
+<td align="center"><img src="img/manual/aprs-digipeaters.png" width="220" alt="Digipeaters"><br>DIGIPEATERS</td>
+<td align="center"><img src="img/manual/aprs-telemetry.png" width="220" alt="Telemetry"><br>TELEMETRY</td>
+</tr></table>
+
+The **RF LINKS** tile (version 5.28) works out from the path of APRS packets **who heard whom directly by radio** and lists the links of the last 60 minutes, longest first: sender, hearing station, the sender's locator, bearing (from the hearing station), distance, minutes ago and number of packets. The distance cell goes from green (near) through yellow and orange to red (over 400 km). The normal digipeater network around you looks green and yellow; when the lines grow and turn orange or red there is a VHF opening (tropo).
+
+- Tap a call sign to see only that station: `hears` are the stations it hears, `is heard by` those that hear it; the bearing is from that station. **ALL** returns to every link.
+- The same page also opens from **NETWORK > RF LINKS** in the APRS menu. When you tap a station on the APRS map and its call sign is in the repeater list (e.g. `YM6KTK-3` → `YM6KTK`), the top of the page also shows the repeater's frequency, shift and tone (`RPT 145.7875 -0.6 T88.5`).
+- **ON MAP** draws the links as coloured lines on the APRS map and opens the map. Switch the layer off in `APRS SETTINGS > RF LINKS ON MAP`.
+- While the page is open the device connects to APRS-IS. The area covered is the surroundings of the APRS map; zoom the map out to watch a wider area. A station's link can be drawn only after its position packet has been heard.
+- Limits: hops through relays that do not write their call into the path (such as WIDE1) cannot be known and are skipped. HF APRS gates can look like long links.
+
+<table><tr>
+<td align="center"><img src="img/manual/rf-links.png" width="240" alt="RF links"><br>RF LINKS</td>
+<td align="center"><img src="img/manual/rf-links-map.png" width="240" alt="RF links on the map"><br>ON MAP</td>
 </tr></table>
 
 The **VHF DX** tile (version 5.21) watches for unusual propagation on 6 m and 2 m (sporadic E, tropo) through three separate signs:

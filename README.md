@@ -7,7 +7,7 @@
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Türkiye'de satış: e-komponent</a></sub>
 </p>
 
-**v5.25.0** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
+**v5.29.1** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
 
 ## Ekran görüntüleri
 
@@ -123,6 +123,10 @@ APRS haritası dışındaki görüntüler bilgisayardaki simülasyondan alındı
 - Bant planı: 2200 m – 10 m ve 6 m için IARU Bölge 1 planı (QRP, FT8, acil durum merkezleri); Türkiye VHF ve UHF planı bölümler, röle ve simplex kanalları, çağrı frekanslarıyla.
 - Röleler: konuma en yakından başlayan liste (`Code/repeaters.csv`, 637 doğrulanmış kayıt) ya da web panelinden yüklenen özel bölge CSV'si; bant ve mod süzgeçleri (`CROSS` dahil), il haritası, frekans / kayma / ton ayrıntısı, 12 kayda kadar kendi röleniz (`MY LIST`), röleye görüş hattı (arazi profili, Fresnel bölgesi, röle yüksekliği, FSPL dB ve tahmini RX dBm).
 - Yayılım göstergeleri: güneş akısı, Kp, güneş rüzgârı (NOAA SWPC) ve **80m–10m Gece/Gündüz HF Bant Koşul Matrisi**; birleştirilmiş 2 kareli VHF/UHF açılışları ve sesli uyarı (APRS-Agent, TA3HX); aurora ovali, Güney Yarımküre desteği, VHF aurora ve `VHF -> SEEN` görülebilir aurora uyarısı.
+- APRS ağı (5.29): aktarıcı ve geçit istatistikleri (susanlar işaretli), kendi paketinizin yolu, APRS'te bildirilen frekanslar, bültenler, telemetri grafikleri, PHG'den menzil ve haritada kapsama dairesi.
+- APRS RF bağlantıları (5.28): APRS paketlerinin yolundan kimin kimi doğrudan radyoyla duyduğu çıkarılır; uzaklığa göre renkli liste ve APRS haritasında çizgiler. VHF açılımı tek bakışta görünür.
+- Uydu haritası (5.27): dünya haritasında uydunun yeri, kapsama alanı ve yer izi; bir karşı istasyon lokatörü girilince iki istasyonun uyduyu birlikte gördüğü süre ve ilk ortak geçiş.
+- İstasyon yüksekliği (5.26): konumun deniz seviyesinden yüksekliği GPS ortalamasından, GPS yoksa arazi modelinden (Open-Meteo / Copernicus DEM) kendiliğinden bulunur ya da elle girilir; uydu hesaplarında kullanılır.
 - Yayılım özeti ve Ay (5.25): bütün yayılım sayfalarını tek ekranda toplayan ALL VIEW; Ay evresi, yönü, doğuş / batışı ve EME yol kaybı (çevrimdışı hesap); SFI, Kp, Bz gibi göstergelerin ne anlama geldiğini anlatan kartlar.
 - Renk temaları ve otomatik sayfa döngüsü (5.23): GREEN / AMBER / RED (gece) / AUTO NIGHT (gün batımında kendiliğinden kırmızı); seçilen sayfalar arasında 15–60 saniyede bir dolaşan istasyon ekranı.
 - APRS RF çözücü (5.22): telsizin hoparlöründen gelen 1200 baud AFSK sesini mikrofondan çözer; internet olmadan APRS paketlerini listeler ve haritaya ekler. Yalnızca dinler.
@@ -172,10 +176,16 @@ Arduino, dosyanın kendi adını taşıyan bir klasörde durmasını ister:
 ```
 EVBoard_AirRadar/
 ├── EVBoard_AirRadar.ino
+├── 40_uydu_ekran.ino     (satellite screens: pass list, pass page, live view, alarms)
+├── 42_uydu_harita.ino    (satellite map: footprint, ground track, common window with another station)
+├── 48_konum.ino          (LOCATION page and station altitude: GPS / terrain model / manual)
+├── 50_gps.ino            (GPS page, sky map, NMEA reader)
 ├── 55_mors_dtmf.ino      (Morse trainer and decoder, DTMF keypad and decoder)
 ├── 57_aprs_rf.ino        (APRS RF decoder: 1200 baud AFSK / AX.25 from the microphone)
 ├── 60_sstv.ino           (SSTV module: receiver, gallery, transmit, screens)
 ├── 70_vhfdx.ino          (VHF DX module: PSK Reporter MQTT, tropo index, APRS direct)
+├── 72_rf_baglanti.ino    (APRS RF links: who hears whom directly, list and map layer)
+├── 73_aprs_ag.ino        (APRS network: digipeaters, my packets, frequencies, bulletins, telemetry, PHG)
 ├── 75_tema_dongu.ino     (colour themes and auto page cycle)
 ├── 78_kutu_menuler.ino   (tile menus: PROPAGATION, SETTINGS, mode menus)
 ├── 79_yayilim_ozet.ino   (propagation ALL VIEW, Moon / EME, index cards)
@@ -258,7 +268,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 | [CelesTrak](https://celestrak.org) | Uydu yörünge verisi | Aynı veri sık sık istenmemeli; cihaz 12 saatte bir ister, hata alırsa 6 saat bekler |
 | [TA3UFS bant planı](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) | Türkiye VHF/UHF bant planı | v2024.02.28, GPLv3; yalnızca frekans bilgisi koda yazıldı. Bağlayıcı olan yürürlükteki mevzuattır |
 | [IARU Bölge 1](https://www.iaru-r1.org) | HF (2020) ve 50 MHz (VHF Handbook v10.03) bant planı | Yalnızca frekans bilgisi koda yazıldı. Tavsiyedir; BTK tahsisleri bağlayıcıdır |
-| [Open-Meteo](https://open-meteo.com) | Röleye görüş hattı için arazi yüksekliği (Copernicus DEM GLO-90); VHF DX tropo göstergesi için basınç seviyesi tahmini | Ticari olmayan kullanım ücretsiz, CC BY 4.0; profil başına tek istek, tropo için 3 saatte bir |
+| [Open-Meteo](https://open-meteo.com) | Röleye görüş hattı ve istasyon yüksekliği için arazi yüksekliği (Copernicus DEM GLO-90); VHF DX tropo göstergesi için basınç seviyesi tahmini | Ticari olmayan kullanım ücretsiz, CC BY 4.0; profil başına tek istek, yükseklik için konum başına tek istek, tropo için 3 saatte bir |
 | [PSK Reporter](https://pskreporter.info) (Philip Gladstone N1DQ), [MQTT akışı](https://mqtt.pskreporter.info) Tom Fanning M0LTE | VHF DX: 6 m ve 2 m duyum raporları | Yalnızca kendi lokatör karesi ve 8 komşusu, tek bağlantı; koparsa 2 dakikaya kadar artan aralıkla yeniden dener |
 | [DXMAPS DX cluster](https://dxmaps.com/dxcluster.html) | DX CLUSTER spotları, RBN skimmer spotları | Telnet, kayıtsız okuma; cihaz spot göndermez. Başka bir küme seçilebilir |
 | [Natural Earth](https://www.naturalearthdata.com) | Dünya haritasının kara sınırları, Türkiye il sınırları | Kamu malı |
@@ -295,7 +305,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 ## Nasıl sınandı
 
-Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı: 5.25.0'da 1090 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) hatasız derlendi. APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
+Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı: 5.29.1'de 1207 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) hatasız derlendi. APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
 
 ## Yapılması planlananlar
 
@@ -310,6 +320,14 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
   - Etkin gruplar panosu: izlenen ve 286'lı grupların kutucukları; şu an konuşan, son etkinlik; dokununca dinleme.
   - Konuşma kaydının saklanması, web panelinden CSV olarak indirilmesi; günün en çok konuşanları ve grupları.
   - Talker Alias: akışta varsa, konuşanın telsizinden gelen adın gösterilmesi.
+- **Kurulum ve bakım:**
+  - Tarayıcıdan tek tıkla kurulum sayfası (USB ile, Arduino IDE gerekmeden); kullanıcının kayıtlarını silmeden.
+  - BOOT tuşuyla ekran görüntüsü alıp web panelinden indirme.
+  - Deneysel: flaşa yazarken ve yoğun ağ trafiğinde ekran kaymasını azaltmak için ekran sürücüsünde ara tampon (derleme bayrağıyla, varsayılanı kapalı).
+- **Kod düzeni:** ana dosyanın modüllere ayrılmasının sürdürülmesi (LOGBOOK, DX CLUSTER, HAM araçları, METAR; sonra röleler, yayılım, uydu hesap çekirdeği, MESH, APRS, DMR, WiFi).
+- **Web paneli:** defterde QSO düzeltme ve silme, ADIF içe aktarma.
+- **Sabit istasyon için GPS:** konum ortalamasıyla ev konumunu kesinleştirme (yükseklik 5.26 ile yapıldı).
+- **Proje web sitesi:** tanıtım, kılavuz ve kurulum sayfası; ardından tarayıcıda çalışan, servis izni gerektirmeyen araçlar (röle listesi ve haritası, bant planı, hesaplayıcılar, Ay / EME, defter). Canlı veri sayfaları, her veri servisinin "herkese açık sitede kullanım" koşulu netleştikten sonra. Yazılımın tarayıcıda birebir çalışan bir kopyası da denenecek.
 
 **Ek donanım**
 - **GPS (NEO-6M / NEO-7M / NEO-M8N):** konum, lokatör, hız, saat, konumun kendiliğinden izlenmesi, saatin GPS'ten kurulması, gökyüzü haritası (5.7, 5.16). Kalanlar: hareket halinde APRS ve MESH konumu, yakındaki röle uyarısı, yol kaydı.
@@ -319,6 +337,8 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
 - **Pil ve INA219:** taşınabilir kullanım, pil gerilimi ve tüketim göstergesi.
 - **DMR'da konuşma:** sesi AMBE+2'ye çevirecek açık ve yasal bir kodlayıcı olmadığı için iki yoldan biri gerekir: UART ile bağlanan bir MMDVM_HS / JumboSPOT kartı (kayıtlı hotspot olarak BrandMeister'a bağlanır, ses el telsizinde kodlanır) ya da bir AMBE donanım çipi (ör. ThumbDV).
 - **SA868S ve SA818:** UHF ve VHF modülleri ile cihaz üzerinden analog telsiz görüşmesi özelliği eklenecek.
+  - Kart tasarımında modül çıkışına alçak geçiren süzgeç (harmonik bastırma) ve 50 Ω uyumlu RF yolu konacak.
+  - PTT ve COS için birer LED (ekran donsa bile vericinin açık kalıp kalmadığı görünsün) ve besleme hattına kendini sıfırlayan sigorta.
 - İlk adım: kartın şemasından boşta kalan pinlerin çıkarılması; pin yetmezse G/Ç genişletici ya da yardımcı bir ESP32.
 
 ## Teşekkür

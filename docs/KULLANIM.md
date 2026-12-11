@@ -34,7 +34,11 @@ Cihaz ilk açıldığında çevredeki WiFi ağlarını listeler. Ağınıza doku
 
 Sonra şu iki ayarı yapın (ikisi de HOME > SETTINGS altında):
 
-- **LOCATION:** konumunuzun adı, enlemi ve boylamı. Radarın merkezi, APRS haritası, uydu geçişleri ve röle uzaklıkları buna göre hesaplanır.
+- **LOCATION:** konumunuzun adı, enlemi, boylamı ve yüksekliği. Radarın merkezi, APRS haritası, uydu geçişleri ve röle uzaklıkları buna göre hesaplanır.
+  - **ALTITUDE** (deniz seviyesinden yükseklik, metre) kendiliğinden bulunur ve uydu hesaplarında kullanılır. GPS alıcısı bu konumdaysa ölçtüğü yüksekliğin ortalaması alınır, satırda **(GPS)** yazar. GPS yoksa ya da konumu elle girdiyseniz arazi modelinden (Open-Meteo, Copernicus DEM) bir kez sorulur, **(terrain)** yazar; bu zemin yüksekliğidir, bina ve direk içinde değildir. Anteniniz yüksek bir binadaysa satıra dokunup kendi değerinizi yazın (**MANUAL**); elle girilmiş değere tekrar dokununca otomatiğe döner. Konumu değiştirince yükseklik yeniden bulunur.
+
+  <img src="img/manual/location.png" width="240" alt="LOCATION sayfası">
+
 - **CALLSIGN:** çağrı işaretiniz. APRS ve mesajlaşma için gereklidir. Yalnızca kendi çağrı işaretinizi yazın.
 
 ## 2. Açılış ekranı (HOME)
@@ -73,7 +77,7 @@ HOME > SETTINGS. Sayfa dokuz kutudur (sürüm 5.24); her kutunun altında o ayar
 | Satır | Açıklama |
 |---|---|
 | WIFI | Kayıtlı ağlar, yeni ağ ekleme, ağ seçenekleri (aşağıda) |
-| LOCATION | Konum adı, enlem, boylam |
+| LOCATION | Konum adı, enlem, boylam, yükseklik |
 | CALLSIGN | Çağrı işareti (ör. TA1ABC ya da TA1ABC-7) |
 | UNITS | Uzaklık, irtifa ve hız birimleri |
 | TIMEZONE | Yerel saat dilimi ve yaz saati (DST) kuralı; hazır POSIX TZ seçenekleri (varsayılan `TRT-3`) ya da web panelinden özel TZ dizesi |
@@ -277,6 +281,7 @@ MENU > APRS SETTINGS (iki sayfa; `<` ve `>` ile geçilir).
 | BEACON | Konum bildirme ayarları (aşağıda) |
 | MAP BRIGHTNESS | Haritanın parlaklığı |
 | CALLSIGN LABELS | İstasyonların yanında çağrı işareti |
+| RF LINKS ON MAP | Haritada doğrudan radyo bağlantılarının renkli çizgileri (bkz. PROPAGATION > RF LINKS) |
 | KEEP STATIONS | Duyulmayan istasyonun haritada kalma süresi |
 | STAY CONNECTED | APRS bağlantısını başka modlarda da açık tutar (OFF / IN ALL MODES); ayrıntısı [MESH bölümünde](#8b-mesh-meshtastic) |
 | APRS SERVER | APRS-IS sunucu adresi (varsayılan `rotate.aprs2.net`; değişince yeniden bağlanır) |
@@ -379,6 +384,13 @@ Sekiz yerleşik amatör uydu (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, 
   - Frekanslar: geçişten önce doğuştaki ve batıştaki Doppler kaymalı değerler; geçiş sürerken o an ayarlanacak frekans.
   - **ALARM:** o geçiş için hoparlörden sesli uyarı kurar (doğuştan önce ve doğuş anında). En çok 6 uyarı NVS'te kalıcı olarak saklanır ve cihaz kapanıp açıldığında korunur (dolduğunda "ALARMS FULL (6/6)" uyarısı verir).
 
+**MAP (uydu haritası):** uydu sayfasında şu anki yeri gösteren kutuya (`MAP >`) ya da geçiş sayfasında gökyüzü çizimine dokununca açılır. Dünya haritasında uydunun yeri (güneşteyse sarı, gölgedeyse mavi), **kapsama alanı** (sarı çizgi: uydunun o an ufkun üstünde göründüğü bölge; çizginin içindeki istasyonlar birbirini uydu üzerinden duyabilir), yaklaşık bir turluk yer izi (beyaz) ve seçili geçişin parçası (kalın sarı) görünür. Geçiş sayfasından açıldıysa geçişin en yüksek anını gösterir; **SHOW NOW / SHOW PEAK** ile şu an ile o an arasında geçilir.
+
+- **DX LOC (karşı istasyon):** görüşmek istediğiniz istasyonun lokatörünü yazın (ör. `IO91`). Haritada mavi eşkenar dörtgenle işaretlenir. **BOTH 22:16:28-22:19:08 2:40** satırı o geçişte ikinizin de uyduyu gördüğü süredir; altında karşı istasyonun uyduyu en çok kaç derece yüksekte göreceği yazar. **NEXT ...** listedeki ilk ortak geçiştir; dokununca o geçişin sayfası açılır. **TOO FAR** iki yerin bu uydu için fazla uzak olduğunu gösterir. Hesap düz ufka (0°) göredir; dağlar, binalar ve karşı istasyonun yüksekliği sayılmaz, bu yüzden sürenin başı ve sonu gerçekte biraz daha kısa olabilir. Boş bırakıp OK derseniz karşı istasyon silinir.
+- Geçiş sayfasındaki gökyüzü çiziminde turuncu halka, ufkun üstündeyse **Güneş'in** yeridir. **CTCSS** tonu gönderme frekansının yanında yazar.
+
+<img src="img/manual/sat-map.png" width="240" alt="Uydu haritası">
+
 **DOPPLER düğmesi** (geçiş sayfasında) adım tablosunu açar. Seçilen adıma göre (`5 / 2.5 / 1 kHz` ya da RS-44 / FO-29 gibi doğrusal transponder'lar için 100 Hz `LINEAR` kipi) geçiş boyunca dinleme ve gönderme frekansının hangi saatte hangi adıma geçeceğini verir; geçiş sürerken geçerli satır sarı gösterilir. Üstte uydunun o anki yönü (AZ, pusula yönüyle) ve ufuktan yüksekliği (EL) büyük yazılır; anteni oraya çevirirsiniz.
 
 <img src="img/manual/sat-doppler.png" width="240" alt="Doppler adım tablosu">
@@ -400,7 +412,7 @@ MENU > SATELLITE SETTINGS.
 | ALARM | Uyarının doğuştan kaç dakika önce çalacağı (1, 2, 5) |
 | DOPPLER STEP | Doppler tablosu adımı: `5 kHz` / `2.5 kHz` / `1 kHz` / `LINEAR` (100 Hz, SSB/CW doğrusal uydular için) |
 | SATELLITES | İzlenecek uydular. RS-44 ve FO-29 için SSB/CW telsiz gerekir; FM el telsizi kullanıyorsanız kapatabilirsiniz |
-| CUSTOM SAT 1 / 2 | En çok 2 özel uydu için NORAD katalog numarası (`CATNR`; web panelinden de ayarlanır) |
+| CUSTOM SAT 1 / 2 | En çok 2 özel uydu için NORAD katalog numarası (`CATNR`; web panelinden de ayarlanır). Ad, frekanslar ve CTCSS tonu web panelinden girilir |
 
 ## 8b. MESH (Meshtastic)
 
@@ -535,7 +547,7 @@ Röle bilgisi gönüllülerin tuttuğu listelerden derlenmiştir ve sahada doğr
 
 ### PROPAGATION
 
-PROPAGATION kutusu önce altı kutulu bir seçim sayfası açar: **ALL VIEW** (hepsinin özeti), **INDICES** (güneş ve jeomanyetik göstergeler, HF bant tablosu), **OPENINGS**, **VHF DX**, **AURORA** ve **MOON / EME**. Kutuların altındaki küçük yazı o anki durumu gösterir (ör. `SFI 148  Kp 5.3`, `6 m OPEN`); yakınınızda açılış varsa OPENINGS kutusu sarı olur. Boş kutular ileride eklenecek sayfalar içindir.
+PROPAGATION kutusu önce yedi kutulu bir seçim sayfası açar: **ALL VIEW** (hepsinin özeti), **INDICES** (güneş ve jeomanyetik göstergeler, HF bant tablosu), **OPENINGS**, **VHF DX**, **AURORA** ve **MOON / EME**. Kutuların altındaki küçük yazı o anki durumu gösterir (ör. `SFI 148  Kp 5.3`, `6 m OPEN`); yakınınızda açılış varsa OPENINGS kutusu sarı olur. Boş kutular ileride eklenecek sayfalar içindir.
 
 <table><tr>
 <td align="center"><img src="img/manual/prop-menu.png" width="240" alt="Yayılım kutuları"><br>PROPAGATION</td>
@@ -573,6 +585,38 @@ PROPAGATION kutusu önce altı kutulu bir seçim sayfası açar: **ALL VIEW** (h
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-aurora.png" width="240" alt="Aurora"><br>AURORA</td>
+</tr></table>
+
+**NETWORK** (APRS MENU içinde; sürüm 5.29) APRS paketlerinden çıkarılan ağ bilgilerini toplar. Sayfa açıkken APRS-IS bağlantısı kurulur.
+
+| Kutu | Ne gösterir |
+|---|---|
+| RF LINKS | Kim kimi doğrudan duydu (aşağıda anlatılıyor) |
+| DIGIPEATERS | Aktarıcılar ve geçitler: son saatte taşıdıkları paket, doğrudan duydukları istasyon sayısı, en uzun bağlantı, son duyulma. Bir saatten uzun susan `SILENT` olarak sarı yazılır. Üstte paketlerin kaç aktarıcıdan geçtiği. Satıra dokununca o istasyonun bağlantıları |
+| MY PACKETS | Çağrı işaretinizden (her SSID) radyoyla çıkan paketlerin yolu: gönderen > aktarıcılar > geçit. Cihazın internetten gönderdikleri görünmez |
+| FREQUENCIES | APRS paketinde frekans bildiren röle ve istasyonlar (frekans, kayma, ton), yakından uzağa. Satıra dokununca istasyon sayfası |
+| BULLETINS | Herkese gönderilen duyurular (BLN...), en yenisi üstte. Göndericisi haritanızdaki alanda ya da sizinle aynı ülkeden olanlar gösterilir |
+| TELEMETRY | Telemetri gönderen istasyonlar (akü voltajı, sıcaklık gibi). Satıra dokununca beş kanal ve son ölçümlerin grafiği |
+
+İstasyon sayfasında da yeni satırlar çıkar: **PHG** (güç, anten yüksekliği, kazanç ve beklenen menzil; düz arazi için kaba tahmin), **FREQUENCY** ve **TELEMETRY** (dokununca grafik sayfası). Haritada hareketli istasyonların önünde beyaz çizgi ve halka, hız ve yönden hesaplanan şu anki tahmini yeridir; RF LINKS katmanı açıkken PHG bildiren istasyonların kapsama dairesi çizilir; çağrı işareti yazıları açıkken hava istasyonlarının sıcaklığı yazar. RF LINKS listesindeki `xPHG` sütunu, bağlantının iki ucun beklenen menzilinin kaç katı olduğunu gösterir.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-network.png" width="220" alt="NETWORK"><br>NETWORK</td>
+<td align="center"><img src="img/manual/aprs-digipeaters.png" width="220" alt="Aktarıcılar"><br>DIGIPEATERS</td>
+<td align="center"><img src="img/manual/aprs-telemetry.png" width="220" alt="Telemetri"><br>TELEMETRY</td>
+</tr></table>
+
+**RF LINKS** kutusu (sürüm 5.28) APRS paketlerinin yolundan **kimin kimi doğrudan radyoyla duyduğunu** çıkarır ve son 60 dakikanın bağlantılarını uzaktan yakına listeler: gönderen, duyan, gönderenin lokatörü, yön (duyan istasyondan), uzaklık, kaç dakika önce ve paket sayısı. Uzaklık kutusunun rengi yeşilden (yakın) sarıya, turuncuya ve kırmızıya (400 km üstü) gider. Bölgenizdeki olağan aktarıcı ağı yeşil-sarı görünür; çizgiler uzayıp turuncu-kırmızıya dönüyorsa VHF'te açılım (tropo) vardır.
+
+- Bir çağrı işaretine dokununca yalnızca o istasyon gösterilir: `hears` duyduğu, `is heard by` onu duyan istasyonlardır; yön o istasyondan verilir. **ALL** hepsine döner.
+- Aynı sayfa APRS menüsünde **NETWORK > RF LINKS** ile de açılır. APRS haritasında bir istasyona dokunduğunuzda, çağrı işareti röle listesinde kayıtlıysa (ör. `YM6KTK-3` → `YM6KTK`) sayfanın üstünde rölenin frekansı, kayması ve tonu da yazar (`RPT 145.7875 -0.6 T88.5`).
+- **ON MAP** bağlantıları APRS haritasına renkli çizgi olarak çizer ve haritayı açar. Katmanı `APRS SETTINGS > RF LINKS ON MAP` ile kapatırsınız.
+- Sayfa açıkken APRS-IS'e bağlanılır. Görülen alan APRS haritasının çevresidir; haritayı uzaklaştırırsanız daha geniş alan izlenir. Bir istasyonun bağlantısı ancak konum paketi duyulduktan sonra çizilebilir.
+- Sınırlar: adını yola yazmayan aktarıcıların (WIDE1 gibi) atlamaları bilinemez, bunlar atlanır. HF APRS geçitleri uzun bağlantı gibi görünebilir.
+
+<table><tr>
+<td align="center"><img src="img/manual/rf-links.png" width="240" alt="RF bağlantıları"><br>RF LINKS</td>
+<td align="center"><img src="img/manual/rf-links-map.png" width="240" alt="Haritada RF bağlantıları"><br>ON MAP</td>
 </tr></table>
 
 **VHF DX** kutusu (sürüm 5.21) 6 m ve 2 m'de olağan dışı yayılımı (Sporadik-E, tropo) üç ayrı işaretten izler:

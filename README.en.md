@@ -7,7 +7,7 @@ A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](http
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Available in Turkey: e-komponent</a></sub>
 </p>
 
-**v5.25.0** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
+**v5.29.1** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
 
 ## Screenshots
 
@@ -123,6 +123,10 @@ Apart from the APRS map, these images come from the host simulation: the same dr
 - Band plan: the IARU Region 1 plan for 2200 m – 10 m and 6 m (QRP, FT8, emergency centres); the Turkish VHF and UHF plan with segments, repeater and simplex channels and calling frequencies.
 - Repeaters: nearest-first list (`Code/repeaters.csv`, 637 validated entries) or a custom regional CSV uploaded via the web panel; band and mode filters (incl. `CROSS`), province map, frequency / shift / tone details, up to 12 user repeaters (`MY LIST`), line of sight to a repeater (terrain profile, Fresnel zone, repeater altitude, FSPL dB and estimated RX dBm).
 - Propagation indicators: solar flux, Kp, solar wind (NOAA SWPC) and an **80m–10m Day/Night HF Band Condition Matrix**; merged 2-grid VHF/UHF openings with alerts (APRS-Agent by TA3HX); auroral oval with Southern Hemisphere support, VHF aurora and `VHF -> SEEN` visible aurora alerts.
+- APRS network (5.29): digipeater and gate statistics (silent ones flagged), the path of your own packets, frequencies announced on APRS, bulletins, telemetry graphs, range from PHG and a coverage circle on the map.
+- APRS RF links (5.28): works out from the path of APRS packets who heard whom directly by radio; a list coloured by distance and lines on the APRS map. A VHF opening shows at a glance.
+- Satellite map (5.27): the satellite on a world map with its footprint and ground track; type another station's locator to see how long you both have the satellite in view and the first common pass.
+- Station altitude (5.26): the height of your location above sea level is found by itself from the averaged GPS altitude or, without a GPS, from a terrain model (Open-Meteo / Copernicus DEM), or typed in by hand; it is used in the satellite calculations.
 - Propagation overview and the Moon (5.25): ALL VIEW gathers every propagation page on one screen; Moon phase, direction, rise / set and EME path loss (calculated offline); cards that explain what SFI, Kp, Bz and the other indicators mean.
 - Colour themes and auto page cycle (5.23): GREEN / AMBER / RED (night) / AUTO NIGHT (turns red by itself at sunset); a station display that walks through the chosen pages every 15–60 seconds.
 - APRS RF decoder (5.22): decodes 1200 baud AFSK sound from the radio's speaker through the microphone; lists APRS packets and adds them to the map without the internet. Receive only.
@@ -172,10 +176,16 @@ Arduino needs the sketch in a folder with the same name:
 ```
 EVBoard_AirRadar/
 ├── EVBoard_AirRadar.ino
+├── 40_uydu_ekran.ino     (satellite screens: pass list, pass page, live view, alarms)
+├── 42_uydu_harita.ino    (satellite map: footprint, ground track, common window with another station)
+├── 48_konum.ino          (LOCATION page and station altitude: GPS / terrain model / manual)
+├── 50_gps.ino            (GPS page, sky map, NMEA reader)
 ├── 55_mors_dtmf.ino      (Morse trainer and decoder, DTMF keypad and decoder)
 ├── 57_aprs_rf.ino        (APRS RF decoder: 1200 baud AFSK / AX.25 from the microphone)
 ├── 60_sstv.ino           (SSTV module: receiver, gallery, transmit, screens)
 ├── 70_vhfdx.ino          (VHF DX module: PSK Reporter MQTT, tropo index, APRS direct)
+├── 72_rf_baglanti.ino    (APRS RF links: who hears whom directly, list and map layer)
+├── 73_aprs_ag.ino        (APRS network: digipeaters, my packets, frequencies, bulletins, telemetry, PHG)
 ├── 75_tema_dongu.ino     (colour themes and auto page cycle)
 ├── 78_kutu_menuler.ino   (tile menus: PROPAGATION, SETTINGS, mode menus)
 ├── 79_yayilim_ozet.ino   (propagation ALL VIEW, Moon / EME, index cards)
@@ -258,7 +268,7 @@ This project uses data from the services below. Each has its own terms; followin
 | [CelesTrak](https://celestrak.org) | Satellite orbit data | The same data must not be requested often; the device asks every 12 hours and waits 6 hours after an error |
 | [TA3UFS band plan](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) | Turkey VHF/UHF band plan | v2024.02.28, GPLv3; only the frequency information is typed into the code. The regulations in force are what counts |
 | [IARU Region 1](https://www.iaru-r1.org) | HF (2020) and 50 MHz (VHF Handbook v10.03) band plans | Only the frequency information is typed into the code. Recommendations; BTK allocations are binding |
-| [Open-Meteo](https://open-meteo.com) | Terrain elevation for the repeater line of sight (Copernicus DEM GLO-90); pressure-level forecast for the VHF DX tropo index | Free for non-commercial use, CC BY 4.0; one request per profile, every 3 hours for tropo |
+| [Open-Meteo](https://open-meteo.com) | Terrain elevation for the repeater line of sight and for the station altitude (Copernicus DEM GLO-90); pressure-level forecast for the VHF DX tropo index | Free for non-commercial use, CC BY 4.0; one request per profile, one per location for the altitude, every 3 hours for tropo |
 | [PSK Reporter](https://pskreporter.info) (Philip Gladstone N1DQ), [MQTT feed](https://mqtt.pskreporter.info) by Tom Fanning M0LTE | VHF DX: 6 m and 2 m reception reports | Own locator square and its 8 neighbours only, one connection; on a drop it retries with a delay growing to 2 minutes |
 | [DXMAPS DX cluster](https://dxmaps.com/dxcluster.html) | DX CLUSTER spots and RBN skimmer spots | Telnet, read-only without registration; the device sends no spots. Another cluster can be chosen |
 | [Natural Earth](https://www.naturalearthdata.com) | Land outlines of the world map, province borders of Turkey | Public domain |
@@ -295,7 +305,7 @@ This project uses data from the services below. Each has its own terms; followin
 
 ## How it was tested
 
-The code runs in a PC simulation that stands in for the hardware and the network services: in 5.25.0 all 1090 checks pass (touch flows, storage files and recovery after a power cut, the CW / DTMF / SSTV decoders, the AMBE+2 decoder against a reference decode made on the PC, the web panel). It compiles cleanly with the ESP32-S3 toolchain (board package 4.0.0, with the Arduino IDE's automatic prototype rule). The APRS packet parser was compared with `aprslib`, satellite orbits with `sgp4` and `skyfield`; the repeater list is checked with `scripts/validate_repeaters.py`. Features up to 5.19.1 were confirmed on an ESP32-S3 EV Board v1.5. Version 5.22.0 was tried on the SUB2 (480×480) board (2026-12-09): opening of older stored files, the split modules, VHF DX, the APRS RF decoder and the 5.20.1 fixes. **The 5.23 themes and page cycle the 5.24 tile menus and the 5.25 propagation overview / Moon page were tested only in simulation. SUB3 (800×480) touch support has only been compiled; it has not been tried on any board.** GitHub Actions compiles the code with `arduino-cli` for SUB2 and SUB3 on every push.
+The code runs in a PC simulation that stands in for the hardware and the network services: in 5.29.1 all 1207 checks pass (touch flows, storage files and recovery after a power cut, the CW / DTMF / SSTV decoders, the AMBE+2 decoder against a reference decode made on the PC, the web panel). It compiles cleanly with the ESP32-S3 toolchain (board package 4.0.0, with the Arduino IDE's automatic prototype rule). The APRS packet parser was compared with `aprslib`, satellite orbits with `sgp4` and `skyfield`; the repeater list is checked with `scripts/validate_repeaters.py`. Features up to 5.19.1 were confirmed on an ESP32-S3 EV Board v1.5. Version 5.22.0 was tried on the SUB2 (480×480) board (2026-12-09): opening of older stored files, the split modules, VHF DX, the APRS RF decoder and the 5.20.1 fixes. **The 5.23 themes and page cycle the 5.24 tile menus and the 5.25 propagation overview / Moon page were tested only in simulation. SUB3 (800×480) touch support has only been compiled; it has not been tried on any board.** GitHub Actions compiles the code with `arduino-cli` for SUB2 and SUB3 on every push.
 
 ## Planned
 
@@ -310,6 +320,14 @@ Software comes first; extra hardware is left for last. The order may change; thi
   - Active talkgroups board: tiles for watched and 286 groups with the current talker and last activity; tap to listen.
   - Keeping the call log, downloading it as CSV from the web panel; today's busiest stations and groups.
   - Talker Alias: showing the name sent by the talker's radio, when the feed carries it.
+- **Installation and upkeep:**
+  - A one-click install page in the browser (over USB, no Arduino IDE), without erasing the user's stored data.
+  - Taking a screenshot with the BOOT button and downloading it from the web panel.
+  - Experimental: a bounce buffer in the display driver to reduce picture shift during flash writes and heavy network traffic (behind a compile flag, off by default).
+- **Code layout:** continuing to split the main file into modules (LOGBOOK, DX CLUSTER, HAM tools, METAR; then repeaters, propagation, the satellite maths core, MESH, APRS, DMR, WiFi).
+- **Web panel:** editing and deleting contacts in the logbook, ADIF import.
+- **GPS for a fixed station:** fixing the home position by averaging (altitude was done in 5.26).
+- **Project web site:** introduction, manual and install page; then tools that run in the browser and need no service permission (repeater list and map, band plan, calculators, Moon / EME, logbook). Live-data pages only after each data service's terms for use on a public site are clear. A copy of the firmware running unchanged in the browser will be tried as well.
 
 **Extra hardware**
 - **GPS (NEO-6M / NEO-7M / NEO-M8N):** position, locator, speed, time, following the position automatically, clock from GPS, sky map (5.7, 5.16). Still to come: mobile APRS and MESH position, nearest repeater alert, track log.
@@ -319,6 +337,8 @@ Software comes first; extra hardware is left for last. The order may change; thi
 - **Battery and INA219:** portable use, battery voltage and consumption display.
 - **Talking on DMR:** there is no open, legal AMBE+2 encoder, so it needs one of two routes: an MMDVM_HS / JumboSPOT board on a UART (connects to BrandMeister as a registered hotspot; the handheld does the voice coding) or an AMBE hardware chip (e.g. ThumbDV).
 - **SA868S and SA818:** UHF and VHF modules for analogue radio contacts through the device.
+  - The board will have a low-pass filter (harmonic suppression) at the module output and a 50 Ω matched RF path.
+  - One LED each for PTT and COS (so a stuck transmitter shows even if the screen freezes) and a resettable fuse on the supply.
 - First step: finding free pins from the board schematic; an I/O expander or a companion ESP32 if pins run short.
 
 ## Acknowledgements

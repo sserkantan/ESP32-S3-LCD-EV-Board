@@ -11,8 +11,7 @@
 // SCR_PROP_MENU -> drawPropMenu / propMenuTap. Kutu geometrisi HAM RADIO ile aynıdır (hamTileX/Y).
 // =====================================================================================================
 
-enum { TI_WIFI = 0, TI_PIN, TI_CALL, TI_UNITS, TI_TZ, TI_SCREEN, TI_THEME, TI_SOUND, TI_INFO,
-       TI_HOME, TI_GEAR, TI_MAIL, TI_WAVE, TI_LIST, TI_CLOUD, TI_SUN, TI_OPEN, TI_VHF, TI_AURORA, TI_ALL, TI_MOON };
+// (TI_ simge numaraları ana dosyanın başındadır: 73_aprs_ag.ino da kullanır)
 
 // Kutu simgeleri; (cx, cy) simgenin ortası
 static void tileIcon(int kind, int cx, int cy, uint16_t c) {
@@ -107,6 +106,10 @@ static void tileIcon(int kind, int cx, int cy, uint16_t c) {
       for (int k = 0; k < 4; k++) lcd.drawRoundRect(cx - 20 + (k % 2) * 21, cy - 16 + (k / 2) * 17, 19, 15, 2, c);
       lcd.fillRect(cx - 16, cy - 12, 11, 7, c);
       break;
+    case TI_LINK:                                       // üç istasyon ve aralarındaki bağlantılar
+      lcd.drawLine(cx - 16, cy + 10, cx, cy - 12, c); lcd.drawLine(cx, cy - 12, cx + 17, cy + 6, c); lcd.drawLine(cx - 16, cy + 10, cx + 17, cy + 6, c);
+      lcd.fillCircle(cx - 16, cy + 10, 4, c); lcd.fillCircle(cx, cy - 12, 4, c); lcd.fillCircle(cx + 17, cy + 6, 4, c);
+      break;
     case TI_MOON:                                       // hilal
       lcd.fillCircle(cx, cy, 16, c);
       lcd.fillCircle(cx + 8, cy - 4, 14, TFT_BLACK);
@@ -141,7 +144,7 @@ static int tileAt(int x, int y, int y0, int count) {
 }
 
 // ---------- PROPAGATION ----------
-const int PM_ITEMS = 6;
+const int PM_ITEMS = 7;
 
 static void drawPropMenu() {
   char h[32];
@@ -158,6 +161,7 @@ static void drawPropMenu() {
   tileBox(4, HAM_Y0, TI_AURORA, "AURORA", "oval and Kp now", green, false);
   moonTileHint(h, sizeof(h));                           // (79_yayilim_ozet.ino)
   tileBox(5, HAM_Y0, TI_MOON, "MOON / EME", h, green, false);
+  { const bool farLink = rfLinksTileHint(h, sizeof(h)); tileBox(6, HAM_Y0, TI_LINK, "RF LINKS", h, farLink ? (uint16_t)TFT_YELLOW : green, false); }   // (72_rf_baglanti.ino)
   for (int i = PM_ITEMS; i < 9; i++) tileBox(i, HAM_Y0, -1, "", "", green, false);
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
 }
@@ -171,6 +175,7 @@ static void propMenuTap(int x, int y) {
     case 3: showScreen(SCR_HAM_VHFDX);  break;
     case 4: showScreen(SCR_HAM_AURORA); break;
     case 5: showScreen(SCR_MOON);       break;
+    case 6: showScreen(SCR_RF_LINKS);   break;
     default: break;
   }
 }
@@ -240,6 +245,7 @@ static void drawMenuTiles() {
       case MI_MESSAGES: { const int u = msgUnread(); if (u > 0) snprintf(h, sizeof(h), "%d new", u); else snprintf(h, sizeof(h), "inbox and sent");
                         tileBox(t, MT_Y0, TI_MAIL, "MESSAGES", h, u > 0 ? (uint16_t)TFT_YELLOW : green, u > 0); break; }
       case MI_AFSK:     tileBox(t, MT_Y0, TI_WAVE, "RF DECODER", "AFSK from the radio", green, false); break;
+      case MI_RFLINKS:  { int farN, lg; rfLinksStats(farN, lg); aprsNetTileHint(h, sizeof(h)); tileBox(t, MT_Y0, TI_LINK, "NETWORK", h, farN ? (uint16_t)TFT_YELLOW : green, false); break; }
       case MI_PACKETS:  tileBox(t, MT_Y0, TI_LIST, "PACKET LOG", "what the mesh sends", green, false); break;
       default:          tileBox(t, MT_Y0, TI_CLOUD, "AIRPORT WX", "METAR and TAF", green, false); break;
     }

@@ -17,11 +17,17 @@ Bir sürüm çıkarırken bu dosyayı da güncelle: dosya haritası, kurallar ve
 
 ```
 EVBoard_AirRadar/
-├── EVBoard_AirRadar.ino   ana dosya (~21.400 satır): aşağıdaki tabloya bak
+├── EVBoard_AirRadar.ino   ana dosya (~19.900 satır): aşağıdaki tabloya bak
+├── 40_uydu_ekran.ino      uydu ekranları (geçiş listesi, geçiş sayfası, canlı izleme, alarm). Hesap çekirdeği (satLookAt, satFindPasses, SGP4) ana dosyada
+├── 42_uydu_harita.ino     uydu haritası (SCR_SAT_MAP): kapsama alanı, yer izi, karşı istasyonla ortak görüş (satMutualScan), sunAzEl
+├── 48_konum.ino           LOCATION sayfası ve istasyon yüksekliği: siteAltM() (MANUAL / GPS ortalaması / Open-Meteo arazi modeli), altService, altRun
+├── 50_gps.ino             GPS sayfası, gökyüzü haritası, NMEA okuyucu; gpsHasFix, gpsAltitudeM (canlı), gpsMyPos
 ├── 55_mors_dtmf.ino       Mors çalıştırıcı, Mors çözücü, DTMF ekranları
 ├── 57_aprs_rf.ino         APRS RF çözücü: mikrofondan 1200 baud AFSK / AX.25 (yalnızca dinler)
 ├── 60_sstv.ino            SSTV alıcı, galeri, gönderme, ekranlar
 ├── 70_vhfdx.ino           VHF DX: PSK Reporter MQTT, tropo göstergesi, APRS doğrudan duyum
+├── 73_aprs_ag.ino         APRS ağı (SCR_APRS_NET, tek ekran + axView): PHG, frekans, bülten, telemetri (axLine), aktarıcı istatistiği ve kendi paket yolu (aprsNetPath), harita ekleri (aprsXDrawMap)
+├── 72_rf_baglanti.ino     APRS RF bağlantıları (SCR_RF_LINKS): rfLinksLine yol çözümü, liste, APRS haritası katmanı (rfLinksDrawMap)
 ├── 75_tema_dongu.ino      renk temaları (GREEN / AMBER / RED / AUTO NIGHT) ve otomatik sayfa döngüsü
 ├── 78_kutu_menuler.ino    kutulu menüler: PROPAGATION (SCR_PROP_MENU), SETTINGS, mod menüleri; tileBox / tileIcon / tileAt
 ├── 79_yayilim_ozet.ino    yayılım özeti ALL VIEW (SCR_PROP_ALL), Ay / EME (çevrimdışı hesap), gösterge açıklama kartları
@@ -55,7 +61,7 @@ Ana dosyanın içi, sırayla (satır numaraları kayar; başlığı `grep` ile b
 | Ses: I2S, ES8311, mikrofon, DTMF süzgeçleri | `audioTask`, `micFeed`, `sndBegin` |
 | DMR: BrandMeister Last Heard, Open Terminal, AMBE görevi | `dmrService`, `otHandle`, `ambeTask` |
 | HAM RADIO: saat, işaret istasyonları, bant planı, araçlar | "HAM RADIO", "TOOLS:" başlıkları |
-| LOGBOOK, GPS, EMERGENCY, DX CLUSTER, röleler, görüş hattı | `qsoLoad`, `gpsService`, `dxcService`, `rptLoad`, `losRun` |
+| LOGBOOK, EMERGENCY, DX CLUSTER, röleler, görüş hattı | `qsoLoad`, `dxcService`, `rptLoad`, `losRun` |
 | Yayılım, aurora, açılış ekranları, METAR | `drawPropagation`, `drawAurora`, `metarService` |
 | MESH ekranları ve mesajlar | "MESH:" başlıkları |
 | Açılış ekranı, SYS INFO | `drawHome`, `drawSysInfo` |
@@ -123,7 +129,7 @@ Bunlar proje sahibinin kararlarıdır; gerekçesini bilmesen de uy.
 **Radyo ve mevzuat**
 - Acil durum frekansı uydurma; kaynağı belli olanları yaz.
 - Bant planlarında Türkiye mevzuatı (BTK / KEGM) bağlayıcıdır.
-- SA868S / SA818 eklenirse yazılımda 430–440 MHz ile sınırlanır.
+- SA868S / SA818 eklenirse yazılımda 430–440 MHz ile sınırlanır. Donanım notu (plan): modül çıkışında alçak geçiren süzgeç, PTT / COS LED'leri, kendini sıfırlayan sigorta.
 - DMR'da cihaz yalnızca dinler. AMBE kodlayıcı ekleme.
 
 **Lisans**
@@ -138,7 +144,7 @@ Bunlar proje sahibinin kararlarıdır; gerekçesini bilmesen de uy.
 
 - **Depodaki derleme:** `arduino-cli compile --profile sub2 EVBoard_AirRadar` (SUB3 için `--profile sub3 --build-property "compiler.cpp.extra_flags=-DFORCE_SUBBOARD=3"`). Kart paketi `esp32:esp32 3.3.13`, LovyanGFX 1.3.1, ArduinoJson 7.4.3; bölümleme `app3M_fat9M_16MB`, PSRAM OPI.
 - **GitHub Actions** (`build.yml`) her gönderimde iki profili derler ve `scripts/validate_repeaters.py` çalıştırır. Gönderimden sonra sonucuna bak.
-- **Simülasyon:** davranış testleri (1090 denetim: dokunma akışları, kayıt dosyaları, çözücüler, ağ servislerinin taklitleri, web paneli) depoda değil, Claude'un çalışma ortamındadır. Simülasyonu olmayan bir yardımcı, değiştirdiği yeri en azından derlemeli ve neyi çalıştırıp sınamadığını açıkça yazmalıdır.
+- **Simülasyon:** davranış testleri (1207 denetim: dokunma akışları, kayıt dosyaları, çözücüler, ağ servislerinin taklitleri, web paneli) depoda değil, Claude'un çalışma ortamındadır. Simülasyonu olmayan bir yardımcı, değiştirdiği yeri en azından derlemeli ve neyi çalıştırıp sınamadığını açıkça yazmalıdır.
 - **Web sayfası:** `WEB_PAGE` içindeki JavaScript değişirse `node --check` ile sözdizimini denetle.
 - **Dürüst raporlama:** "derlendi", "simülasyonda geçti" ve "kartta denendi" ayrı şeylerdir. Hangisi yapıldıysa onu yaz. Yapmadığın bir doğrulamayı yapılmış gibi yazma.
 
@@ -151,11 +157,15 @@ Bunlar proje sahibinin kararlarıdır; gerekçesini bilmesen de uy.
 5. Bu dosya.
 6. Commit iletisi Türkçe, başında sürüm.
 
-## 8. Şu anki durum (5.25.0)
+## 8. Şu anki durum (5.29.1)
 
-- **Kartta doğrulananlar:** 5.22.0'a kadarki her şey SUB2 kartta denendi (2026-12-09, kullanıcı bildirimi): eski kayıtlar, bölünen modüller, VHF DX, APRS RF çözücü, 5.20.1 düzeltmeleri.
-- **Yalnızca simülasyon:** 5.23 temalar ve sayfa döngüsü, 5.24 kutulu menüler, 5.25 yayılım özeti / Ay / gösterge kartları.
+- **Kartta doğrulananlar:** 5.29.1'e kadarki her şey SUB2 kartta denendi (5.28-5.29: 2026-12-11, kullanıcı bildirimi "hepsi çalışıyor": RF LINKS, NETWORK sayfaları, PHG, röle satırı; 5.23-5.27: 2026-12-10, kullanıcı bildirimi "hepsi çalışıyor": temalar, kutu menüler, ALL VIEW / MOON, otomatik döngü, yükseklik, uydu haritası ve DX LOC, CTCSS, taşınan modüller). Öncesi (2026-12-09): eski kayıtlar, bölünen modüller, VHF DX, APRS RF çözücü, 5.20.1 düzeltmeleri.
+- **Yalnızca simülasyon:** 5.23 temalar ve sayfa döngüsü, 5.24 kutulu menüler, 5.25 yayılım özeti / Ay / gösterge kartları, 5.26 istasyon yüksekliği ve taşınan uydu ekranı / GPS / konum modülleri, 5.27 uydu haritası / karşı istasyon / özel uydu CTCSS, 5.28 APRS RF bağlantıları 5.28.1 istasyon sayfasında röle bilgisi (aprsRptFind), 5.29 APRS ağı sayfaları (kartta denendi). APRS menüsü altı öğeyle dolu (ids[6]): yeni APRS sayfası NETWORK kutu sayfasına eklenir; TI_ simge numaraları ana dosyanın başındadır.
 - **Yalnızca derleme:** SUB3 (800×480).
-- **Süren iş:** ana dosyanın modüllere ayrılması. Ayrılanlar: Mors/DTMF, APRS RF, SSTV, VHF DX, tema/döngü, web paneli. Sıradakiler: LOGBOOK, DX CLUSTER, GPS, HAM araçları, METAR; sonra röleler, yayılım, uydular, MESH, APRS, DMR, WiFi.
-- **Yapılacaklar** README'nin "Yapılması planlananlar" bölümündedir (DMR iyileştirmeleri, AFSK1200 APRS çözme, web defter düzenleme, ek donanım).
+- **Süren iş:** ana dosyanın modüllere ayrılması. Ayrılanlar: uydu ekranları, konum, GPS, Mors/DTMF, APRS RF, SSTV, VHF DX, tema/döngü, web paneli. Sıradakiler: LOGBOOK, DX CLUSTER, HAM araçları, METAR; sonra röleler, yayılım, uydu hesap çekirdeği, MESH, APRS, DMR, WiFi.
+- **Yapılacaklar** README'nin "Yapılması planlananlar" bölümündedir: DMR iyileştirmeleri, tarayıcıdan kurulum sayfası, BOOT ile ekran görüntüsü, deneysel ekran ara tamponu, modüllere ayırmanın devamı, web defter düzenleme, sabit istasyon GPS işleri, proje web sitesi, ek donanım.
+- **Proje web sitesi** için kural: cihaz için alınan veri izinleri (APRS-Agent, PSK Reporter vb.) herkese açık bir siteyi kapsamaz; her servisin koşulu ayrıca netleşmeden sitede canlı veri sunma. APRS-IS ve DX Cluster'a kısa aralıklarla bağlanıp kopan vekil yazma.
+- **Dünya haritası:** `worldMapBase(x0, y0, unix)` gece tarafını, kıyıları, Güneş'i ve ev konumunu çizer (440×220); STATION CLOCK ve uydu haritası ortak kullanır. Yeni harita sayfası bunu çağırıp üstüne çizsin.
+- **APRS-IS süzgeci:** `r/` konum ve nesne paketlerini, bir de göndericisinin bilinen konumu alanda olan konumsuz paketleri geçirir (kartta görüldü: telemetri ve yakındaki bülten geldi, alan dışındaki bültenler gelmedi). Bültenler `g/BLN*` ile istenir ve dünyadan gelir; `axBulletinWanted` yakın / aynı ülke olanları tutar, `aprsNetPath(..., local)` uzak paketleri istatistiğe katmaz. Süzgece yeni bir küresel öğe eklerken aynı ayıklamayı düşün.
+- **Yükseklik kuralı:** hesaplarda istasyon yüksekliği gerekiyorsa `siteAltM()` kullan (`gpsAltitudeM()` yalnızca o anki GPS ölçümüdür). Arazi yüksekliği konum başına tek istekle alınır; bu aralığı sıklaştırma. Benzetimde indirme görevinin beklemeleri ortak saati ilerlettiği için `tap()` önce `altSettle()` ile süren yükseklik sorgusunu bekler.
 - **VHF DX tropo göstergesi** kaba bir ilk sürümdür; eşikler gerçek açılımlarla karşılaştırılıp ayarlanacak.

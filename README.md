@@ -1,4 +1,6 @@
-# EVBoard AirRadar
+# HamDeck ESP32
+
+*(eski adı: EVBoard AirRadar)*
 
 [ESP32-S3-LCD-EV-Board](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-lcd-ev-board/index.html) için çok modlu bir amatör telsiz ve havacılık ekranı: canlı uçak radarı, APRS haritası, BrandMeister DMR izleme, amatör uydu geçişleri, Meshtastic (MESH) ağı ve HAM RADIO araçları (istasyon saati, işaret vericiler, bant planı, röleler, yayılım). Tek bir Arduino dosyası; bilgisayar ya da ek sunucu gerektirmez.
 
@@ -7,7 +9,7 @@
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Türkiye'de satış: e-komponent</a></sub>
 </p>
 
-**v5.29.1** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
+**v5.30.0** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
 
 ## Ekran görüntüleri
 
@@ -305,7 +307,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 ## Nasıl sınandı
 
-Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı: 5.29.1'de 1207 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) hatasız derlendi. APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
+Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı: 5.30.0'da 1207 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) hatasız derlendi. APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
 
 ## Yapılması planlananlar
 
@@ -326,6 +328,14 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
   - Deneysel: flaşa yazarken ve yoğun ağ trafiğinde ekran kaymasını azaltmak için ekran sürücüsünde ara tampon (derleme bayrağıyla, varsayılanı kapalı).
 - **Kod düzeni:** ana dosyanın modüllere ayrılmasının sürdürülmesi (LOGBOOK, DX CLUSTER, HAM araçları, METAR; sonra röleler, yayılım, uydu hesap çekirdeği, MESH, APRS, DMR, WiFi).
 - **Web paneli:** defterde QSO düzeltme ve silme, ADIF içe aktarma.
+- **Yardımcı kart (ESP32-C6) ve bağlantı protokolü:** modüller (telsiz, GPS, sensörler, ölçüm) bir ESP32-C6'ya bağlanacak; C6 hesaplar, bu kart gösterir. Aralarında tek UART üzerinde ikili çerçeve protokolü (COBS + CRC16, etiketli alanlar), C6'da kendi güvenlik kuralları (S3 susarsa göndermeyi keser) ve C6'nın bu kart üzerinden programlanması. Kutu kapalıyken dışarıya yalnızca bu kartın USB'si açık olacak. Tasarım taslağı: [docs/BAGLANTI_PROTOKOLU.md](docs/BAGLANTI_PROTOKOLU.md).
+- **Radyodan APRS (gönderme dahil):** AFSK gönderici (çözücü var, gönderici yok), aktarıcı ve iGate işlevi (SSID / paket türü süzgeçleri, birden çok işaret, internet yokken kendiliğinden aktarıcı), harici KISS TNC desteği ve el / araç telsizi için ses + PTT arayüzü. Kaynak notları: [docs/BAGLANTI_PROTOKOLU.md](docs/BAGLANTI_PROTOKOLU.md) bölüm 12 (Esp32AprsAIO, BravoDIGI, klasik arayüz şeması).
+- **Arkadaş uyarısı:** seçilen bir çağrı işaretinin APRS işareti duyulunca sesli uyarı.
+- **AFSK çözücüyü ölçme:** bilinen bir sınama kaydıyla kaç paket çözdüğümüzü saymak (kaydın koşullarına bakıldıktan sonra).
+- **APRS cihaz türü tablosuna `APBK20` (BravoDIGI) eklenmesi.**
+- **NanoVNA bağlantısı:** NanoVNA'yı USB'den karta bağlayıp anten ölçümü (SWR eğrisi, en düşük SWR frekansı, R + jX, bant düğmeleri, sesli SWR; sonra koaks boyu / kaybı, Smith abağı, kayıt ve web panelinden görme). Kart USB host olur.
+  - Açık sorular: NanoVNA modeli (H / H4 metin komutlu, V2 / LiteVNA ikili protokol); USB hatları (GPIO19/20) GPS ile aynı pini kullandığı için ikisi aynı anda çalışamaz, ya paylaşılacak ya GPS başka pine taşınacak; kartın NanoVNA'ya 5 V verip veremeyeceği.
+  - USB tarafı simülatörde sınanamaz; cihaz elde iken kart başında adım adım yapılacak.
 - **Sabit istasyon için GPS:** konum ortalamasıyla ev konumunu kesinleştirme (yükseklik 5.26 ile yapıldı).
 - **Proje web sitesi:** tanıtım, kılavuz ve kurulum sayfası; ardından tarayıcıda çalışan, servis izni gerektirmeyen araçlar (röle listesi ve haritası, bant planı, hesaplayıcılar, Ay / EME, defter). Canlı veri sayfaları, her veri servisinin "herkese açık sitede kullanım" koşulu netleştikten sonra. Yazılımın tarayıcıda birebir çalışan bir kopyası da denenecek.
 

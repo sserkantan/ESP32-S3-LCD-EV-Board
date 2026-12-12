@@ -124,7 +124,7 @@
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
 
 
-#define FW_VERSION "5.29.1"
+#define FW_VERSION "5.30.0"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -171,7 +171,7 @@ static uint16_t aprsPort      = 14580;
 
 // Servislere gönderilen kimlik. Bazıları kimliksiz istekleri reddediyor;
 // isterseniz parantezin içine kendi adınızı / e-postanızı ekleyin.
-const char*  USER_AGENT = "EVBoard-AirRadar/" FW_VERSION " (+https://github.com/sserkantan/ESP32-S3-LCD-EV-Board)";
+const char*  USER_AGENT = "HamDeck-ESP32/" FW_VERSION " (+https://github.com/sserkantan/ESP32-S3-LCD-EV-Board)";
 
 // Kart otomatik algılanır. Algılama yanlış çalışırsa buradan elle seçin.
 #ifndef FORCE_BOARD_REV
@@ -8434,7 +8434,7 @@ static void aprsService(uint32_t now) {
     // r/: haritadaki alan (yalnızca konum ve nesne paketleri); g/: alıcısı biz olan mesajlar (nereden gelirse gelsin)
     // ve bültenler (alıcısı BLN ile başlayanlar). Bülten konumsuz olduğu için alan süzgecinden geçmez; hepsi istenir,
     // cihaz yalnızca yakındaki ya da kendi ülkemizdeki göndericilerinkini tutar (axBulletinWanted, 73_aprs_ag.ino).
-    snprintf(aprsLogin, sizeof(aprsLogin), "user %s pass %d vers EVBoardRadar %s filter r/%.4f/%.4f/%d g/%s/BLN*\r\n",
+    snprintf(aprsLogin, sizeof(aprsLogin), "user %s pass %d vers HamDeckESP32 %s filter r/%.4f/%.4f/%d g/%s/BLN*\r\n",
              cfgCall, aprsPasscode(cfgCall), FW_VERSION, homeLat, homeLon, aprsFilterKm, cfgCall);
     lineLen = 0;
     aprsNextTryMs = now + 30000;                        // olmazsa 30 sn sonra yeniden
@@ -10763,7 +10763,7 @@ static void otService(uint32_t now) {
     otKeepMs = now;
     otPut32(pl, dmrUserId);
     pl[4] = 0x21;                                       // hizmet türü: Open Terminal
-    const int d = snprintf((char*)pl + 5, sizeof(pl) - 5, "EVBoardRadar %s", FW_VERSION);
+    const int d = snprintf((char*)pl + 5, sizeof(pl) - 5, "HamDeckESP32 %s", FW_VERSION);
     const size_t dLen = (d < 0) ? 0 : ((size_t)d >= sizeof(pl) - 5 ? sizeof(pl) - 6 : (size_t)d);
     otSend(0x0000, pl, 5 + dLen);
   }
@@ -12935,9 +12935,9 @@ static size_t qsoAdif(int i, char* out, size_t cap) {
   size_t n = 0;
   char v[32];
   if (i < 0) {
-    n = (size_t)snprintf(out, cap, "ADIF export from EVBoard AirRadar\r\n");
+    n = (size_t)snprintf(out, cap, "ADIF export from HamDeck ESP32\r\n");
     n += adifField(out + n, cap - n, "ADIF_VER", "3.1.4");
-    n += adifField(out + n, cap - n, "PROGRAMID", "EVBoard AirRadar");
+    n += adifField(out + n, cap - n, "PROGRAMID", "HamDeck ESP32");
     n += adifField(out + n, cap - n, "PROGRAMVERSION", FW_VERSION);
     n += (size_t)snprintf(out + n, cap - n, "<EOH>\r\n");
     return n;
@@ -17415,7 +17415,7 @@ static bool meshSendPositionTo(uint32_t to, uint32_t requestId) {
     pbTagBytes(m, k, 1, (const uint8_t*)longName, strlen(longName));
     pbTagBytes(m, k, 2, (const uint8_t*)shortName, strlen(shortName));
     pbTagVarint(m, k, 4, 255);
-    pbTagBytes(m, k, 5, (const uint8_t*)"EVB-AirRadar " FW_VERSION, strlen("EVB-AirRadar " FW_VERSION));
+    pbTagBytes(m, k, 5, (const uint8_t*)"HamDeck-ESP32 " FW_VERSION, strlen("HamDeck-ESP32 " FW_VERSION));
     pbTagFixed32(m, k, 9, (uint32_t)mla);
     pbTagFixed32(m, k, 10, (uint32_t)mlo);
     pbTagVarint(m, k, 12, (uint64_t)mb);
@@ -18307,7 +18307,7 @@ static void drawHomeStatus() {
     lcd.drawString(buf, 240, 432);
   }
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("EV-Board  v" FW_VERSION, 240, 452);
+  lcd.drawString("HamDeck ESP32  v" FW_VERSION, 240, 452);     // (5.30: eski adı EVBoard AirRadar)
 }
 
 // APRS ve MESH kutularının sağ üst köşesi: okunmamış mesaj sayısı, bağlıysa "ON", acil durumda "SOS"

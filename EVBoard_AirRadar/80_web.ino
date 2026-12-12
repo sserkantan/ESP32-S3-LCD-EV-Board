@@ -5,7 +5,7 @@
 // =====================================================================================================
 
 static const char WEB_PAGE[] PROGMEM =
-  "<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>EVBoard AirRadar</title>\n"
+  "<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>HamDeck ESP32</title>\n"
   "<style>\n"
   "body{background:#000;color:#3f6;font:15px monospace;padding:12px;max-width:760px;margin:auto}\n"
   "h1{font-size:18px;border-bottom:1px solid #063;padding-bottom:6px}\n"
@@ -19,7 +19,7 @@ static const char WEB_PAGE[] PROGMEM =
   "table{border-collapse:collapse;width:100%;font-size:13px;margin-top:10px}td{border-bottom:1px solid #032;padding:3px 4px}\n"
   "pre{background:#010;border:1px solid #042;padding:8px;overflow:auto;font-size:12px;color:#9fc}\n"
   "</style></head><body>\n"
-  "<h1>EVBoard AirRadar - web setup</h1>\n"
+  "<h1>HamDeck ESP32 - web setup</h1>\n"
   "<div id=L><label>PIN shown on the device screen</label><input id=pin inputmode=numeric maxlength=6 autocomplete=off><button onclick='login()'>SIGN IN</button></div>\n"
   "<div id=A style='display:none'></div><div id=m></div>\n"
   "<script>\n"
@@ -318,7 +318,7 @@ static size_t webConfigJson(bool pretty) {
   if (!quickLoaded) quickLoad();
   if (!rptUserLoaded) rptUserLoad();
   JsonDocument doc(&psramAllocator);
-  doc["app"] = "EVBoard AirRadar";
+  doc["app"] = "HamDeck ESP32";
   doc["version"] = FW_VERSION;
   doc["schema"] = 2;
   doc["timezone"] = tzInfo;
@@ -1105,7 +1105,7 @@ static void webHandle(WiFiClient& c) {
     const size_t len = webConfigJson(true);
     if (len >= WEB_BUF - 1) webError(c, 500, "backup JSON truncated", isHead);
     else {
-      webSend(c, 200, "application/json", webBuf, len, "Content-Disposition: attachment; filename=\"evboard-backup.json\"\r\n", isHead);
+      webSend(c, 200, "application/json", webBuf, len, "Content-Disposition: attachment; filename=\"hamdeck-backup.json\"\r\n", isHead);
       if (!isHead) webSetNote("backup downloaded");
     }
   } else if (!isPost && strcmp(path, "/api/log.adi") == 0) {        // defterin tamamı, ADIF
@@ -1114,7 +1114,7 @@ static void webHandle(WiFiClient& c) {
     qsoLoad();
     for (int i = -1; i < qsoCount; i++) total += qsoAdif(i, rec, sizeof(rec));
     const int hn = snprintf(head, sizeof(head), "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: %u\r\nConnection: close\r\nCache-Control: no-store\r\n"
-                            "Content-Disposition: attachment; filename=\"evboard-log.adi\"\r\n\r\n", (unsigned)total);
+                            "Content-Disposition: attachment; filename=\"hamdeck-log.adi\"\r\n\r\n", (unsigned)total);
     const size_t hnLen = (hn < 0) ? 0 : ((size_t)hn >= sizeof(head) ? sizeof(head) - 1 : (size_t)hn);
     bool ok = webWriteAll(c, (const uint8_t*)head, hnLen);
     if (ok && !isHead) {

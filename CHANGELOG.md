@@ -2,6 +2,12 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.30.0
+- **Projenin adı artık HamDeck ESP32** (eski adı: EVBoard AirRadar). Cihaz uçak radarından çok daha fazlasını yaptığı için ad değişti. "HamDeck" tek başına başka amatör telsiz projelerinde kullanıldığından "ESP32" eki adın parçasıdır.
+  - Değişenler: ana sayfanın altındaki ad, web panelinin başlığı, yedek ve ADIF dosya adları (`hamdeck-backup.json`, `hamdeck-log.adi`), ADIF `PROGRAMID`, veri servislerine giden istemci kimliği (User-Agent), APRS-IS'te görünen yazılım adı (`HamDeckESP32`), PSK Reporter ve MESH kimlik yazıları, BrandMeister'a bildirilen yazılım adı.
+  - **Değişmeyenler:** ayarlarınız (iç ad alanı aynı kaldığı için hiçbir ayar silinmez), eski yedek dosyaları (yeni sürüm de geri yükler), deponun ve sketch klasörünün adı, röle listesinin indirildiği adres.
+- İşlev değişikliği yok. Simülasyon: 1207 denetim geçti. Kartta henüz denenmedi.
+
 ## 5.29.1
 - **BULLETINS artık bütün ülkenin bültenlerini gösterir.** 5.29.0'da yalnızca göndericisi harita alanınızda olan bültenler geliyordu (APRS-IS alan süzgeci `r/` konumsuz paketi ancak göndericinin bilinen konumu alandaysa geçiriyor; kartta Kırıkkale bülteni düştü, Düzce / Adana / Sakarya düşmedi). Artık sunucudan bültenler ayrıca istenir (`g/BLN*`). Bunlar dünyanın her yerinden gelir; cihaz yalnızca göndericisi haritanızdaki alanda olanları ya da çağrı işareti sizinkiyle aynı ülkeden olanları tutar.
 - Uzaktan gelen bültenlerin yolundaki aktarıcılar DIGIPEATERS istatistiğine ve atlama dağılımına katılmaz.

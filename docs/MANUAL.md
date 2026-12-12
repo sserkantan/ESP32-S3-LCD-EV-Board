@@ -1,6 +1,6 @@
 # User manual
 
-For EVBoard AirRadar v5.25.0. Button and row names are written as they appear on the screen.
+For HamDeck ESP32 (formerly EVBoard AirRadar) v5.30.0. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 

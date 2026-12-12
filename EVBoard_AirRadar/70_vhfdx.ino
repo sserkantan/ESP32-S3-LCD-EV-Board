@@ -233,7 +233,7 @@ static void vhfConnect() {
   if (!ok) { vhfState = VHF_FAILED; return; }
   // İstemci kimliği: program adı + çağrı işareti + rastgele ek (işletenlerin isteği; her bağlantı ayrı kimlik)
   char id[48];
-  snprintf(id, sizeof(id), "EVBoardAirRadar-%s-%04X", cfgCall[0] ? cfgCall : "NOCALL", (unsigned)(esp_random() & 0xFFFF));
+  snprintf(id, sizeof(id), "HamDeckESP32-%s-%04X", cfgCall[0] ? cfgCall : "NOCALL", (unsigned)(esp_random() & 0xFFFF));
   for (char* c = id; *c; c++) if (*c == '+' || *c == '#' || *c == '/') *c = '_';
   uint8_t pkt[80];
   size_t n = 2;

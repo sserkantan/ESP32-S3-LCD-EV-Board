@@ -11,7 +11,7 @@ A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](http
 
 **v5.31.0** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
 
-**▶ Try it in your browser: [HamDeck ESP32 web simulator](https://hamdeck.serkantan.com.tr/)**. Use the touch interface without a board. It runs on sample data; settings are kept only for that session. (The simulator's interface is in Turkish.)
+**▶ Try it in your browser: [HamDeck ESP32 web simulator](https://hamdeck.serkantan.com.tr/)**. Use the touch interface without a board: aircraft radar, APRS map, DMR, satellites, MESH and the HAM RADIO tools. It runs on sample data; the BOOT button switches between the radar and the aircraft list. (The page text around the screen is in Turkish; the device screens are in English.)
 
 ## Screenshots
 

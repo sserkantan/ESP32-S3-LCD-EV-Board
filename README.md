@@ -11,6 +11,8 @@
 
 **v5.31.0** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
 
+**▶ Tarayıcıda deneyin: [HamDeck ESP32 web simülatörü](https://hamdeck.serkantan.com.tr/)**. Kart olmadan dokunmatik arayüzü kullanabilirsiniz. Örnek veriyle çalışır; ayarlar yalnızca o oturumda saklanır.
+
 ## Ekran görüntüleri
 
 <table>

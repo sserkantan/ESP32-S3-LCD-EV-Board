@@ -147,7 +147,23 @@ yanıtı akış parçalarıyla SWR x1000 ve R, X dizileri.
   yok; I2S PDM TX (C6'da olup olmadığı doğrulanacak) ya da LEDC PWM + RC süzgeç, ardından modül girişine
   zayıflatıcı (giriş seviyesi yüksekse APRS paketleri bozuluyor: bölüm 12.1).
 - **Güvenlik:** giden ses akışı 500 ms kesilirse C6 PTT'yi bırakır (bölüm 6'daki kurallara ek).
+- **PTT her parçada:** giden her ses parçasında bir PTT bayrağı (alan 3, 0 / 1) taşınır; C6 vericiyi sesin
+  genliğine göre değil bu bayrağa göre açar. Her gönderimin başında ~50 ms sessiz parça (verici otursun diye).
+  esp32-tnc (bölüm 12.7) aynı düzeni kullanıyor.
 - **Açık:** C6'nın ADC'si ve çıkış yolu kart başında ölçülecek (gürültü, seviye, gecikme).
+- **C6'da doğrulanacaklar (ESPRI'den, bölüm 12.4):**
+  - ESP-IDF'nin sürekli ADC sürücüsü klasik ESP32'de istenen hızın ~%80'iyle örnekliyor (esp-idf #10586);
+    ESPRI hızı 1,25 katı isteyerek düzeltiyor. C6'da gerçek örnekleme hızı ölçülmeli (ör. 1 kHz sınama tonu
+    → S3'te ölçülen frekans); sapma AFSK / SSTV / DTMF çözücülerini doğrudan bozar.
+  - Sıfır noktası (girişin orta değeri) açılışta, **ses yokken** ölçülür. SA868 kartta sabit bağlı olduğundan
+    bu ölçüm susturucu kapalıyken yapılır ve kaydedilir; ölçüm sırasında susturucu açılırsa yinelenir.
+  - Her örnek iki ADC ölçümünün ortalaması (ESPRI: 32 kHz × 2). C6'da 16 kHz × 2–4 denenebilir.
+  - Çıkış için Espressif'in `pwm_audio` bileşeni (LEDC, 10 bit) hazır bir örnek; C6 desteği doğrulanacak.
+  - Üçüncü çıkış seçeneği: sigma-delta birimi (`driver/sdm.h`) + RC süzgeç. ESP32APRS Audio (bölüm 12.8) DAC'ı olmayan
+    S3 / C3 / C6'da AFSK'yı böyle üretiyor; çalışan bir örnek olduğu için C6'da ilk denenecek yol bu.
+  - Susturucu için SA868'in kendi susturucu ucu kullanılır (yazılımla genlik saymak yerine); ESPRI'nin
+    gecikmeleri yol gösterir: açılma 10 ms, kapanma 2 s. PTT basıldıktan sonra sese başlamadan ve sesten
+    sonra PTT bırakılmadan önce bekleme ayarlanabilir olmalı (ESPRI: 500 ms / 500 ms; APRS'te TXDELAY).
 
 ## 6. Güvenlik kuralları
 
@@ -157,6 +173,7 @@ Bunlar projenin değişmez kurallarının C6 tarafındaki karşılığıdır; **
 - Giden ses akışı 500 ms kesilirse C6 PTT'yi bırakır.
 - Gönderme süre sınırı (TOT) C6'dadır.
 - Frekans sınırı (SA868S: 430 – 440 MHz; Türkiye band planı) C6'da da denetlenir; sınır dışı istek reddedilir.
+- Denetim sinyalin **kapladığı aralıkla** yapılır (merkez ± yarım bant genişliği; FM 12,5 / 25 kHz), yalnızca merkez frekansla değil; aralığın tamamı lisans sınıfına açık bölümde olmalı (bölüm 12.6).
 - Güncelleme sırasında telsiz kapalıdır.
 
 ## 7. Tanışma ve sürüm uyumu
@@ -318,3 +335,144 @@ Elde bir el / araç telsizi varsa modül yerine ya da yanında kullanılır; 144
 - **ESP'ye uyarlama:** besleme 3,3 V (bölücü 3,3 V'a bağlanır, giriş 1,65 V çevresinde); telsizin ses
   düzeyi girişi taşırmamalı (gerekirse seri direnç); PTT için bölüm 6'daki kurallar aynen geçerli.
 - Değerler bir ekran görüntüsünden okundu; kurmadan önce özgün şemayla karşılaştırılacak.
+
+### 12.4 ESPRI (kamilsss655) — github.com/kamilsss655/ESPRI
+
+İncelendi 2026-12-12 (son değişiklik 2025-03-21, ESP-IDF 5.2.1, klasik ESP32, Apache-2.0: GPLv3 projeye
+alınabilir). Bir el telsizine (UV-K5) Kenwood soketinden bağlanan küçük kart: sesi ESP'de örnekler, işler,
+kaydeder, ses / Mors / AFSK / WAV gönderir; web paneli (Vue) ve WebSocket bildirimleri.
+
+- **Alınacaklar:** 5.1'deki "C6'da doğrulanacaklar" (ADC hız hatası, sıfır noktası, ortalama, `pwm_audio`,
+  PTT bekleme süreleri). Kart şeması ve parça listesi açık (`hardware/v2/`: schematic.pdf, bom.csv): PTT için
+  MOSFET (SI2301 / 2N7002), ses yolunda 4,7 nF + 100k RC süzgeç, HT7333 düzenleyici. SA868 arayüz kartı
+  çizilirken karşılaştırılacak; değerler kurmadan önce özgün şemadan okunacak.
+- **Almayacaklar:** AFSK'sı AX.25 değil (HDLC çerçevesi, NRZI, CRC yok; APRS olarak çözülemez). Gönderme
+  süre sınırı yok. Açılışta kendi Wi-Fi ağını açıyor (ad bir Nokia modemi taklit ediyor, parola
+  `mypassword`) ve web paneli / API girişsiz: yakındaki herkes vericiyi çalıştırabilir. Küçük hatalar: AFSK
+  giriş denetiminde alt sınırlar üstüne yazılıyor; beacon görevine ömrü biten yerel değişken veriliyor.
+
+### 12.5 rot13labs fox (c0ldbru) — github.com/c0ldbru/fox
+
+İncelendi 2026-12-12 (son değişiklik 2024-08-03, GPLv3). XIAO ESP32-C3 + SA868 ile tilki avı vericisi; KN4CK'nin
+YAFB projesinden (github.com/N8HR/YAFB) sadeleştirilmiş.
+
+- **Alınacaklar:** SA868 AT komutlarının (`AT+DMOCONNECT`, `AT+DMOSETGROUP=bw,tx,rx,ctcss,sql,ctcss`,
+  `AT+DMOSETVOLUME`, 9600 baud) bir örneği daha; uçlar: PTT (LOW = gönder), PD (LOW = uyku), H/L (LOW = düşük
+  güç; yazar HIGH'ın sorun çıkardığını not etmiş, güç kaynağı yetersizliği olabilir: kart başında bakılacak).
+  Ses, kartın ucundan LEDC kare dalgayla mikrofon girişine veriliyor (5.1'deki PWM seçeneğiyle aynı yön;
+  burada süzgeç ve seviye ayarı yok).
+- **Almayacaklar:** Mors tonu yanlışlıkla 8 kHz (`morsetone * 10`), ses bandının dışında. Mors ile çağrı
+  işareti değil "Fox Hunt" veriliyor; tanınmış bir şarkı çalıyor (amatör bantta müzik birçok ülkede yasak).
+  Modül yanıtları okunmuyor; bant genişliği ve susturucu ayarı kullanılmıyor. Arduino-ESP32 3.x'te
+  kaldırılan `ledcSetup` / `ledcAttachPin` ile yazılmış.
+- **Fikir (planlanmadı):** SA868 kartı gelince HamDeck'te tilki avı kipi: kurallara uygun verici (çağrı
+  işareti Mors ile, müzik yok, süre ve aralık ayarlı, bölüm 6'daki sınırlar) ya da avcı tarafında sinyal gücü
+  (RSSI) izleme. SA868'in RSSI okuma komutu doğrulanacak.
+
+### 12.6 HAM Operator Toolbox (DO6SJR, sjunger) — github.com/sjunger/ham-operator-toolbox
+
+İncelendi 2026-12-12 (0.19.0-beta.3, 2026-12-09; GPLv3: kod alınabilir). Bilgisayar programı (Python + WSJT-X
+kodekleri): FT8'den DATV'ye çok kip, HackRF / ESP32-C5 / CAT telsiz. HamDeck'e doğrudan değil, şu parçalarıyla
+yararlı:
+
+- **Gönderme izni** (`src/hamtoolbox/geraete/sicherheit.py`, `bandplan.py`): her gönderimden önce kaplanan
+  aralık (alt–üst Hz, bant genişliği, kip) lisans sınıfı ve IARU bant planıyla denetlenir; uymazsa gönderme
+  kilitlenir. C6'daki frekans sınırı için örnek (bölüm 6).
+- **Laboratuvar / tezgâh kipi:** yalnızca kabloyla, zayıflatıcı ya da yapay yük üzerinden gönderme; onaylanan
+  bir uyarıyla açılır, program kapanınca biter; başlıkta sürekli yazar. SA868 kartı ilk kez denenirken aynı
+  düzen kullanılacak.
+- **AX.25 / APRS** (`src/hamtoolbox/modi/packet/`: ax25, afsk, aprs, g3ruh 9600; ~1000 satır) ve sınamaları
+  (`tests/test_packet*.py`, `test_aprs_bestaetigung.py`): radyodan APRS gönderici yazılırken başvuru (HDLC
+  çerçeve, bit doldurma, NRZI, FCS, onaylı mesaj). Python; C'ye aktarılırken GPLv3 kaynak gösterilir.
+- **Ölçüm düzeni:** iki HackRF arasında kabloyla bütün kiplerin canlı sınaması ve ölçüm kaydı
+  (`docs/messprotokoll-zwei-hackrf.md`): bizim AFSK çözücüyü ölçme işi için yöntem örneği.
+
+### 12.7 esp32-tnc (W0SIG, Tim Vetter) — github.com/finitor/esp32-tnc
+
+İncelendi 2026-12-12 (son değişiklik 2026-12-07; Artistic License 2.0 + Data2G arayüz istisnası; GPLv3 ile
+birlikte kullanımı ayrıca incelenmeli, kod almayı düşünmüyoruz). Sıradan bir ESP32-S3-DevKitC-1 (N16R8) üstünde
+tam bir HF veri modemi (SC-FDE + CPM, LDPC, ARQ); bilgisayara USB'den sürücüsüz ağ kartı (CDC-NCM) olarak
+görünür, VARA / Data2G / KISS / rigctld sunar. Bizim ses tasarımımızı (5.1) aynı işlemcide doğrulayan bir örnek:
+
+- **Çekirdek ayrımı:** Çekirdek 0'da hiç beklemeyen 10 ms'lik ses zamanlayıcısı, USB ve ağ; Çekirdek 1'de
+  modem. Aralarında kilitsiz tek üretici / tek tüketici halka tamponlar (~1,28 s). S3'te ses çözücülerimiz
+  (AFSK, SSTV, DTMF) çoğaldığında aynı ayrım düşünülecek.
+- **Ses taşıma:** 8 kHz 16 bit PCM, 10 ms'de bir 168 baytlık paket, 60 ms titreşim tamponu, yarı çift yönlü
+  (gönderirken alma susar). Bizim 5.1'deki parça boyu ve tamponla neredeyse aynı.
+- **PTT bayrağı her ses bloğunda**, genlikten değil; gönderimin başında 50 ms sessiz bölüm (5.1'e eklendi).
+- **Ağır işi parçalama:** uzun süren çözme (LDPC) her 10 ms'de sınırlı bir dilim yapılarak bölünür; işlemci
+  saniyelerce donmaz. AFSK / SSTV çözücülerinde de ilke bu.
+- **Ağ üzerinden TNC:** KISS (TCP), rigctld ve canlı ses izleme portları. HamDeck'in AFSK modemi de ağdan
+  KISS TNC olarak sunulabilir (README planlananlar).
+
+### 12.8 ESP32APRS Audio, esp32_loraprs, TBTracker-ESP32, LightGateway
+
+İncelendi 2026-12-12; dördü de GPLv3 (kod alınabilir, kaynak gösterilir).
+
+- **ESP32APRS Audio** (nakhonthai, HS5TQA) — github.com/nakhonthai/ESP32APRS_Audio (2026-07-12): ESP32,
+  ESP32-S3, C3 ve **C6** için iGate / aktarıcı / izleyici / WX / telemetri; **SA8x8 desteği** ve açık donanım
+  `ESP32DR_SA868` (şema ve Gerber `doc/ESP32DR_SA868/`; oshwlab.com/APRSTH/esp32sa818). Modem kodu `lib/LibAPRS_ESP32/`
+  (vp-digi'den: 1200 AFSK, 300 AFSK HF, S3'te 9600 G3RUH, V.23; FX.25; analog + sayısal kanal meşgul algılama;
+  BPF / HPF süzgeçleri). ADC sürekli kip 38,4 kHz; çıkış DAC'ı olmayan çiplerde **sigma-delta** (`driver/sdm.h`).
+  HamDeck için en yakın örnek: C6 + SA868 kartımızın şeması bununla karşılaştırılacak; radyodan APRS göndericisi
+  için C ile yazılmış, mikrodenetleyiciye uygun başvuru (HAM Operator Toolbox'ın Python koduna ek). Web panelinde
+  giriş, WireGuard, MQTT, BLE KISS de var.
+- **vp-digi** (sq8vps) — github.com/sq8vps/vp-digi: ESP32APRS Audio'nun modem kaynağı (STM32 için yazılmış
+  aktarıcı); ayrıca okunacak.
+- **esp32_loraprs** (sh123) — github.com/sh123/esp32_loraprs (2026-04-01): LoRa / FSK KISS modem (Bluetooth,
+  BLE, USB, TCP), APRS-IS iGate, aktarıcı, Codec2 sayısal ses. SX126X öneriyor (SX127X sıcaklıkla kayıyor, dar
+  bantta sorunlu); 1 W modüllerde gücü 20–22 dBm ile sınırlamayı öğütlüyor. AX.25 ile metin (TNC2) paket
+  biçimleri arasında seçim: LoRa APRS ağlarıyla uyum için önemli.
+- **TBTracker-ESP32** (RoelKroes, PD7BOR'un donanım örneğiyle) — github.com/RoelKroes/TBTracker-ESP32 (0.5.3,
+  2026-04-10): yüksek irtifa balonu izleyicisi (LoRa, LoRa-APRS, AFSK APRS, RTTY, Horus 4FSK, SSDV resim).
+  Not: AFSK APRS'i yalnızca DAC'lı klasik ESP32'de çalıştırabiliyor; S / C serisinde çalışmıyor — DAC'sız
+  çipte ses üretiminin ayrıca çözülmesi gerektiğinin bir kanıtı (yukarıdaki sigma-delta yolu).
+- **LightGateway 1.0** (lightaprs) — github.com/lightaprs/LightGateway-1.0: ESP32-S3 Mini + EBYTE E22-400M22S
+  (SX1268, 22 dBm) hazır LoRa APRS iGate kartı (QRP Labs satıyor). Örnek kodlar ve veri sayfaları; 433 MHz LoRa
+  için modül seçiminde başvuru.
+
+### 12.9 Toplu inceleme (2026-12-12, ikinci liste)
+
+- **PA2RDK ESP32 144 MHz APRS Transceiver** — github.com/pa2rdk/ESP32-144MHz-APRS-Transceiver (V2.9, 2024-08-15,
+  **MIT**): ESP32 + DRA818V (SA818 ailesi) + dokunmatik ekranlı tam 2 m telsiz: APRS (LibAPRS), ses, tarama,
+  röle listesi, kayma, SWR ölçer, gönderim sonrası beacon, web sayfaları. İki kartın şeması
+  (`SchemaMainBoard.jpg`, `SchemaDRABoard.jpg`) ve baskı devre dosyaları depoda. SA868 kartımız ve telsiz
+  sayfamız için en yakın, kodu alınabilir örnek.
+- **OK5TVR LoRa APRS & Radiosonde Terminal** — github.com/ok5tvr/esp32-lora-aprs-terminal (v2.13.3-dev,
+  2026-12-11; depoda lisans dosyası görünmüyor, kod alınmaz): tek SX1278 ile LoRa APRS, **RS41 radyosonda**
+  (tarama, geçmiş, pusulayla yön) ve **433,92 MHz OOK termometreler** (19 protokol grubu, Temp433'ten, Apache 2.0;
+  bu tablolar ayrıca alınabilir). Üçü aynı radyoyu sırayla kullanır. RA-02 410 MHz altında deneysel.
+- **SSTV-and-Beyond** (Tysonpower, GPLv3) — ESP32-CAM + SA818: kamera resmine çağrı işareti / telemetri
+  yazıp **PD120 SSTV** olarak 144,500'de, APRS'i 144,800'de gönderen balon vericisi (iki uçuşta denenmiş).
+  `sstv.ino`: PD120 zamanlaması; SA818 ile SSTV gönderme işinde başvuru.
+- **ESP32-satellite-aprs-bot** (rberaldo, GPLv3) — APRS-IS süzgeciyle (`b/RS0ISS/DP0SNX*/YB0X*`) uydu
+  aktarıcılarından geçen paketleri Telegram'a bildiriyor. Fikir README'ye alındı.
+- **SoftRF** (lyusupov, GPLv3) — FLARM uyumlu yakınlık uyarı sistemi (ISM bandı, ADS-B alıcılı sürümler).
+  Kendisi kapsam dışı; OGN akışını uçak radarına ekleme fikri README'ye alındı.
+- **Micro Radar APRS** (rodrigoux) — kaynak kapalı; yalnızca derlenmiş dosya ve esp-web-tools kurulum sayfası
+  (NVS korunur). Kurulum sayfamız için örnek.
+- **walker6253/ESP32APRS_Audio** — nakhonthai'nin projesinin çatalı (günlük çıktısı eklenmiş); yeni bir şey yok.
+- **qxdo/esp32-aprs** — yalnızca yapılacaklar listesi olan taslak; yeni bir şey yok.
+- **Tom50505050/esp32-ham-clock** ve **mcapdeville/esp32s3aprs** daha önce incelendi (YOL_HARITASI, 12.1b).
+
+### 12.10 Telsiz İstasyonu Panosu (TA1KE), CA2RXU LoRa APRS iGate, RadioLib
+
+İncelendi 2026-12-12.
+
+- **Telsiz İstasyonu Panosu** (TA1KE, Kemal Kula) — github.com/kemalkula/esp32-ham-dashboard (2026-12-08, **MIT**,
+  Türkçe belgeler; Waveshare ESP32-S3-Touch-LCD-4.3, LVGL): saat, yayılım, gri çizgi, DX cluster, IARU R1 + Türkiye
+  bant planı, uydu geçişleri ve Türksat çanak açıları, APRS-IS (yalnızca dinleme) ve yaklaşma alarmı, web paneli.
+  Alınabilecekler: `lib/cat480` (TS-480 CAT, **komut izin listesi** "tek kapı", akış çözücü, QSY onayı, bant dışı
+  uyarısı; Hamlib yalnızca okunarak), `lib/ctydb` + `tools/gen_cty.py` (AD1C cty.dat'tan önek → ülke),
+  `lib/notify` (gece sessizliği, tekrar bekleme), `lib/satpass` (GEO açıları). Bilgisayarda Unity birim sınamaları
+  ve `tools/secscan.py` (göndermeden önce gizli bilgi taraması). Türk bir amatörün benzer projesi: iş birliği
+  ya da karşılıklı bağlantı düşünülebilir.
+- **CA2RXU LoRa APRS iGate** (richonguzman) — github.com/richonguzman/LoRa_APRS_iGate (2026-11-24, GPLv3): LoRa
+  APRS ağının yaygın iGate / aktarıcı yazılımı; web kurulum sayfası. Dikkat çekenler: kanal etkinliği algılama
+  (CAD) + DIFS ile kanala erişim, meşgul kanalda 10 s sonra paketi bırakma, gönderimde aşırı ısınma koruması,
+  mDNS ile KISS TNC duyurusu, TNC2 çıktısı. **2026-10-05'te gelen paketlerdeki saklı XSS açığını kapatmışlar:**
+  HamDeck web panelinde dışarıdan gelen metin `esc()` ile kaçırılıyor (deftere giden spot alanları dahil; 2026-12-12'de
+  bakıldı); yeni panel alanlarında da aynı kural.
+- **RadioLib** (jgromes) — github.com/jgromes/RadioLib (8.0.0, 2026-12-11, **MIT**): SX126x / SX127x / LR11x ve
+  diğer modüller için sürücü; ayrıca AFSK, AX.25, APRS, Morse, RTTY, SSTV, SSDV, Pager, FSK4 katmanları ve
+  "ExternalRadio" (harici telsizi bir uçtan sürme). 433 MHz LoRa işinde sürücü olarak kullanılacak.

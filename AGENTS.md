@@ -27,6 +27,7 @@ EVBoard_AirRadar/
 ├── 60_sstv.ino            SSTV alıcı, galeri, gönderme, ekranlar
 ├── 70_vhfdx.ino           VHF DX: PSK Reporter MQTT, tropo göstergesi, APRS doğrudan duyum
 ├── 73_aprs_ag.ino         APRS ağı (SCR_APRS_NET, tek ekran + axView): PHG, frekans, bülten, telemetri (axLine), aktarıcı istatistiği ve kendi paket yolu (aprsNetPath), harita ekleri (aprsXDrawMap)
+├── 74_arkadas.ino         arkadaş uyarısı (SCR_APRS_FRIENDS, NETWORK 7. kutu): friendLine (aprsHandleLine + 57_aprs_rf), köşe / HOME / harita uyarısı, NVS frnd / fral, web "friends"
 ├── 72_rf_baglanti.ino     APRS RF bağlantıları (SCR_RF_LINKS): rfLinksLine yol çözümü, liste, APRS haritası katmanı (rfLinksDrawMap)
 ├── 75_tema_dongu.ino      renk temaları (GREEN / AMBER / RED / AUTO NIGHT) ve otomatik sayfa döngüsü
 ├── 78_kutu_menuler.ino    kutulu menüler: PROPAGATION (SCR_PROP_MENU), SETTINGS, mod menüleri; tileBox / tileIcon / tileAt
@@ -129,9 +130,10 @@ Bunlar proje sahibinin kararlarıdır; gerekçesini bilmesen de uy.
 **Radyo ve mevzuat**
 - Acil durum frekansı uydurma; kaynağı belli olanları yaz.
 - Bant planlarında Türkiye mevzuatı (BTK / KEGM) bağlayıcıdır.
+- **Ses yolu (karar 2026-12-12, kullanıcı):** telsiz sesi C6'da sayısallaştırılıp hattan S3'e gider; sesin işlenmesi (hoparlör, mikrofon, AFSK / SSTV / DTMF çözücü ve üreteçleri) EV-Board'da. C6 yalnızca örnekler ve çalar. Ayrıntı `docs/BAGLANTI_PROTOKOLU.md` bölüm 5.1.
 - **Yardımcı kart (plan):** ESP32-C6 + S3 arası protokolün tasarımı `docs/BAGLANTI_PROTOKOLU.md` dosyasındadır (taslak, kod yok; açık kararlar bölüm 10). Donanım işine başlamadan önce onu oku; karar değişirse belgeyi güncelle.
 - **Radyodan APRS (plan):** incelenen kaynakların notları `docs/BAGLANTI_PROTOKOLU.md` bölüm 12'de. Özet: Esp32AprsAIO GPL-3.0 (ESP32IGate + LibAPRS_ESP32 tabanlı; kod alınabilir ama modem klasik ESP32'nin iç DAC / I2S-ADC'sine bağlı, C6 ve S3'te yok); ESP32s3APRS (F4JMZ) GPL-3.0-or-later ve ESP32-S3 üzerinde: telsiz aşamasında ilk okunacak kaynak (SA868, gönderme I2S PDM TX tek uç + RC, alma adc_continuous 52800 Hz, TXDELAY 900 ms, KISS + USB ses; her dosyada SPDX başlığı); BravoDIGI kapalı (yalnızca ayar fikirleri, KISS); SA818 AT komutları ve aktarıcı / iGate kuralları orada yazılı. Gönderme işlevi eklenirken BTK band planı ve PTT güvenlik kuralları (bölüm 6) geçerli.
-- **Ad (5.30.0):** proje **HamDeck ESP32** (eski adı EVBoard AirRadar). Programın kendini tanıttığı bütün yazılar değişti (ekran, web paneli, User-Agent, APRS-IS `vers HamDeckESP32`, PSK Reporter / MESH / BrandMeister kimlikleri, ADIF, dosya adları). **Bilerek değişmeyenler:** NVS ad alanı `airradar` (değişirse ayarlar silinir), sketch klasörü ve `.ino` adı `EVBoard_AirRadar`, `LGFX_EVBoard` sınıfı, deponun adı ve röle listesinin ham adresi (depo adı değişirse cihazdaki indirme adresi de düşünülmeli). Yeni yazılarda "HamDeck" tek başına değil, "HamDeck ESP32" yazılır.
+- **Ad (5.30.0):** proje **HamDeck ESP32** (eski adı EVBoard AirRadar). Programın kendini tanıttığı bütün yazılar değişti (ekran, web paneli, User-Agent, APRS-IS `vers HamDeckESP32`, PSK Reporter / MESH / BrandMeister kimlikleri, ADIF, dosya adları). **Bilerek değişmeyenler:** NVS ad alanı `airradar` (değişirse ayarlar silinir), sketch klasörü ve `.ino` adı `EVBoard_AirRadar`, `LGFX_EVBoard` sınıfı. **Depo (5.31.0, kullanıcı 2026-12-12):** `sserkantan/HamDeck-ESP32` (eski `ESP32-S3-LCD-EV-Board`); `RPT_URL` ve `USER_AGENT` yeni adrestir. Eski sürümlerdeki cihazlar eski ham adresi kullanır ve GitHub yönlendirmesiyle çalışır: aynı hesapta `ESP32-S3-LCD-EV-Board` adlı yeni bir depo açılırsa bu yönlendirme bozulur. Yeni yazılarda "HamDeck" tek başına değil, "HamDeck ESP32" yazılır.
 - **NanoVNA (plan):** USB host ile (çekirdekte `usb/usb_host.h` var; CDC-ACM sınıf sürücüsü yok, yazılacak). GPIO19 şu an GPS RX (`PIN_GPS_RX`): USB hatlarıyla çakışır. Model öğrenilmeden protokol yazılmaz. Fikir: NanoAnaliz (TA1PB; kaynak ve lisans yok, kod alınmaz).
 - SA868S / SA818 eklenirse yazılımda 430–440 MHz ile sınırlanır. İki modül de geliyor (VHF + UHF, kullanıcı bildirimi 2026-12-12): VHF modül için frekans kuralı kullanıcıyla kararlaştırılmadan gönderme kodu yazılmaz. Donanım notu (plan): modül çıkışında alçak geçiren süzgeç, PTT / COS LED'leri, kendini sıfırlayan sigorta.
 - DMR'da cihaz yalnızca dinler. AMBE kodlayıcı ekleme.
@@ -149,7 +151,7 @@ Bunlar proje sahibinin kararlarıdır; gerekçesini bilmesen de uy.
 - **Çekirdek sürümü uyarısı:** 5.29.1'e kadarki yerel ESP derlemeleri çekirdek **4.0.0** (esp-idf 6.1.1) ile yapıldı; depo ve CI **3.3.13** kullanır. Yerel derleme yalnızca sözdizimi / uyarı denetimidir; ölçüt CI'dır. Yeni ortamda `arduino-cli` + `sketch.yaml` profili tercih edilir.
 - **Depodaki derleme:** `arduino-cli compile --profile sub2 EVBoard_AirRadar` (SUB3 için `--profile sub3 --build-property "compiler.cpp.extra_flags=-DFORCE_SUBBOARD=3"`). Kart paketi `esp32:esp32 3.3.13`, LovyanGFX 1.3.1, ArduinoJson 7.4.3; bölümleme `app3M_fat9M_16MB`, PSRAM OPI.
 - **GitHub Actions** (`build.yml`) her gönderimde iki profili derler ve `scripts/validate_repeaters.py` çalıştırır. Gönderimden sonra sonucuna bak.
-- **Simülasyon:** davranış testleri (1207 denetim: dokunma akışları, kayıt dosyaları, çözücüler, ağ servislerinin taklitleri, web paneli) depoda değil, Claude'un çalışma ortamındadır. Simülasyonu olmayan bir yardımcı, değiştirdiği yeri en azından derlemeli ve neyi çalıştırıp sınamadığını açıkça yazmalıdır.
+- **Simülasyon:** davranış testleri (1250 denetim: dokunma akışları, kayıt dosyaları, çözücüler, ağ servislerinin taklitleri, web paneli) depoda değil, Claude'un çalışma ortamındadır. Simülasyonu olmayan bir yardımcı, değiştirdiği yeri en azından derlemeli ve neyi çalıştırıp sınamadığını açıkça yazmalıdır.
 - **Web sayfası:** `WEB_PAGE` içindeki JavaScript değişirse `node --check` ile sözdizimini denetle.
 - **Dürüst raporlama:** "derlendi", "simülasyonda geçti" ve "kartta denendi" ayrı şeylerdir. Hangisi yapıldıysa onu yaz. Yapmadığın bir doğrulamayı yapılmış gibi yazma.
 
@@ -162,7 +164,9 @@ Bunlar proje sahibinin kararlarıdır; gerekçesini bilmesen de uy.
 5. Bu dosya.
 6. Commit iletisi Türkçe, başında sürüm.
 
-## 8. Şu anki durum (5.30.0)
+## 8. Şu anki durum (5.31.0)
+
+- **5.31.0 arkadaş uyarısı:** yalnızca simülasyon (1250 / 0). ESP32-S3 derlemesi bu oturumda yapılamadı (arduino.cc ve espressif.github.io indirmeleri ortamda kapalı); CI derler. Kartta denenmedi.
 
 - **Kartta doğrulananlar:** 5.29.1'e kadarki her şey SUB2 kartta denendi (5.28-5.29: 2026-12-11, kullanıcı bildirimi "hepsi çalışıyor": RF LINKS, NETWORK sayfaları, PHG, röle satırı; 5.23-5.27: 2026-12-10, kullanıcı bildirimi "hepsi çalışıyor": temalar, kutu menüler, ALL VIEW / MOON, otomatik döngü, yükseklik, uydu haritası ve DX LOC, CTCSS, taşınan modüller). Öncesi (2026-12-09): eski kayıtlar, bölünen modüller, VHF DX, APRS RF çözücü, 5.20.1 düzeltmeleri.
 - **Yalnızca simülasyon:** 5.23 temalar ve sayfa döngüsü, 5.24 kutulu menüler, 5.25 yayılım özeti / Ay / gösterge kartları, 5.26 istasyon yüksekliği ve taşınan uydu ekranı / GPS / konum modülleri, 5.27 uydu haritası / karşı istasyon / özel uydu CTCSS, 5.28 APRS RF bağlantıları 5.28.1 istasyon sayfasında röle bilgisi (aprsRptFind), 5.29 APRS ağı sayfaları (kartta denendi). APRS menüsü altı öğeyle dolu (ids[6]): yeni APRS sayfası NETWORK kutu sayfasına eklenir; TI_ simge numaraları ana dosyanın başındadır.

@@ -9,7 +9,7 @@ A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](http
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Available in Turkey: e-komponent</a></sub>
 </p>
 
-**v5.30.0** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
+**v5.31.0** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
 
 ## Screenshots
 
@@ -125,6 +125,7 @@ Apart from the APRS map, these images come from the host simulation: the same dr
 - Band plan: the IARU Region 1 plan for 2200 m – 10 m and 6 m (QRP, FT8, emergency centres); the Turkish VHF and UHF plan with segments, repeater and simplex channels and calling frequencies.
 - Repeaters: nearest-first list (`Code/repeaters.csv`, 637 validated entries) or a custom regional CSV uploaded via the web panel; band and mode filters (incl. `CROSS`), province map, frequency / shift / tone details, up to 12 user repeaters (`MY LIST`), line of sight to a repeater (terrain profile, Fresnel zone, repeater altitude, FSPL dB and estimated RX dBm).
 - Propagation indicators: solar flux, Kp, solar wind (NOAA SWPC) and an **80m–10m Day/Night HF Band Condition Matrix**; merged 2-grid VHF/UHF openings with alerts (APRS-Agent by TA3HX); auroral oval with Southern Hemisphere support, VHF aurora and `VHF -> SEEN` visible aurora alerts.
+- Friend alert (5.31): a sound, distance and bearing when one of up to 8 chosen call signs is heard on APRS; marked on the map. Any SSID or one SSID.
 - APRS network (5.29): digipeater and gate statistics (silent ones flagged), the path of your own packets, frequencies announced on APRS, bulletins, telemetry graphs, range from PHG and a coverage circle on the map.
 - APRS RF links (5.28): works out from the path of APRS packets who heard whom directly by radio; a list coloured by distance and lines on the APRS map. A VHF opening shows at a glance.
 - Satellite map (5.27): the satellite on a world map with its footprint and ground track; type another station's locator to see how long you both have the satellite in view and the first common pass.
@@ -188,6 +189,7 @@ EVBoard_AirRadar/
 ├── 70_vhfdx.ino          (VHF DX module: PSK Reporter MQTT, tropo index, APRS direct)
 ├── 72_rf_baglanti.ino    (APRS RF links: who hears whom directly, list and map layer)
 ├── 73_aprs_ag.ino        (APRS network: digipeaters, my packets, frequencies, bulletins, telemetry, PHG)
+├── 74_arkadas.ino        (friend alert: a sound when a chosen call sign is heard on APRS)
 ├── 75_tema_dongu.ino     (colour themes and auto page cycle)
 ├── 78_kutu_menuler.ino   (tile menus: PROPAGATION, SETTINGS, mode menus)
 ├── 79_yayilim_ozet.ino   (propagation ALL VIEW, Moon / EME, index cards)
@@ -307,7 +309,7 @@ This project uses data from the services below. Each has its own terms; followin
 
 ## How it was tested
 
-The code runs in a PC simulation that stands in for the hardware and the network services: in 5.30.0 all 1207 checks pass (touch flows, storage files and recovery after a power cut, the CW / DTMF / SSTV decoders, the AMBE+2 decoder against a reference decode made on the PC, the web panel). It compiles cleanly with the ESP32-S3 toolchain (board package 4.0.0, with the Arduino IDE's automatic prototype rule). The APRS packet parser was compared with `aprslib`, satellite orbits with `sgp4` and `skyfield`; the repeater list is checked with `scripts/validate_repeaters.py`. Features up to 5.19.1 were confirmed on an ESP32-S3 EV Board v1.5. Version 5.22.0 was tried on the SUB2 (480×480) board (2026-12-09): opening of older stored files, the split modules, VHF DX, the APRS RF decoder and the 5.20.1 fixes. **The 5.23 themes and page cycle the 5.24 tile menus and the 5.25 propagation overview / Moon page were tested only in simulation. SUB3 (800×480) touch support has only been compiled; it has not been tried on any board.** GitHub Actions compiles the code with `arduino-cli` for SUB2 and SUB3 on every push.
+The code runs in a PC simulation that stands in for the hardware and the network services: in 5.31.0 all 1250 checks pass (touch flows, storage files and recovery after a power cut, the CW / DTMF / SSTV decoders, the AMBE+2 decoder against a reference decode made on the PC, the web panel). Up to 5.30.0 it was also compiled locally without errors with the ESP32-S3 toolchain (board package 4.0.0, with the Arduino IDE's automatic prototype rule); 5.31.0 is compiled only by GitHub Actions. The APRS packet parser was compared with `aprslib`, satellite orbits with `sgp4` and `skyfield`; the repeater list is checked with `scripts/validate_repeaters.py`. Features up to 5.19.1 were confirmed on an ESP32-S3 EV Board v1.5. Version 5.22.0 was tried on the SUB2 (480×480) board (2026-12-09): opening of older stored files, the split modules, VHF DX, the APRS RF decoder and the 5.20.1 fixes. **The 5.23 themes and page cycle the 5.24 tile menus and the 5.25 propagation overview / Moon page were tested only in simulation. SUB3 (800×480) touch support has only been compiled; it has not been tried on any board.** GitHub Actions compiles the code with `arduino-cli` for SUB2 and SUB3 on every push.
 
 ## Planned
 
@@ -330,7 +332,6 @@ Software comes first; extra hardware is left for last. The order may change; thi
 - **Web panel:** editing and deleting contacts in the logbook, ADIF import.
 - **Companion board (ESP32-C6) and link protocol:** the modules (radio, GPS, sensors, measurement) will hang on an ESP32-C6; the C6 computes, this board displays. Between them a binary frame protocol on one UART (COBS + CRC16, tagged fields), safety rules enforced on the C6 itself (it stops transmitting if the S3 goes silent) and programming the C6 through this board. With the box closed only this board's USB is reachable from outside. Design draft (in Turkish): [docs/BAGLANTI_PROTOKOLU.md](docs/BAGLANTI_PROTOKOLU.md).
 - **APRS over radio (including transmit):** an AFSK transmitter (we have a decoder, no encoder yet), digipeater and iGate functions (SSID / packet type filters, several beacons, automatic digipeating when the internet is down), support for an external KISS TNC, and an audio + PTT interface for a handheld or mobile radio. Source notes (in Turkish): [docs/BAGLANTI_PROTOKOLU.md](docs/BAGLANTI_PROTOKOLU.md) section 12 (Esp32AprsAIO, BravoDIGI, the classic interface schematic).
-- **Friend alert:** a sound when the APRS beacon of a chosen call sign is heard.
 - **Measuring the AFSK decoder:** counting how many packets we decode from a known test recording (after checking its terms).
 - **Adding `APBK20` (BravoDIGI) to the APRS device type table.**
 - **NanoVNA connection:** plug a NanoVNA into the board over USB for antenna measurements (SWR curve, frequency of lowest SWR, R + jX, band buttons, spoken SWR; later coax length / loss, Smith chart, recording and viewing in the web panel). The board becomes the USB host.

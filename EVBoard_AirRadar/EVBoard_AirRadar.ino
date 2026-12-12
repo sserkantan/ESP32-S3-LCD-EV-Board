@@ -124,7 +124,7 @@
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
 
 
-#define FW_VERSION "5.30.0"
+#define FW_VERSION "5.31.0"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -171,7 +171,7 @@ static uint16_t aprsPort      = 14580;
 
 // Servislere gönderilen kimlik. Bazıları kimliksiz istekleri reddediyor;
 // isterseniz parantezin içine kendi adınızı / e-postanızı ekleyin.
-const char*  USER_AGENT = "HamDeck-ESP32/" FW_VERSION " (+https://github.com/sserkantan/ESP32-S3-LCD-EV-Board)";
+const char*  USER_AGENT = "HamDeck-ESP32/" FW_VERSION " (+https://github.com/sserkantan/HamDeck-ESP32)";
 
 // Kart otomatik algılanır. Algılama yanlış çalışırsa buradan elle seçin.
 #ifndef FORCE_BOARD_REV
@@ -4265,7 +4265,7 @@ static void aptRun() {
 // ---------- Röleler: liste verisi ----------
 // Liste, projenin GitHub deposundaki CSV dosyasından indirilir, cihazda (FFat) saklanır ve
 // haftada bir yenilenir. Sütunlar başlık satırındaki adlarıyla bulunur; sıra değişebilir.
-#define RPT_URL "https://raw.githubusercontent.com/sserkantan/ESP32-S3-LCD-EV-Board/main/Code/repeaters.csv"
+#define RPT_URL "https://raw.githubusercontent.com/sserkantan/HamDeck-ESP32/main/Code/repeaters.csv"      // (5.31: depo adı değişti; eski adres GitHub yönlendirmesiyle çalışmaya devam eder)
 #define RPT_FILE "/repeaters.csv"
 #define RPT_CUSTOM_FILE "/repeaters_custom.csv"
 const int      RPT_MAX = 1200;
@@ -4864,7 +4864,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -6973,7 +6973,7 @@ static bool selOpen = false;
 // Arka plan bağlantıları DMR modunda da sürer (ekran açılıp kapanınca yeniden bağlanılmaz). DMR modunda
 // iç bellek azalırsa (DMR akışı TLS kullanır, şifreleme iç bellekte çalışır) bu moddan çıkana kadar bekletilir.
 static bool bgLowMem = false;
-static bool aprsActive() { return !wifiSetupActive && (appMode == MODE_APRS || screen == SCR_RF_LINKS || screen == SCR_APRS_NET || (bgAprs && !(appMode == MODE_DMR && bgLowMem))); }
+static bool aprsActive() { return !wifiSetupActive && (appMode == MODE_APRS || screen == SCR_RF_LINKS || screen == SCR_APRS_NET || screen == SCR_APRS_FRIENDS || (bgAprs && !(appMode == MODE_DMR && bgLowMem))); }
 static bool meshActive() { return !wifiSetupActive && (appMode == MODE_MESH || (bgMesh && !(appMode == MODE_DMR && bgLowMem))); }
 
 // Ana döngüden: DMR modunda iç belleği izler; azalırsa arka plan bağlantılarını DMR modu boyunca bekletir
@@ -7205,7 +7205,7 @@ static void drawWifiList() {
 // 27 DEL, 28 harf/rakam geçişi, 29 boşluk, 30 CANCEL, 31 OK
 const int KB_KEYS = 32;
 enum { KEY_NONE = 0, KEY_SHIFT = -1, KEY_DEL = -2, KEY_MODE = -3, KEY_CANCEL = -4, KEY_OK = -5 };
-enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR, KB_LOG_CALL, KB_LOG_FREQ, KB_LOG_RSTS, KB_LOG_RSTR, KB_LOG_NOTE, KB_LOG_TIME, KB_LOG_FIND, KB_PREFIX, KB_MORSE_TEXT, KB_METAR, KB_DXC_HOST, KB_DXC_WATCH, KB_ADSB_URL, KB_SAT_CATNR, KB_MESH_PORT, KB_MESH_PSK, KB_APRS_SERVER, KB_APRS_PORT, KB_LOC_ALT, KB_SAT_DX };   // klavyenin ne için açıldığı
+enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR, KB_LOG_CALL, KB_LOG_FREQ, KB_LOG_RSTS, KB_LOG_RSTR, KB_LOG_NOTE, KB_LOG_TIME, KB_LOG_FIND, KB_PREFIX, KB_MORSE_TEXT, KB_METAR, KB_DXC_HOST, KB_DXC_WATCH, KB_ADSB_URL, KB_SAT_CATNR, KB_MESH_PORT, KB_MESH_PSK, KB_APRS_SERVER, KB_APRS_PORT, KB_LOC_ALT, KB_SAT_DX, KB_FRIEND };   // klavyenin ne için açıldığı
 
 // ---------- WIFI sayfası: kayıtlı ağlar ----------
 const int WN_ROW_Y0 = 128, WN_ROW_H = 64;
@@ -8140,6 +8140,8 @@ static void aprsDrawStatus() {
     if (emgActive) {
       snprintf(buf, sizeof(buf), " EMERGENCY from %s - tap the station ", emgCall);
       color = uiRgb(255, 60, 60);
+    } else if (friendMapNote(buf, sizeof(buf))) {       // arkadaş uyarısı (74_arkadas.ino)
+      color = TFT_CYAN;
     } else {
       snprintf(buf, sizeof(buf), " APRS-IS online: %d stations, %lu packets", stationCount, (unsigned long)aprsPackets);
       color = uiRgb(0, 255, 35);
@@ -8245,6 +8247,7 @@ static void drawAprsScreen(bool retry) {
   rfLinksDrawMap();                                     // RF bağlantı çizgileri (açıksa), simgelerin altında
   aprsXDrawMap();                                       // PHG dairesi, sıcaklık, tahmini yer (73_aprs_ag.ino)
   aprsDrawStations();
+  friendDrawMap();                                      // listedeki arkadaşların çevresinde halka (74_arkadas.ino)
 
   // Ölçek çubuğu: haritanın aktif merkez enlemini (mapCenterLat) kullanır
   static const int NICE[] = {1, 2, 5, 10, 20, 50, 100, 200, 500};
@@ -8331,12 +8334,13 @@ static void aprsHandleLine(const char* line, uint32_t now) {
     return;
   }
   aprsPackets++;
-  if (!aprsParseLine(line)) { rfLinksLine(line); axLine(line, false); return; }   // (çözülemeyen paketin de yolu okunur; telemetri)
+  if (!aprsParseLine(line)) { rfLinksLine(line); axLine(line, false); friendLine(line, false, false); return; }   // (çözülemeyen paketin de yolu okunur; telemetri)
   if (aprsP.isMessage) aprsHandleMessage();
   else if (aprsUpdateStations(now)) aprsDirty = true;
   rfLinksLine(line);                                    // RF LINKS: kim kimi doğrudan duydu (72_rf_baglanti.ino)
   axLine(line, true);                                   // PHG, frekans, bülten, telemetri (73_aprs_ag.ino)
   vhfAprsLine(line);                                    // VHF DX: aktarıcısız uzak duyum tropo işaretidir
+  friendLine(line, true, false);                        // arkadaş uyarısı (74_arkadas.ino)
 }
 
 // Konum işaretini (ve varsa durum yazısını) ağa gönderir
@@ -18095,22 +18099,27 @@ static void badgeService(uint32_t now) {
   }
   lastA = a;
   lastM = m;
-  const int key = a * 1000 + m + (aprsState == APRS_ONLINE ? 1000000 : 0) + (meshState == MESH_ONLINE ? 2000000 : 0) + (emgActive ? 4000000 : 0);
+  const int key = a * 1000 + m + (aprsState == APRS_ONLINE ? 1000000 : 0) + (meshState == MESH_ONLINE ? 2000000 : 0) + (emgActive ? 4000000 : 0) + friendBadgeKey();
   if (key == uiBadgeKey) return;
   if (screen == SCR_HOME) { uiBadgeKey = key; drawHomeCounts(); return; }
   if (uiTitledScreen != screen) return;                 // başlıksız sayfa: köşesi başka işte
   uiBadgeKey = key;
-  char t[16];
+  char t[24], fr[24];
+  bool frOn = friendBadge(fr, sizeof(fr));                // arkadaş uyarısı: ilk boş satıra (74_arkadas.ino)
   lcd.setTextDatum(top_left);
   lcd.setTextSize(1);
-  lcd.setTextPadding(90);
+  lcd.setTextPadding(100);
   lcd.setTextColor(emgActive ? uiRgb(255, 60, 60) : (uint16_t)TFT_YELLOW, TFT_BLACK);
   if (emgActive) snprintf(t, sizeof(t), "SOS %s", emgCall);             // acil durum, mesaj sayısının yerine
-  else if (a > 0) snprintf(t, sizeof(t), "APRS %d", a > 99 ? 99 : a); else t[0] = 0;
+  else if (a > 0) snprintf(t, sizeof(t), "APRS %d", a > 99 ? 99 : a);
+  else if (frOn) { snprintf(t, sizeof(t), "%s", fr); lcd.setTextColor(TFT_CYAN, TFT_BLACK); frOn = false; }
+  else t[0] = 0;
   lcd.drawString(t, 12, 12);
-  lcd.setTextPadding(48);
+  lcd.setTextPadding(100);
   lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-  if (m > 0) snprintf(t, sizeof(t), "MESH %d", m > 99 ? 99 : m); else t[0] = 0;
+  if (m > 0) snprintf(t, sizeof(t), "MESH %d", m > 99 ? 99 : m);
+  else if (frOn) { snprintf(t, sizeof(t), "%s", fr); lcd.setTextColor(TFT_CYAN, TFT_BLACK); }
+  else t[0] = 0;
   lcd.drawString(t, 12, 24);
   lcd.setTextPadding(0);
 }
@@ -18317,12 +18326,16 @@ static void drawHomeCounts() {
     const int tile = k == 0 ? HT_APRS : HT_MESH, n = k == 0 ? unreadAprs() : unreadMesh();
     const bool on = k == 0 ? (bgAprs && aprsState == APRS_ONLINE) : (bgMesh && meshState == MESH_ONLINE);
     const bool sos = k == 0 && emgActive;                 // APRS acil durum alarmı
+    char fr[24];
+    const bool friendOn = k == 0 && !sos && n == 0 && friendBadge(fr, sizeof(fr));      // arkadaş uyarısı (74_arkadas.ino)
     if (sos) snprintf(t, sizeof(t), "SOS");
-    else if (n > 0) snprintf(t, sizeof(t), "%d NEW", n > 99 ? 99 : n); else snprintf(t, sizeof(t), on ? "ON" : "");
+    else if (n > 0) snprintf(t, sizeof(t), "%d NEW", n > 99 ? 99 : n);
+    else if (friendOn) snprintf(t, sizeof(t), "FRIEND");
+    else snprintf(t, sizeof(t), on ? "ON" : "");
     lcd.setTextDatum(top_right);
     lcd.setTextSize(2);
     lcd.setTextPadding(76);
-    lcd.setTextColor(sos ? uiRgb(255, 60, 60) : n > 0 ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
+    lcd.setTextColor(sos ? uiRgb(255, 60, 60) : n > 0 ? (uint16_t)TFT_YELLOW : friendOn ? (uint16_t)TFT_CYAN : green, TFT_BLACK);
     lcd.drawString(t, homeTileX(tile) + HOME_W - 10, homeTileY(tile) + 8);
     lcd.setTextPadding(0);
   }
@@ -18547,6 +18560,7 @@ static void showScreen(int id) {
   else if (id == SCR_SAT_MAP)    drawSatMap();
   else if (id == SCR_RF_LINKS)   drawRfLinks();
   else if (id == SCR_APRS_NET)   drawAprsNet();
+  else if (id == SCR_APRS_FRIENDS) drawFriends();
   else if (id == SCR_HAM_TOOLS)  drawHamTools();
   else if (id == SCR_HAM_GRID)   drawHamGrid();
   else if (id == SCR_HAM_CALC)   drawHamCalc();
@@ -18729,6 +18743,7 @@ static void kbPress(int k) {
       return;
     }
     if (kbPurpose == KB_QUICK_CALL || kbPurpose == KB_QUICK_PREFIX || kbPurpose == KB_QUICK_TEXT) { quickKeyboardDone(ok); return; }
+    if (kbPurpose == KB_FRIEND) { friendKeyboardDone(ok); return; }                       // 74_arkadas.ino
     if ((kbPurpose >= KB_MESH_HOST && kbPurpose <= KB_MESH_CHAN) || kbPurpose == KB_MESH_PORT || kbPurpose == KB_MESH_PSK) { meshKeyboardDone(ok); return; }
     if (kbPurpose == KB_APRS_SERVER || kbPurpose == KB_APRS_PORT) {
       if (ok) {
@@ -19369,6 +19384,10 @@ static void handleTap(int x, int y) {
       aprsNetTap(x, y);
       break;
 
+    case SCR_APRS_FRIENDS:
+      friendTap(x, y);                                    // 74_arkadas.ino
+      break;
+
     case SCR_DMR_ACCOUNT:
       if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) {
         showScreen(SCR_SETTINGS);
@@ -19844,6 +19863,7 @@ void loop() {
   sleepService(now);
   ledService(now);
   emgService(now);
+  friendService(now);
   acEmgService(now);
   webService();
   morseService();
@@ -19951,6 +19971,7 @@ void loop() {
     else if (screen == SCR_SAT_MAP) satMapTick();
     else if (screen == SCR_RF_LINKS) rfLinksTick();
     else if (screen == SCR_APRS_NET) aprsNetTick();
+    else if (screen == SCR_APRS_FRIENDS) friendTick();
     if (screen == SCR_HOME) drawHomeStatus();
     if (screen == SCR_MESH) { drawMeshStatus(); if (meshDirty) drawMeshRows(); }
     else if (screen == SCR_MESH_NODES && meshDirty) { meshDirty = false; drawMeshNodes(); }

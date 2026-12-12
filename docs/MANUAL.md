@@ -1,6 +1,6 @@
 # User manual
 
-For HamDeck ESP32 (formerly EVBoard AirRadar) v5.30.0. Button and row names are written as they appear on the screen.
+For HamDeck ESP32 (formerly EVBoard AirRadar) v5.31.0. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -598,6 +598,7 @@ The **AURORA** tile (version 5.17) shows the aurora situation. The data is NOAA 
 | FREQUENCIES | Repeaters and stations that announce a frequency in their APRS packet (frequency, shift, tone), nearest first. Tap a row for the station page |
 | BULLETINS | Announcements addressed to everyone (BLN...), newest first. Shown: those whose sender is on your map or in your own country |
 | TELEMETRY | Stations sending telemetry (battery voltage, temperature...). Tap a row for the five channels and a graph of the last measurements |
+| FRIENDS | Friend alert (version 5.31): a sound when one of your chosen call signs is heard (below) |
 
 The station page has new rows too: **PHG** (power, antenna height, gain and expected range; a rough flat-terrain estimate), **FREQUENCY** and **TELEMETRY** (tap for the graph page). On the map the white line and ring ahead of a moving station is its estimated present position from speed and course; with the RF LINKS layer on, a coverage circle is drawn for stations that report PHG; with callsign labels on, weather stations show their temperature. The `xPHG` column in RF LINKS tells how many times the expected range of the two ends a link is.
 
@@ -605,6 +606,20 @@ The station page has new rows too: **PHG** (power, antenna height, gain and expe
 <td align="center"><img src="img/manual/aprs-network.png" width="220" alt="NETWORK"><br>NETWORK</td>
 <td align="center"><img src="img/manual/aprs-digipeaters.png" width="220" alt="Digipeaters"><br>DIGIPEATERS</td>
 <td align="center"><img src="img/manual/aprs-telemetry.png" width="220" alt="Telemetry"><br>TELEMETRY</td>
+</tr></table>
+
+**FRIENDS** (friend alert, version 5.31) watches up to 8 call signs. When one is heard on APRS (for the first time, or after 30 minutes of silence) the device plays a short sound, wakes the screen if it is off and shows who was heard.
+
+- Tap an empty row and type the call sign. `TA1ABC` covers every SSID (TA1ABC-7, TA1ABC-9...); `TA1ABC-9` only that SSID. `X` on the right removes a row.
+- Each row shows when it was last heard, distance and bearing, how it was heard (`radio, gate ...`: a gate heard it by radio; `internet`; `heard by this device (RF DECODER)`) and under which SSID. Rows heard in the last 30 minutes are blue. Tap a row for the station page.
+- Where the alert shows: `FRIEND TA1ABC-7` in the top left corner of titled pages, `FRIEND` on the APRS tile of HOME, distance and bearing in the status line of the APRS map; on the map, a blue double ring around the stations in the list. The note goes away when you open FRIENDS or that station's page, or after 10 minutes.
+- **ALERT:** `SOUND` (sound and wake the screen), `SILENT` (screen only), `OFF`. Volume and quiet hours follow SETTINGS > SOUND.
+- Outside APRS mode it works only with **APRS SETTINGS > STAY CONNECTED** on. With the RF DECODER open, packets decoded from the microphone count too. Packets sent by this device under its own call sign never alert.
+- The list can also be edited in the web panel (APRS FRIEND ALERT) and is part of the backup. The last-heard information is lost at power-off.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-friends.png" width="220" alt="Friend alert"><br>FRIENDS</td>
+<td align="center"><img src="img/manual/aprs-friend-badge.png" width="220" alt="Corner note"><br>corner note</td>
 </tr></table>
 
 The **RF LINKS** tile (version 5.28) works out from the path of APRS packets **who heard whom directly by radio** and lists the links of the last 60 minutes, longest first: sender, hearing station, the sender's locator, bearing (from the hearing station), distance, minutes ago and number of packets. The distance cell goes from green (near) through yellow and orange to red (over 400 km). The normal digipeater network around you looks green and yellow; when the lines grow and turn orange or red there is a VHF opening (tropo).

@@ -2,6 +2,17 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.31.0
+- **Arkadaş uyarısı (APRS MENU > NETWORK > FRIENDS):** en çok 8 çağrı işareti yazarsınız; bunlardan biri APRS'te duyulunca (ilk kez ya da 30 dakikalık sessizlikten sonra) cihaz ses verir, ekranı uyandırır ve kimin, ne kadar uzakta, hangi yönde olduğunu gösterir.
+  - `TA1ABC` her SSID'yi (TA1ABC-7, TA1ABC-9...) kapsar; `TA1ABC-9` yalnızca kendisini.
+  - Uyarı yeri: başlıklı sayfaların sol üst köşesi (`FRIEND TA1ABC-7`), HOME'daki APRS kutusu (`FRIEND`), APRS haritasının durum satırı (uzaklık ve yön). Yazı, FRIENDS sayfası ya da o istasyonun sayfası açılınca veya 10 dakika sonra kalkar. Haritada listedeki istasyonların çevresinde mavi çift halka.
+  - Liste sayfasında her satır: son duyulma, uzaklık ve yön, nereden duyulduğu (bir geçidin radyodan duyduğu, internet ya da bu cihazın RF DECODER'ı) ve hangi SSID ile. Satıra dokununca istasyon sayfası, `X` siler.
+  - **ALERT:** SOUND (ses + ekranı uyandırır), SILENT (yalnızca ekranda), OFF. Ses düzeyi ve sessiz saatler SETTINGS > SOUND'daki gibidir.
+  - APRS modu dışında çalışması için APRS SETTINGS > STAY CONNECTED açık olmalı. RF DECODER açıkken mikrofondan çözülen paketler de sayılır.
+  - Liste web panelinde de düzenlenir ve yedeğe girer. Son duyulma bilgisi cihaz kapanınca silinir.
+- **Depo adı HamDeck-ESP32 oldu** (`github.com/sserkantan/HamDeck-ESP32`). Röle listesi artık yeni adresten indirilir; istemci kimliğindeki bağlantı da yeni adrestir. Eski sürümler eski adresle indirmeye devam eder (GitHub yönlendirir).
+- Kod `74_arkadas.ino` dosyasında. Simülasyon: 1250 denetim geçti (43'ü yeni). ESP32-S3 derlemesi bu ortamda yapılamadı (GitHub'daki otomatik denetim derler). Kartta henüz denenmedi.
+
 ## 5.30.0
 - **Projenin adı artık HamDeck ESP32** (eski adı: EVBoard AirRadar). Cihaz uçak radarından çok daha fazlasını yaptığı için ad değişti. "HamDeck" tek başına başka amatör telsiz projelerinde kullanıldığından "ESP32" eki adın parçasıdır.
   - Değişenler: ana sayfanın altındaki ad, web panelinin başlığı, yedek ve ADIF dosya adları (`hamdeck-backup.json`, `hamdeck-log.adi`), ADIF `PROGRAMID`, veri servislerine giden istemci kimliği (User-Agent), APRS-IS'te görünen yazılım adı (`HamDeckESP32`), PSK Reporter ve MESH kimlik yazıları, BrandMeister'a bildirilen yazılım adı.

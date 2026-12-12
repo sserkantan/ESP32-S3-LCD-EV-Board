@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-HamDeck ESP32 (eski adı EVBoard AirRadar) v5.30.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+HamDeck ESP32 (eski adı EVBoard AirRadar) v5.31.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -597,6 +597,7 @@ PROPAGATION kutusu önce yedi kutulu bir seçim sayfası açar: **ALL VIEW** (he
 | FREQUENCIES | APRS paketinde frekans bildiren röle ve istasyonlar (frekans, kayma, ton), yakından uzağa. Satıra dokununca istasyon sayfası |
 | BULLETINS | Herkese gönderilen duyurular (BLN...), en yenisi üstte. Göndericisi haritanızdaki alanda ya da sizinle aynı ülkeden olanlar gösterilir |
 | TELEMETRY | Telemetri gönderen istasyonlar (akü voltajı, sıcaklık gibi). Satıra dokununca beş kanal ve son ölçümlerin grafiği |
+| FRIENDS | Arkadaş uyarısı (sürüm 5.31): seçtiğiniz çağrı işaretleri duyulunca ses ve uyarı (aşağıda) |
 
 İstasyon sayfasında da yeni satırlar çıkar: **PHG** (güç, anten yüksekliği, kazanç ve beklenen menzil; düz arazi için kaba tahmin), **FREQUENCY** ve **TELEMETRY** (dokununca grafik sayfası). Haritada hareketli istasyonların önünde beyaz çizgi ve halka, hız ve yönden hesaplanan şu anki tahmini yeridir; RF LINKS katmanı açıkken PHG bildiren istasyonların kapsama dairesi çizilir; çağrı işareti yazıları açıkken hava istasyonlarının sıcaklığı yazar. RF LINKS listesindeki `xPHG` sütunu, bağlantının iki ucun beklenen menzilinin kaç katı olduğunu gösterir.
 
@@ -604,6 +605,20 @@ PROPAGATION kutusu önce yedi kutulu bir seçim sayfası açar: **ALL VIEW** (he
 <td align="center"><img src="img/manual/aprs-network.png" width="220" alt="NETWORK"><br>NETWORK</td>
 <td align="center"><img src="img/manual/aprs-digipeaters.png" width="220" alt="Aktarıcılar"><br>DIGIPEATERS</td>
 <td align="center"><img src="img/manual/aprs-telemetry.png" width="220" alt="Telemetri"><br>TELEMETRY</td>
+</tr></table>
+
+**FRIENDS** (arkadaş uyarısı, sürüm 5.31) en çok 8 çağrı işaretini izler. Biri APRS'te duyulunca (ilk kez ya da 30 dakika sustuktan sonra) cihaz kısa bir ses çalar, ekran kapalıysa açar ve kimin duyulduğunu gösterir.
+
+- Boş satıra dokunup çağrı işaretini yazın. `TA1ABC` her SSID'yi (TA1ABC-7, TA1ABC-9...) kapsar; `TA1ABC-9` yalnızca o SSID'yi. Satırın sağındaki `X` siler.
+- Her satırda son duyulma, uzaklık ve yön, nereden duyulduğu (`radio, gate ...`: bir geçit radyodan duydu; `internet`; `heard by this device (RF DECODER)`) ve hangi SSID ile duyulduğu yazar. Son 30 dakikada duyulanlar mavi. Satıra dokununca istasyon sayfası açılır.
+- Uyarı görünür: başlıklı sayfaların sol üst köşesinde `FRIEND TA1ABC-7`, HOME'da APRS kutusunda `FRIEND`, APRS haritasının alt durum satırında uzaklık ve yön; haritada listedeki istasyonların çevresinde mavi çift halka. Yazı, FRIENDS sayfasını ya da o istasyonun sayfasını açınca veya 10 dakika sonra kalkar.
+- **ALERT:** `SOUND` (ses ve ekranı uyandırma), `SILENT` (yalnızca ekranda), `OFF`. Ses düzeyi ve sessiz saatler SETTINGS > SOUND'daki gibidir.
+- APRS modu dışında da çalışması için **APRS SETTINGS > STAY CONNECTED** açık olmalı. RF DECODER açıkken mikrofondan çözülen paketler de sayılır. Bu cihazın kendi çağrı işaretiyle gönderdiği paket uyarı vermez.
+- Liste web panelinde (APRS FRIEND ALERT) de düzenlenir ve yedeğe girer. Son duyulma bilgisi cihaz kapanınca silinir.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-friends.png" width="220" alt="Arkadaş uyarısı"><br>FRIENDS</td>
+<td align="center"><img src="img/manual/aprs-friend-badge.png" width="220" alt="Köşedeki uyarı"><br>köşedeki uyarı</td>
 </tr></table>
 
 **RF LINKS** kutusu (sürüm 5.28) APRS paketlerinin yolundan **kimin kimi doğrudan radyoyla duyduğunu** çıkarır ve son 60 dakikanın bağlantılarını uzaktan yakına listeler: gönderen, duyan, gönderenin lokatörü, yön (duyan istasyondan), uzaklık, kaç dakika önce ve paket sayısı. Uzaklık kutusunun rengi yeşilden (yakın) sarıya, turuncuya ve kırmızıya (400 km üstü) gider. Bölgenizdeki olağan aktarıcı ağı yeşil-sarı görünür; çizgiler uzayıp turuncu-kırmızıya dönüyorsa VHF'te açılım (tropo) vardır.

@@ -14,6 +14,9 @@ Kutunun içinde iki işlemci olacak:
 | Kural | **Gösterir** | **Hesaplar** |
 
 - C6 ham veri değil **hazır sonuç** yollar ("SWR 1,32 @ 145,350 MHz"); S3 yalnızca çizer ve saklar.
+- **Ses bunun istisnasıdır (karar 2026-12-12):** telsiz sesi C6'da sayısallaştırılıp hattan S3'e gider; sesin
+  işlenmesi (hoparlör, mikrofon, AFSK / SSTV / DTMF çözücüleri ve üreteçleri) EV-Board'da yapılır. C6 sesi
+  yalnızca örnekler ve çalar, içeriğine bakmaz. Ayrıntı bölüm 5.1.
 - Kutu kapandıktan sonra dışarıya **yalnızca S3'ün USB'si** açık olacak. Bu yüzden C6'nın yazılımı da S3
   üzerinden yüklenebilmelidir (bölüm 8).
 - Protokol taşıyıcıdan bağımsızdır: önce tek bir UART üzerinde çalışır, aynı çerçeveler ileride ESP-NOW ya da
@@ -112,6 +115,8 @@ hatta: 0D 01 01 10 08 01 04 40 B6 30 1A CD 93 00
 | 0x12 | SUSTURUCU, SES | Düzeyler |
 | 0x13 | PTT | Aç / kapat (bölüm 6) |
 | 0x20 | DURUM (olay) | Susturucu açık mı, RSSI, PTT, kalan gönderme süresi |
+| 0x30 | SES ALINAN (akış) | C6 → S3: telsizin sesi, PCM (bölüm 5.1) |
+| 0x31 | SES GİDEN (akış) | S3 → C6: gönderilecek ses, PCM (bölüm 5.1) |
 
 ### GPS (MODÜL 2)
 
@@ -125,11 +130,31 @@ hatta: 0D 01 01 10 08 01 04 40 B6 30 1A CD 93 00
 Modül ve bağlantı biçimi belli olunca yazılacak. Taslak: TARAMA (başlangıç, bitiş, nokta sayısı) isteği,
 yanıtı akış parçalarıyla SWR x1000 ve R, X dizileri.
 
+### 5.1 Ses akışı (karar 2026-12-12: sayısal, işleme EV-Board'da)
+
+- **Biçim (öneri):** 16 kHz, 16 bit, tek kanal. S3'ün ses hattı ve çözücüleri (AFSK, SSTV, DTMF, Mors) zaten
+  16 kHz çalışıyor; yeniden örnekleme gerekmez. Hat yetmezse 8 kHz'e inilir (S3'te `audio_dsp.h`'deki 8→16 kHz
+  süzgeci var).
+- **Çerçeve:** TÜR 4 (akış), 5 ms'lik parça = 80 örnek = 160 bayt. Alanlar: 1 = örnek sayacı (uint32, kayıp
+  parçayı anlamak için), 2 = PCM (küçük bayt önce). Bir alan 255 baytı geçmediği için 10 ms'lik parça (320 bayt)
+  seçilmedi.
+- **Hat yükü:** saniyede 200 parça, başlık + CRC + COBS ile parça başına ~176 bayt: ~35 KB/s. 921600 baud
+  (~92 KB/s) hattın yaklaşık %38'i. FM telsiz yarı çift yönlüdür: aynı anda tek yön akar (susturucu açıkken
+  alınan, PTT'deyken giden).
+- **Onay yok:** kaybolan parça yinelenmez; S3 yerine sessizlik ya da önceki parçayı koyar. S3'te ~60 ms'lik
+  titreşim tamponu.
+- **C6 tarafı:** alma: SA868 ses çıkışı → C6 ADC (sürekli kip) → süzgeç / seyreltme → 16 kHz. Gönderme: C6'da DAC
+  yok; I2S PDM TX (C6'da olup olmadığı doğrulanacak) ya da LEDC PWM + RC süzgeç, ardından modül girişine
+  zayıflatıcı (giriş seviyesi yüksekse APRS paketleri bozuluyor: bölüm 12.1).
+- **Güvenlik:** giden ses akışı 500 ms kesilirse C6 PTT'yi bırakır (bölüm 6'daki kurallara ek).
+- **Açık:** C6'nın ADC'si ve çıkış yolu kart başında ölçülecek (gürültü, seviye, gecikme).
+
 ## 6. Güvenlik kuralları
 
 Bunlar projenin değişmez kurallarının C6 tarafındaki karşılığıdır; **C6 kendisi uygular**, S3'e güvenmez.
 
 - S3'ten 2 saniye "buradayım" gelmezse C6 **göndermeyi keser** (ekran donsa bile verici açık kalmaz).
+- Giden ses akışı 500 ms kesilirse C6 PTT'yi bırakır.
 - Gönderme süre sınırı (TOT) C6'dadır.
 - Frekans sınırı (SA868S: 430 – 440 MHz; Türkiye band planı) C6'da da denetlenir; sınır dışı istek reddedilir.
 - Güncelleme sırasında telsiz kapalıdır.
@@ -178,8 +203,7 @@ Yaklaşık 1,2 MB yazılım 921600 baud'da kabaca 20 saniye (hesap; ölçülmedi
 
 ## 10. Açık kararlar
 
-1. **Ses yolu:** SA868'in sesi S3'ün hoparlör / mikrofonuna analog mu bağlanacak, yoksa C6 sayısallaştırıp
-   hattan mı yollayacak (8 kHz, 16 bit: 128 kbit/s; hatta sığar, gecikme ve iş ekler)?
+1. ~~Ses yolu~~ **Karar (2026-12-12, kullanıcı):** ses C6'dan S3'e sayısal gider, işleme EV-Board'da (bölüm 5.1).
 2. **C6'ya bağlanacak modüllerin tam listesi.** Şimdilik bilinen: iki telsiz modülü geliyor (VHF ve UHF), GPS. VHF modülün çalışacağı aralık için kural yazılacak (APRS 144.800 MHz; BTK band planı).
 3. **Kurtarma için iki ek hat** S3'te ayrılabiliyor mu (doğrudan uç ya da G/Ç genişleticisi)?
 4. **NanoVNA:** C6 USB host olamaz. S3'ün USB'sine bağlanırsa GPIO19/20 ile çakışır; NanoVNA'nın UART

@@ -9,7 +9,7 @@
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Türkiye'de satış: e-komponent</a></sub>
 </p>
 
-**v5.30.0** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
+**v5.31.0** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
 
 ## Ekran görüntüleri
 
@@ -125,6 +125,7 @@ APRS haritası dışındaki görüntüler bilgisayardaki simülasyondan alındı
 - Bant planı: 2200 m – 10 m ve 6 m için IARU Bölge 1 planı (QRP, FT8, acil durum merkezleri); Türkiye VHF ve UHF planı bölümler, röle ve simplex kanalları, çağrı frekanslarıyla.
 - Röleler: konuma en yakından başlayan liste (`Code/repeaters.csv`, 637 doğrulanmış kayıt) ya da web panelinden yüklenen özel bölge CSV'si; bant ve mod süzgeçleri (`CROSS` dahil), il haritası, frekans / kayma / ton ayrıntısı, 12 kayda kadar kendi röleniz (`MY LIST`), röleye görüş hattı (arazi profili, Fresnel bölgesi, röle yüksekliği, FSPL dB ve tahmini RX dBm).
 - Yayılım göstergeleri: güneş akısı, Kp, güneş rüzgârı (NOAA SWPC) ve **80m–10m Gece/Gündüz HF Bant Koşul Matrisi**; birleştirilmiş 2 kareli VHF/UHF açılışları ve sesli uyarı (APRS-Agent, TA3HX); aurora ovali, Güney Yarımküre desteği, VHF aurora ve `VHF -> SEEN` görülebilir aurora uyarısı.
+- Arkadaş uyarısı (5.31): seçtiğiniz en çok 8 çağrı işaretinden biri APRS'te duyulunca ses, uzaklık ve yön; haritada işaretli. Her SSID ya da tek SSID.
 - APRS ağı (5.29): aktarıcı ve geçit istatistikleri (susanlar işaretli), kendi paketinizin yolu, APRS'te bildirilen frekanslar, bültenler, telemetri grafikleri, PHG'den menzil ve haritada kapsama dairesi.
 - APRS RF bağlantıları (5.28): APRS paketlerinin yolundan kimin kimi doğrudan radyoyla duyduğu çıkarılır; uzaklığa göre renkli liste ve APRS haritasında çizgiler. VHF açılımı tek bakışta görünür.
 - Uydu haritası (5.27): dünya haritasında uydunun yeri, kapsama alanı ve yer izi; bir karşı istasyon lokatörü girilince iki istasyonun uyduyu birlikte gördüğü süre ve ilk ortak geçiş.
@@ -188,6 +189,7 @@ EVBoard_AirRadar/
 ├── 70_vhfdx.ino          (VHF DX module: PSK Reporter MQTT, tropo index, APRS direct)
 ├── 72_rf_baglanti.ino    (APRS RF links: who hears whom directly, list and map layer)
 ├── 73_aprs_ag.ino        (APRS network: digipeaters, my packets, frequencies, bulletins, telemetry, PHG)
+├── 74_arkadas.ino        (friend alert: a sound when a chosen call sign is heard on APRS)
 ├── 75_tema_dongu.ino     (colour themes and auto page cycle)
 ├── 78_kutu_menuler.ino   (tile menus: PROPAGATION, SETTINGS, mode menus)
 ├── 79_yayilim_ozet.ino   (propagation ALL VIEW, Moon / EME, index cards)
@@ -307,7 +309,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 ## Nasıl sınandı
 
-Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı: 5.30.0'da 1207 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) hatasız derlendi. APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
+Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı: 5.31.0'da 1250 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). 5.30.0'a kadar ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) yerelde de hatasız derlendi; 5.31.0'ın derlemesini yalnızca GitHub Actions yapar. APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
 
 ## Yapılması planlananlar
 
@@ -330,7 +332,6 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
 - **Web paneli:** defterde QSO düzeltme ve silme, ADIF içe aktarma.
 - **Yardımcı kart (ESP32-C6) ve bağlantı protokolü:** modüller (telsiz, GPS, sensörler, ölçüm) bir ESP32-C6'ya bağlanacak; C6 hesaplar, bu kart gösterir. Aralarında tek UART üzerinde ikili çerçeve protokolü (COBS + CRC16, etiketli alanlar), C6'da kendi güvenlik kuralları (S3 susarsa göndermeyi keser) ve C6'nın bu kart üzerinden programlanması. Kutu kapalıyken dışarıya yalnızca bu kartın USB'si açık olacak. Tasarım taslağı: [docs/BAGLANTI_PROTOKOLU.md](docs/BAGLANTI_PROTOKOLU.md).
 - **Radyodan APRS (gönderme dahil):** AFSK gönderici (çözücü var, gönderici yok), aktarıcı ve iGate işlevi (SSID / paket türü süzgeçleri, birden çok işaret, internet yokken kendiliğinden aktarıcı), harici KISS TNC desteği ve el / araç telsizi için ses + PTT arayüzü. Kaynak notları: [docs/BAGLANTI_PROTOKOLU.md](docs/BAGLANTI_PROTOKOLU.md) bölüm 12 (Esp32AprsAIO, BravoDIGI, klasik arayüz şeması).
-- **Arkadaş uyarısı:** seçilen bir çağrı işaretinin APRS işareti duyulunca sesli uyarı.
 - **AFSK çözücüyü ölçme:** bilinen bir sınama kaydıyla kaç paket çözdüğümüzü saymak (kaydın koşullarına bakıldıktan sonra).
 - **APRS cihaz türü tablosuna `APBK20` (BravoDIGI) eklenmesi.**
 - **NanoVNA bağlantısı:** NanoVNA'yı USB'den karta bağlayıp anten ölçümü (SWR eğrisi, en düşük SWR frekansı, R + jX, bant düğmeleri, sesli SWR; sonra koaks boyu / kaybı, Smith abağı, kayıt ve web panelinden görme). Kart USB host olur.

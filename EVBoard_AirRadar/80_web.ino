@@ -49,6 +49,9 @@ static const char WEB_PAGE[] PROGMEM =
   "for(i=0;i<C.quickTo.length;i++)h+='<div class=r><div>'+inp('qc'+i,'callsign '+(i+1),C.quickTo[i].call,9)+'</div><div>'+inp('qp'+i,'prefix',C.quickTo[i].prefix,21)+'</div></div>';\n"
   "h+='<h2>APRS QUICK TEXTS</h2>';\n"
   "for(i=0;i<C.quickText.length;i++)h+=inp('qt'+i,'text '+(i+1),C.quickText[i],43);\n"
+  "var F=C.friends||{alert:1,calls:[]};h+='<h2>APRS FRIEND ALERT</h2><small>A sound when one of these call signs is heard after 30 minutes of silence. TA1ABC = every SSID, TA1ABC-9 = only that one.</small>'+sel('fra','alert',['off','sound','silent (screen only)'],F.alert)+'<div class=r>';\n"
+  "for(i=0;i<8;i++)h+='<div>'+inp('fr'+i,'call sign '+(i+1),F.calls[i]||'',9)+'</div>';\n"
+  "h+='</div>';\n"
   "h+=\"<h2>DMR TALKGROUPS</h2><label><input type=checkbox id=dt style='width:auto'\"+(C.dmr.turkey?' checked':'')+'> all groups starting with 286 (Turkey)</label><div class=r>';\n"
   "for(i=0;i<C.dmr.groups.length;i++)h+='<div>'+inp('dg'+i,'group '+(i+1),C.dmr.groups[i]||'',8)+'</div>';\n"
   "h+='</div><h2>YOUR OWN REPEATERS</h2><small>Listen frequency in MHz (144-146 or 430-440), tone in Hz or empty. An empty name removes the row.</small>';\n"
@@ -71,6 +74,7 @@ static const char WEB_PAGE[] PROGMEM =
   "for(i=0;i<2;i++)o.sat.custom.push({catnr:parseInt(v('sc'+i))||0,name:v('sn'+i),downKHz:parseInt(v('sd'+i))||0,upKHz:parseInt(v('su'+i))||0,toneHz:num('st'+i)||0});\n"
   "for(i=0;i<C.quickTo.length;i++)o.quickTo.push({call:v('qc'+i),prefix:$('qp'+i).value});\n"
   "for(i=0;i<C.quickText.length;i++)o.quickText.push(v('qt'+i));\n"
+  "o.friends={alert:+$('fra').value,calls:[]};for(i=0;i<8;i++)o.friends.calls.push(v('fr'+i));\n"
   "for(i=0;i<C.dmr.groups.length;i++)o.dmr.groups.push(parseInt(v('dg'+i))||0);\n"
   "for(i=0;i<C.repeaterSlots;i++){if(!v('rn'+i))continue;var old=C.repeaters[i]||{};o.repeaters.push({name:v('rn'+i),rx:num('rf'+i),tone:num('rt'+i)||0,lat:old.lat,lon:old.lon})}\n"
   "return o}\n"
@@ -359,6 +363,9 @@ static size_t webConfigJson(bool pretty) {
     doc["quickTo"][i]["prefix"] = quickTo[i].prefix;
     doc["quickText"][i] = quickText[i];
   }
+  if (!friendLoaded) friendLoad();                      // arkadaş uyarısı (74_arkadas.ino)
+  doc["friends"]["alert"] = friendAlert;
+  for (int i = 0; i < FR_MAX; i++) doc["friends"]["calls"][i] = i < friendN ? friends[i].call : "";
   doc["dmr"]["turkey"] = dmrTurkey;
   doc["dmr"]["volIdx"] = dmrVolIdx;
   doc["dmr"]["listenTg"] = dmrListenTg;
@@ -462,7 +469,10 @@ static bool webApply(const char* body, size_t len, char* err, size_t en) {
   const bool hRpt  = doc["repeaters"].is<JsonArray>(),  hMesh = doc["mesh"].is<JsonObject>(),      hSnd = doc["sound"].is<JsonObject>();
   const bool hTz   = doc["timezone"].is<const char*>(), hRad  = doc["radar"].is<JsonObject>(),     hDis = doc["display"].is<JsonObject>();
   const bool hAprs = doc["aprs"].is<JsonObject>(),      hSat  = doc["sat"].is<JsonObject>(),       hGps = doc["gps"].is<JsonObject>();
-  const bool hAud  = doc["audio"].is<JsonObject>();
+  const bool hAud  = doc["audio"].is<JsonObject>(),     hFr   = doc["friends"].is<JsonObject>();
+  char nFr[FR_MAX][10];
+  memset(nFr, 0, sizeof(nFr));
+  uint8_t nFrAl = friendAlert;
   int nSnd[4] = {sndVol, sndAprs, sndMesh, sndQuiet}, nEmg = !emgAlarmOn ? 0 : emgInQuiet ? 2 : 1;
   if (hSnd) {                                           // ses ayarları: verilmeyen alan olduğu gibi kalır
     static const char* const KEY[4] = {"volume", "aprs", "mesh", "quiet"};
@@ -478,7 +488,7 @@ static bool webApply(const char* body, size_t len, char* err, size_t en) {
     }
   }
   if (!hLoc && !hCall && !hBcn && !hTo && !hText && !hDmr && !hRpt && !hMesh && !hSnd &&
-      !hTz && !hRad && !hDis && !hAprs && !hSat && !hGps && !hAud) {
+      !hTz && !hRad && !hDis && !hAprs && !hSat && !hGps && !hAud && !hFr) {
     snprintf(err, en, "nothing to apply: not a settings file");
     return false;
   }
@@ -551,6 +561,21 @@ static bool webApply(const char* body, size_t len, char* err, size_t en) {
       if (!webText(doc["quickTo"][i]["prefix"] | "", nTo[i].prefix, sizeof(nTo[i].prefix))) { snprintf(err, en, "quick recipient %d: prefix at most 21 plain characters", i + 1); return false; }
       if (!nTo[i].call[0]) nTo[i].prefix[0] = 0;
     }
+  }
+  if (hFr) {                                            // arkadaş listesi: verilen dizi listenin yerine geçer
+    if (!friendLoaded) friendLoad();
+    if (!doc["friends"]["alert"].isNull()) {
+      const int al = doc["friends"]["alert"] | -1;
+      if (al < 0 || al > 2) { snprintf(err, en, "friend alert: 0 (off), 1 (sound) or 2 (silent)"); return false; }
+      nFrAl = (uint8_t)al;
+    }
+    if (doc["friends"]["calls"].is<JsonArray>()) {
+      for (int i = 0; i < FR_MAX && i < (int)doc["friends"]["calls"].size(); i++) {
+        char call[12];
+        if (!webText(doc["friends"]["calls"][i] | "", call, 10) || (call[0] && !normalizeCallsign(call))) { snprintf(err, en, "friend %d: not a callsign", i + 1); return false; }
+        snprintf(nFr[i], sizeof(nFr[i]), "%.9s", call);
+      }
+    } else for (int i = 0; i < friendN; i++) snprintf(nFr[i], sizeof(nFr[i]), "%s", friends[i].call);
   }
   if (hText) {
     memset(nText, 0, sizeof(nText));
@@ -741,6 +766,7 @@ static bool webApply(const char* body, size_t len, char* err, size_t en) {
   if (hTo) memcpy(quickTo, nTo, sizeof(quickTo));
   if (hText) memcpy(quickText, nText, sizeof(quickText));
   if (hTo || hText) quickSave();
+  if (hFr) friendSetAll(nFr, FR_MAX, nFrAl);
   if (hRpt) {
     memcpy(rptUser, nRpt, sizeof(rptUser));
     rptUserCount = nRptCount;
